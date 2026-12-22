@@ -69,7 +69,7 @@ export function view(root,people,roster){
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
  function render(b,active,dt,zoom,labels,m){
  const pk=m.pk,weather=m.opts.weather||0,goal=m.restart?.type==='goal'
- let still=weather!==2&&(m.wait||pk?.stage==='aim')
+ let still=!m.throwIn&&weather!==2&&(m.wait||pk?.stage==='aim')
  if(!still&&!document.hidden&&dt>0&&dt<.1){
   slow=dt>.024?slow+dt:Math.max(0,slow-dt*.65)
   fast=dt<.019?fast+dt:Math.max(0,fast-dt*6)
@@ -95,22 +95,22 @@ export function view(root,people,roster){
  netActive=!!pulse
  const radius=(zoom===2||pk) ? .115 : .143
  orb.scale.setScalar(radius/.15)
- orb.position.set(b.x+(goal?Math.sign(b.x)*1.73*contact:0),Math.max(radius,b.y-.205+radius-(goal?pulse*pulse*4:0)),b.z);orb.rotation.x+=dt*(m.owner?.vz||b.vz)*6.5;orb.rotation.z-=dt*(m.owner?.vx||b.vx)*6.5
+ orb.position.set(b.x+(goal?Math.sign(b.x)*1.73*contact:0),Math.max(radius,b.y-(m.throwIn?0:.205-radius)-(goal?pulse*pulse*4:0)),b.z);orb.rotation.x+=dt*(m.owner?.vz||b.vz)*6.5;orb.rotation.z-=dt*(m.owner?.vx||b.vx)*6.5
  shadow.position.set(orb.position.x,.019,b.z);shadow.scale.setScalar(.71+Math.min(1,b.y)*.16)
  let land=m.travel?.land;target.visible=!!land&&!m.owner&&!m.delay&&b.vy> -11
  if(land){target.position.set(land.x,.025,land.z);target.scale.setScalar(1+b.y*.28)}
+ if(m.throwAim){target.visible=true;target.position.set(m.throwAim.x,.025,m.throwAim.z);target.scale.setScalar(1)}
  let mix=dt>1||still||render.celebration||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
  let q=zoom*clamp(1.67/cam.aspect,1,1.55),narrow=cam.aspect<1
  if(hero){
-  const lead=group.get(hero),jump=m.celebrations[hero.id]===2
+  const lead=group.get(hero)
   const wide=smooth((elapsed-.92)/1.42),finish=smooth((elapsed-3.16)/2.38)
-  const lift=jump?1-smooth((elapsed-1.02)/1.03):0
   const theta=hero.ang-.55+.91*smooth(elapsed/3.6)-.51*finish
-  const r=(3.03+2.2*lift+4.44*wide-3.32*finish)*Math.max(1,1.26/cam.aspect)
+  const r=(3.03+4.44*wide-3.32*finish)*Math.max(1,1.26/cam.aspect)
   cx=lead.x;cz=lead.z
   cam.fov=narrow?38:34
   cam.position.set(cx+r*Math.sin(theta),1.21+1.43*wide-1.27*finish,cz+r*Math.cos(theta))
-  cam.lookAt(cx,1.44-.43*lift-.49*wide+.37*finish,cz)
+  cam.lookAt(cx,1.44-.49*wide+.37*finish,cz)
  }else if(pk){
  cam.fov=narrow?49:24;cam.position.set(narrow?25:30.9,2.14,-.42)
  cam.lookAt(52.5,-.26,0);cx=46;cz=0

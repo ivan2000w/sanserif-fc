@@ -71,7 +71,7 @@ export function goalGroup(people,hero,time,style){
 }
 
 // Ease from a running stride or a personal celebration into a shoulder huddle.
-// Stagger the bounce and the free fist so teammates react to each other.
+// Stagger the bounce and chest-level gestures so teammates react to each other.
 export function embrace(m,p,t){
  const f=p.join
  if(!f)return
@@ -86,15 +86,15 @@ export function embrace(m,p,t){
  m.hug=(sign,arm)=>{
   let goal
   if(!side){
-   // The scorer punches the air, then pulls both fists back to the chest.
-   const punch=smooth(.5+.5*sin(4.55*t+.21*sign))
-   goal=[sign*(.51+2.32*punch),-1.13+.88*punch,-1.65+1.43*punch,-sign*.18]
+   // Keep both elbows low as the scorer draws the fists in.
+   const pull=smooth(.5+.5*sin(4.55*t))
+   goal=[sign*(.53+.25*pull),-.52+.46*pull,-1.44-.36*pull,-sign*.26]
   }else if(sign!==side){
-   goal=[sign*1.87,.42,-.27,-sign*.39]
+   goal=[sign*1.56,.42,-.48,-sign*.39]
   }else if(p.outer){
-   goal=[sign*(2.38+.55*lift),-.16,-.96+.73*lift,-sign*.24]
+   goal=[sign*(.43+.23*lift),-.39,-1.04-.35*lift,-sign*.24]
   }else{
-   goal=[sign*1.71,.73,-.48,-sign*.38]
+   goal=[sign*1.51,.73,-.55,-sign*.38]
   }
   return arm.map((a,i)=>blend(a,goal[i],f))
  }

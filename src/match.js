@@ -1,3 +1,4 @@
+import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
 import {resetPress,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
@@ -23,8 +24,8 @@ export class Match{
  start(side){
  this.support=null
  resetPress(this)
- this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
- for(let p of this.p){let [x,z]=formation[p.slot],dir=this.dir(p.side)
+ this.throwIn=null;this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
+ for(let p of this.p){delete p.throwPhase;let [x,z]=formation[p.slot],dir=this.dir(p.side)
  Object.assign(p,{x:dir*(p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
  if(p.slot===8&&p.side===side){p.x=-5*dir;p.z=3*dir}}
  this.teams[1-side][8].z=4*this.dir(side);this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24*this.dir(side);this.follow();this.b.x=this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
@@ -126,6 +127,7 @@ export class Match{
  }
  action(key,m,power){
  if(this.delay||this.over||this.interval)return
+ if(this.throwIn){if(this.active===this.owner)beginThrow(this,key,m,power);return}
  this.wait=false;let a=this.active,p=this.owner
  if(p&&!p.side){
  if(key==='KeyX'&&p.slot!==0)this.fire('shot',null,m,false,power)
@@ -217,16 +219,20 @@ export class Match{
  if(type==='goal'){this.start(side);return}
  let t=this.teams[side],p=type==='clear'?t[0]:nearest(t,{x,z})
  this.owner=null;this.travel=null;this.claim(p);p.x=x;p.z=z;p.ang=Math.atan2(this.dir(side)*1.3,-z*.17);p.vx=p.vz=0
+ if(type==='throw'){setThrow(this,p,x,z);return}
  for(let q of this.teams[1-side])if(D(q,p)<5)q.x=range(q.x-this.dir(side)*6,-49,49)
  this.follow();this.guard=1;this.wait=!side;this.restartName=type==='clear'?'Relance du gardien':Math.abs(x)>51?'Corner':'Touche'
  }
  ball(dt){
  let b=this.b,o=this.owner,t=this.travel
+ const x0=b.x,z0=b.z
  if(o){this.follow()
+ if(this.outOfPlay(x0,z0))return
  if(this.guard<=0&&o.slot){
  let close=this.teams[1-o.side].find(p=>p.block<=0&&challenge(this,p))
  if(close){this.claim(close);this.follow();return}
  }
+ return
  }else{
  t.age+=dt
  b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;b.vy-=9.81*dt
@@ -236,7 +242,7 @@ export class Match{
  if(Math.abs(b.x)<=52.5&&Math.abs(b.z)<=34){
  let best,d=1e8
  for(let p of this.p){
- if(p===t.p&&t.age<.45||p.block>0)continue
+ if(p===t.p&&(t.kind==='throw'||t.age<.45)||p.block>0)continue
  if(t.kind==='shot'&&t.p.side===p.side&&t.age<1.45)continue
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
  let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):1.28
@@ -244,19 +250,33 @@ export class Match{
  }
  if(best){if(t.kind==='shot'&&!best.slot){best.dive=0;this.fx('save','Arrêt du gardien')}this.claim(best);this.follow();return}
  }}
- if(Math.abs(b.x)>52.5){
- let side=this.attackingSide(b.x)
- if(Math.abs(b.z)<3.66&&b.y<2.44){
+ if(t.kind==='throw'&&!t.entered){
+  if(Math.abs(b.z)>34&&t.age<.3)return
+  t.entered=true
+ }
+ this.outOfPlay(x0,z0)
+ }
+ outOfPlay(x0,z0){
+ const b=this.b,exit=crossing(x0,z0,b)
+ if(!exit)return false
+ if(exit.touch){
+  this.stop('Touche',1-this.last.side,exit.x,exit.z,'throw')
+  return true
+ }
+ const side=this.attackingSide(exit.x)
+ if(Math.abs(exit.z)<3.66&&b.y<2.44&&this.travel?.kind!=='throw'){
  let who=this.last.side===side?this.last.name:'C.S.C.'
  this.stats[side].goals++;this.log.push([side,this.minute(),who]);this.stop((side?'But des Rouges':'BUT !  '+who),1-side,0,0,'goal')
  }else if(this.last.side===side)this.stop('Six mètres',1-side,Math.sign(b.x)*47,0,'clear')
- else this.stop('Corner',side,Math.sign(b.x)*51.85,Math.sign(b.z)*33.65)
- }else if(Math.abs(b.z)>34)this.stop('Touche',1-this.last.side,b.x,Math.sign(b.z)*33.6)
+ else this.stop('Corner',side,Math.sign(exit.x)*51.85,(Math.sign(exit.z)||Math.sign(this.travel?.p.z)||1)*33.65)
+ return true
  }
  minute(){return Math.floor((this.half-1)*45+45*this.elapsed/this.opts.seconds)}
  update(dt,m,run,press){
  if(this.interval||this.over)return
  if(this.delay){this.delay-=dt;if(this.delay<=0){this.delay=0;this.resumePlay()}return}
+ if(this.throwIn){updateThrow(this,dt,m,run);return}
+ recoverThrow(this,dt)
  if(this.wait){if(!this.active.slot||!m[0]&&!m[1])return;this.wait=false}
  this.time+=dt;this.elapsed+=dt;this.manual-=dt;this.guard-=dt
  this.stats[(this.owner||this.last).side].time+=dt

@@ -1,4 +1,5 @@
 import {goalCue,goalMusic,songControls} from './anthem.js'
+import {targetFor} from './throwin.js'
 import {styles,choose,choices,goalDelay} from './celebrations.js'
 import {gauge} from './power.js'
 import {showPlayer} from './studio.js'
@@ -142,7 +143,7 @@ function showStudio(id){
  modal('<div class="bar"><div><small>Sanserif FC &nbsp; / &nbsp; N° '+num(player)+' · '+player.role+'</small><h2>'+player.full+'</h2></div><button id="back">Retour</button></div>'+
  '<div class="preview"><div id="model"></div><img class="sourcePhoto" alt="Portrait du club" src="'+GSphotos[id]+'"><div class="dragNote">↔ &nbsp; Fais glisser pour tourner</div></div>'+
  '<div class="poseControls"><button id="prev" aria-label="Joueur précédent">←</button><button data-pose="0" aria-pressed="true">Visage</button><button data-pose="1" aria-pressed="false">Maillot</button><button data-pose="4" aria-pressed="false">Corps</button><button data-pose="2" aria-pressed="false">Course</button><button id="next" aria-label="Joueur suivant">→</button></div>'+
- '<div class="choiceBar"><label for="celebration">Célébration</label><select id="celebration">'+styles.map((name,k)=>'<option value="'+k+'" '+(choices[id]===k?'selected':'')+'>'+name+'</option>').join('')+'</select><button data-pose="3" aria-pressed="false">Aperçu</button></div><div id="saved" role="status">Le choix de l’hôte s’applique en ligne.</div>','studio')
+ '<div class="choiceBar"><label for="celebration">Célébration</label><select id="celebration">'+[...styles].map(([k,name])=>'<option value="'+k+'" '+(choices[id]===k?'selected':'')+'>'+name+'</option>').join('')+'</select><button data-pose="3" aria-pressed="false">Aperçu</button></div><div id="saved" role="status">Le choix de l’hôte s’applique en ligne.</div>','studio')
  $('celebration').onchange=()=>{
   $('saved').textContent=choose(id,+$('celebration').value)?'Enregistré sur cet appareil pour '+player.name+'.':'Choix valable pour cette session.'
   document.querySelector('[data-pose="3"]').click()
@@ -274,6 +275,10 @@ function hit(k){keys.add(k)
  }
  const label={Space:'Passe',KeyX:match.active.slot?'Frappe':'Relance',KeyC:'Profondeur',KeyV:'Lob'}[k]
  if(!label)return
+ if(match.throwIn){
+  if(match.active===match.owner&&!match.throwIn.target)meter.start(k,k==='Space'?'Touche':'Touche longue',match)
+  return
+ }
  if(match.owner===match.active)meter.start(k,label,match)
  else execute(k)
 }
@@ -348,7 +353,9 @@ function mini(){
 let memo={}
 function put(id,s){if(memo[id]!==s){$(id).innerHTML=s;memo[id]=s}}
 function paint(dt){
- let m=match,a=m.active,[x,y]=draw(m.b,a,dt,opts.zoom,labels,m)
+ let m=match,a=m.active
+ m.throwAim=m.throwIn&&m.owner===a?(m.throwIn.target||targetFor(m,move(),down('KeyX','KeyC','KeyV')||a.windup>.73)):null
+ const [x,y]=draw(m.b,a,dt,opts.zoom,labels,m)
  document.body.classList.toggle('celebrate',!!draw.celebration)
  let ptr=$('pointer');ptr.style.left=x+'px';ptr.style.top=y+'px';ptr.hidden=draw.celebration||!!m.delay&&goal
  put('pointer','');
@@ -378,15 +385,24 @@ function paint(dt){
  $('notice').className=''
  return}
  let off=(m.owner||m.last)?.side!==a.side
- put('tips',controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint')
- let buttons=$('pad').children;[off?'Tacle':'Tir','Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob'].forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
+ const taking=m.throwIn&&m.owner===a
+ $('pad').classList.toggle('throwing',!!taking)
+ const passKey=controller?(playstation?'✕':'A'):navigator.maxTouchPoints?'Courte':'Espace'
+ const longKey=controller?(playstation?'□':'X'):navigator.maxTouchPoints?'Longue':'V'
+ const throwHelp='Vise · Maintiens puis relâche<br>'+passKey+' &nbsp; Courte &nbsp; · &nbsp; '+longKey+' &nbsp; Longue'
+ put('tips',taking?throwHelp:controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint')
+ let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir','Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
  let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · '+(controller?(playstation?'✕':'A')+' pour passer':navigator.maxTouchPoints?'Maintiens Passe':'Maintiens Espace puis relâche'):'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Attaque vers le haut   ↑':'Coup d’envoi '+(m.dir(0)>0?'→':'←')+'   ·   Maintiens puis relâche pour doser'):''
+ if(m.throwIn){
+  const side=m.owner.side?'Rouges':'Sanserif'
+  txt=taking?'Touche · Vise et relâche '+passKey+' ou '+longKey:'Touche · '+side+(a.side===m.owner.side?' · Démarque-toi':' · Marque un adversaire')
+ }
  $('notice').className=goal&&ttl>0?'goal':'';put('notice',txt?'<span>'+txt+'</span>':'');mini()
 }
 const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),getMatch:()=>match,voice:unlock,
  refresh:cont=>{if(cont)resume()},
  stop:()=>{crowdLevel(0);paint(0);online.showPause()},
- progress:(kind,cue)=>fx(kind,({goal:'But !',restart:'Remise en jeu',save:'Arrêt du gardien',clear:'Six mètres'})[kind],cue),
+ progress:(kind,cue)=>fx(kind,({goal:'But !',throw:'Touche',restart:'Remise en jeu',save:'Arrêt du gardien',clear:'Six mètres'})[kind],cue),
  clear:()=>{resetKeys();match?.humans?.forEach(h=>Object.assign(h,neutral()))}
 })
 bind('online',()=>online.menu())

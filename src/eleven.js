@@ -1,3 +1,4 @@
+import {throwArms} from './throwPose.js'
 import outfield from './outfield.sfc'
 import distance from './distance.sfc'
 import weiss from './weiss.sfc'
@@ -41,9 +42,9 @@ function animate(b,m){
   let bend=-.22-run*1.13-.35*ready+.085*wave
   let inward=-side*(.075+run*.19)
   if(m.signal&&side===1){
-   spread+=(2.5+.13*Math.sin(m.wave)-spread)*m.signal
-   swing+=(.12-swing)*m.signal
-   bend+=(-.34-bend)*m.signal
+   spread+=(1.35+.10*Math.sin(m.wave)-spread)*m.signal
+   swing+=(-.45-swing)*m.signal
+   bend+=(-1.44+.15*Math.sin(m.wave)-bend)*m.signal
    inward+=(-.12-inward)*m.signal
   }
   if(m.arm)[spread,swing,bend,inward]=m.arm(side)
@@ -107,11 +108,16 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    }
   }
   if(track)embrace(m,track,afterGoal)
+  const throwing=player.throwPhase
+  if(throwing!==undefined&&throwing<=1){
+   Object.assign(m,{hip:.911,windup:0,kick:0,impact:0,shift:0,breath:0,lean:0,twist:0,bank:0,gaze:0,headTilt:-.06})
+  }
   const lateral=m.shift||0
   const px=x+lateral*Math.cos(ang),pz=z-lateral*Math.sin(ang)
   body.position.set(px,m.hip*ht+(p.lift||0)+(m.jump||0),pz)
   body.rotation.set(0,ang,m.dive*1.39,'YXZ')
   animate(bones,m)
+  if(throwing!==undefined)throwArms(bones,throwing)
   v.shadow.position.set(px,.012,pz)
  }
  return (team,duel,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null)=>{

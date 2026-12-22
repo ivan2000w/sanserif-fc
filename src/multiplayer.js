@@ -1,3 +1,4 @@
+import {beginThrow} from './throwin.js'
 import {Match} from './match.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -36,7 +37,7 @@ export class SharedMatch extends Match{
  }
  resumePlay(){
   super.resumePlay()
-  this.wait=this.humans.some(h=>h.side===this.owner.side)
+  this.wait=!!this.throwIn||this.humans.some(h=>h.side===this.owner.side)
   this.assign()
  }
  get local(){return this.humans[0].p}
@@ -69,6 +70,7 @@ export class SharedMatch extends Match{
  control(index,k,m,power){
   if(this.delay||this.interval||this.over)return
   let h=this.humans[index],p=this.owner,a=h.p
+  if(this.throwIn){if(a===p)beginThrow(this,k,m,power);return}
   if(a===p){
    this.wait=false
    if(k==='KeyX'&&p.slot)this.fire('shot',null,m,false,power)
@@ -94,6 +96,7 @@ export class SharedMatch extends Match{
   else this.move(p,...h.move,h.run?9.25:7.22,dt)
  }
  onlineUpdate(dt){
+  if(this.throwIn){super.update(dt,[0,0],false,false);this.active=this.local;return}
   if(this.wait&&this.owner?.slot&&this.own(this.owner)?.move.some(Boolean))this.wait=false
   for(let side of [0,1]){
    let team=this.humans.filter(h=>h.side===side)
@@ -115,7 +118,8 @@ const stats=['goals','shots','passes','tries','steals','time']
 const round=n=>Math.round(n*1000)/1000
 export function packet(m){
  const ix=p=>m.p.indexOf(p)
- return {t:'frame',p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
+ const thrower=m.p.find(q=>q.throwPhase!==undefined)
+ return {t:'frame',ti:thrower?[ix(thrower),thrower.throwPhase]:undefined,p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
  calls:[1,2].map(k=>m.p.findIndex(q=>q.call===k)),
  a:m.humans.map(h=>ix(h.p)),o:ix(m.owner),last:ix(m.last),s:m.stats.flatMap(q=>stats.map(k=>round(q[k]))),
  clock:[m.half,m.elapsed,+!!m.wait,m.delay,+!!m.interval,+!!m.over,+(m.restart?.type==='goal')],
@@ -124,6 +128,8 @@ export function packet(m){
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)
 export function receive(m,data,seat){
  let {p,b,a,o,last,s,clock,land,calls=[-1,-1]}=data
+ const ti=data.ti
+ if(ti!==undefined&&(!vector(ti,2)||!Number.isInteger(ti[0])||!m.p[ti[0]]||ti[1]<0||ti[1]>2))return
  if(typeof p==='string')p=unpackPlayers(p)
  if(!vector(calls,2)||!calls.every(i=>Number.isInteger(i)&&i>=-1&&i<22)||!vector(p,22*keys.length)||!vector(b,6)||!vector(s,12)||!vector(clock,7)||!vector(a,m.humans.length)||
     !a.every(i=>Number.isInteger(i)&&m.p[i])||!Number.isInteger(o)||!(o===-1||m.p[o])||!Number.isInteger(last)||!m.p[last])return
@@ -131,7 +137,13 @@ export function receive(m,data,seat){
  ballKeys.forEach((k,j)=>m.b[k]=b[j])
  m.humans.forEach((h,i)=>h.p=m.p[a[i]])
  m.stats.forEach((q,i)=>stats.forEach((k,j)=>q[k]=s[i*6+j]))
- m.p.forEach((p,i)=>p.call=calls.indexOf(i)+1)
+ m.p.forEach((p,i)=>{p.call=calls.indexOf(i)+1;if(p.throwPhase!==undefined)delete p.throwPhase})
+ m.throwIn=null
+ if(ti){
+  const q=m.p[ti[0]]
+  q.throwPhase=ti[1]
+  if(ti[1]<1&&clock[2])m.throwIn={p:q}
+ }
  m.owner=m.p[o]||null;m.last=m.p[last];m.active=m.humans[seat].p
  ;[m.half,m.elapsed,m.wait,m.delay,m.interval,m.over]=clock
  m.restart=clock[6]?{type:'goal'}:null

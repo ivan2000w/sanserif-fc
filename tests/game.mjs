@@ -119,7 +119,9 @@ console.log('32 head meshes, foot placement, solo and guest shot/pass power and 
 
 import {celebrate,styles,validStyle,closeTime,choices} from '../src/celebrations.js'
 assert(choices.length===32&&choices.every(validStyle))
-for(let style=0;style<styles.length;style++){
+assert.deepEqual([...styles.keys()],[0,1,3])
+for(const removed of [2,4])assert(!validStyle(removed))
+for(const style of styles.keys()){
  for(let i=0;i<130;i++){
   let sample=pose({id:2,vx:0,vz:0,phase:0,slot:2,ang:0,kick:0,x:1,z:0},{},1/48,0,{x:2,z:0},false)
   celebrate(sample,style,closeTime*i/130)
@@ -145,7 +147,7 @@ for(const team of [0,1])for(const half of [1,2]){
  const cross=(z,last)=>{
   m.owner=null;m.last=m.teams[last][10]
   m.travel={age:0,p:m.last,kind:'shot'}
-  Object.assign(m.b,{x:dir*52.6,y:.33,z,vx:0,vy:0,vz:0})
+  Object.assign(m.b,{x:dir*52.62,y:.33,z,vx:0,vy:0,vz:0})
   m.ball(.01)
  }
  cross(0,team)
@@ -169,7 +171,7 @@ console.log('Celebration poses and both halves checked for direction, goalkeeper
 
 import {goalGroup,embrace} from '../src/group.js'
 import {goalDelay} from '../src/celebrations.js'
-for(const team of [0,1])for(let style=0;style<styles.length;style++){
+for(const team of [0,1])for(const style of styles.keys()){
  const m=match(false,2),guest=match(false,2),players=m.teams[team],hero=players[10]
  const dir=m.dir(team)
  Object.assign(hero,{ang:dir*.83,x:dir*37,z:0,vx:.3,vz:.5})
@@ -193,7 +195,11 @@ for(const team of [0,1])for(let style=0;style<styles.length;style++){
    const poseNow=pose(q,{},1/48,t,m.b,false)
    embrace(poseNow,q,t)
    for(const s of [-1,1]){
-    if(poseNow.hug)assert(poseNow.hug(s,[0,0,0,0]).every(Number.isFinite))
+    if(poseNow.hug){
+     const arm=poseNow.hug(s,[0,0,0,0])
+     assert(arm.every(Number.isFinite))
+     assert(Math.abs(arm[0])<=Math.PI/2)
+    }
     assert(Object.values(stride(poseNow,s)).every(Number.isFinite))
    }
   }
@@ -210,7 +216,7 @@ for(const team of [0,1])for(let style=0;style<styles.length;style++){
  m.update(goalDelay+.01,[0,0],false,false)
  assert.equal(m.owner.side,1-team)
 }
-console.log('Both squads and all five celebrations checked for approach speed, spacing, guest agreement and restart.')
+console.log('Both squads and all active celebrations checked for approach speed, spacing, guest agreement and restart.')
 
 import {part} from '../src/parts.js'
 import {createHash} from 'node:crypto'
@@ -337,7 +343,7 @@ for(const half of [1,2])for(const n of [1,2,3,4])for(const [angle,cut] of [[.74,
  m.fire('pass',m.teams[0][8])
  m.claim(m.teams[1][4])
  assert(m.counterTime>2,'intercepting a pass triggers a counter-press')
- m.stop('Touche',0,5,33.6)
+ m.stop('Touche',0,5,34,'throw')
  m.resumePlay()
  assert.equal(m.counterTime,0)
 }
@@ -461,3 +467,76 @@ for(const coop of [true,false]){
  assert.deepEqual(packet(g),packet(h))
 }
 console.log('Distant heads, guest movement, late frames, switches, stoppages and half-time sync passed.')
+
+import {crossing,targetFor} from '../src/throwin.js'
+assert(crossing(52,34,{x:52.72,z:34.34}).touch)
+assert(!crossing(52.5,33.5,{x:52.8,z:34.27}).touch)
+for(const sign of [-1,1])for(const side of [0,1])for(const half of [1,2]){
+ const m=match(false,2),guest=match(false,2)
+ if(half===2)m.second()
+ m.wait=false;m.last=m.teams[1-side][8];m.owner=null
+ m.travel={kind:'pass',age:1,p:m.last}
+ Object.assign(m.b,{x:0,y:2.8,z:sign*34.09,vx:1,vy:0,vz:sign})
+ m.ball(.01)
+ assert(!m.delay)
+ m.ball(.03)
+ assert.equal(m.restart.type,'throw')
+ assert.equal(m.restart.side,side)
+ assert(Math.abs(m.restart.x-.02)<1e-5)
+ assert.equal(m.restart.z,sign*34)
+ Object.assign(m.last,{x:0,z:sign*33.8})
+ m.onlineUpdate(m.delay+.01)
+ const p=m.owner
+ assert.equal(m.humans[side].p,p)
+ const frozen=[p.x,p.z,m.elapsed]
+ m.humans[side].move=[1,0]
+ for(let i=0;i<95;i++)m.onlineUpdate(.01)
+ assert.deepEqual([p.x,p.z,m.elapsed],frozen)
+ assert(m.wait&&m.b.y>1.7&&Math.abs(p.z)>34)
+ assert(m.teams[1-side].every(q=>Math.hypot(q.x-p.x,q.z-sign*34)>=2))
+ assert.equal(m.throwIn.options.length,2)
+ assert(receive(guest,packet(m),side))
+ const long=sign>0
+ const dest=targetFor(guest,[0,0],long)
+ assert.equal(dest.call,long?2:1)
+ m.control(1-side,'Space',[0,0],.4)
+ assert(!m.throwIn.target)
+ m.control(side,long?'KeyV':'Space',[0,0],.4)
+ assert.equal(m.throwIn.target.id,dest.id)
+ for(let i=0;i<15;i++)m.onlineUpdate(.01)
+ assert(p.throwPhase>0&&p.throwPhase<1)
+ assert(receive(guest,packet(m),side))
+ assert.equal(guest.owner.throwPhase,p.throwPhase)
+ for(let i=0;i<24;i++)m.onlineUpdate(.01)
+ assert(!m.wait&&!m.owner&&!m.throwIn&&m.b.vz*sign<0)
+ assert.equal(m.travel.kind,'throw')
+ assert.equal(m.travel.p,p)
+ assert(receive(guest,packet(m),side)&&!guest.throwIn)
+ for(let i=0;i<180&&!m.owner&&!m.delay;i++)m.onlineUpdate(.01)
+ assert(m.owner&&m.owner!==p)
+}
+for(const side of [0,1]){
+ const m=solo()
+ m.stop('Touche',side,5,-34,'throw')
+ m.update(1.2,[0,0],false,false)
+ const p=m.owner
+ if(!side)m.action('Space',[0,0],.5)
+ for(let i=0;i<(side?145:40);i++)m.update(.01,[0,0],false,false)
+ assert.equal(m.travel.kind,'throw')
+ assert.equal(m.travel.p,p)
+ assert(!m.owner&&!m.wait)
+ Object.assign(m.b,{x:52.62,y:.86,z:.2})
+ m.outOfPlay(52.59,.2)
+ assert.equal(m.stats[0].goals,0)
+ assert.equal(m.restart.type,side?'restart':'clear')
+}
+{
+ const m=solo()
+ m.wait=false
+ Object.assign(m.owner,{x:1,z:33.86,ang:0})
+ Object.assign(m.b,{x:1,z:34})
+ m.ball(.01)
+ assert.equal(m.restart.type,'throw')
+ assert.equal(m.restart.side,1)
+}
+console.log('Sidelines, both halves, solo, AI, guest throw-ins, receiving and direct-goal exclusions passed.')

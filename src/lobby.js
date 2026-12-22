@@ -1,4 +1,4 @@
-import {validStyle} from './celebrations.js'
+import {validStyle,defaultStyle} from './celebrations.js'
 import {cleanCode,validCode,createRoom} from './room.js'
 import {GuestMotion} from './guest.js'
 import {commands,input,packet,packPlayers,neutral} from './multiplayer.js'
@@ -9,7 +9,7 @@ const invite=()=>cleanCode(location.hash.slice(1))
 const display=code=>code.match(/.{5}/g).join('-')
 const link=code=>{
  const url=new URL(location.href)
- if(url.protocol==='https:')url.search='?net=4.1'
+ if(url.protocol==='https:')url.search='?net=4.2'
  url.hash=code
  return url.href
 }
@@ -115,12 +115,13 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   }
   if(obj.t==='start'&&(!r.started||getMatch()?.over)){
    if(![45,90,180,300].includes(obj.seconds)||![0,1,2].includes(obj.weather)||
-     !Array.isArray(obj.celebrations)||obj.celebrations.length!==32||!obj.celebrations.every(validStyle)||
+     !Array.isArray(obj.celebrations)||obj.celebrations.length!==32||!obj.celebrations.every(id=>validStyle(id)||id===2||id===4)||
      !Array.isArray(obj.ids)||obj.ids.length!==32||
      !obj.ids.every(pair=>Array.isArray(pair)&&pair.length===2&&Number.isInteger(pair[0])&&pair[0]>=0&&pair[0]<32&&Number.isInteger(pair[1])&&pair[1]>0&&pair[1]<=99)||
      new Set(obj.ids.map(q=>q[0])).size!==32)return
    r.started=true;paused=false
    guest=new GuestMotion();previous=null
+   obj.celebrations=obj.celebrations.map((id,i)=>validStyle(id)?id:defaultStyle(i))
    play(r.teams,obj)
    getMatch().active=getMatch().humans[r.seat].p
    return
@@ -128,7 +129,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(!r.started)return
   const m=getMatch()
   if(obj.t==='frame'&&guest.snapshot(m,obj,r.seat,performance.now())){lastFrame=performance.now();refresh()}
-  if(obj.t==='event'&&['pass','shot','tackle','save','goal','restart','clear','start','end'].includes(obj.kind))progress(obj.kind,obj.kind==='goal'&&Number.isFinite(obj.cue)&&obj.cue>0?obj.cue:0)
+  if(obj.t==='event'&&['pass','shot','tackle','save','goal','throw','restart','clear','start','end'].includes(obj.kind))progress(obj.kind,obj.kind==='goal'&&Number.isFinite(obj.cue)&&obj.cue>0?obj.cue:0)
   if(obj.t==='pause'&&!paused){paused=true;stop()}
   if(obj.t==='resume'&&paused){paused=false;previous=null;clear();refresh(true)}
  }
