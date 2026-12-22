@@ -10,7 +10,7 @@ Les salons utilisent WebRTC et le service de mise en relation de PeerJS. Garde l
 
 Ouvre [le vestiaire 3D](https://ivan2000w.github.io/sanserif-fc/#joueurs) ou sélectionne **Fiches 26–27 → Voir en 3D**. Fais glisser pour tourner. Les flèches passent d’un joueur à l’autre. Les vues **Visage**, **Maillot** et **Course** utilisent les mêmes modèles que le terrain. La touche **F** passe à la caméra au ras du terrain.
 
-Dans **Célébration**, choisis une animation pour chaque joueur. **Aperçu** permet de la revoir. Le choix est enregistré dans ce navigateur. En ligne, les 32 choix de l’hôte sont partagés au coup d’envoi. Les buts contre son camp ne déclenchent pas de célébration du buteur.
+Dans **Célébration**, choisis une animation pour chaque joueur. **Aperçu** permet de la revoir. Le choix est enregistré dans ce navigateur. En ligne, les 32 choix de l’hôte sont partagés au coup d’envoi. En match 3D, le buteur commence par son geste personnel. Ses quatre coéquipiers de champ les plus proches le rejoignent en courant. La caméra recule pour cadrer le groupe. Les buts contre son camp ne déclenchent pas de célébration du buteur.
 
 Les 32 têtes utilisent les portraits du club comme textures. Le volume, les cheveux et les parties cachées du visage sont des interprétations artistiques à partir d’une seule photo par joueur. Les proportions ne correspondent pas à des mesures physiques. Les visages sont fixes. La vue 3D nécessite WebGL. Le jeu conserve une vue 2D de secours.
 

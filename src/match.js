@@ -144,7 +144,8 @@ export class Match{
  this.walk(p,dir*range(tx,-48,47),range(z*dir+b.z*.24,-30,30),6.6*g,dt)
  }
  stop(msg,side,x,z,type='restart'){
- this.delay=type==='goal'?goalDelay:1.04;this.restart={side,x,z,type};this.fx(type,msg)
+ const group=type==='goal'&&this.last.side!==side&&(!this.last.side||this.last.club)
+ this.delay=type==='goal'?(group?goalDelay:3.25):1.04;this.restart={side,x,z,type};this.fx(type,msg)
  }
  resumePlay(){
  let {side,x,z,type}=this.restart;this.restart=null

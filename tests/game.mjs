@@ -144,3 +144,48 @@ for(const team of [0,1])for(const half of [1,2]){
  assert.equal(m.log.at(-1)[2],'C.S.C.')
 }
 console.log('Celebration poses and both halves checked for direction, goalkeepers, goals, own goals, corners and goal kicks.')
+
+import {goalGroup,embrace} from '../src/group.js'
+import {goalDelay} from '../src/celebrations.js'
+for(const team of [0,1])for(let style=0;style<styles.length;style++){
+ const m=match(false,2),guest=match(false,2),players=m.teams[team],hero=players[10]
+ const dir=m.dir(team)
+ Object.assign(hero,{ang:dir*.83,x:dir*37,z:0,vx:.3,vz:.5})
+ for(const [i,[x,z]] of [[29,1],[26,-8],[20,12],[10,-11]].entries()){
+  Object.assign(players[9-i],{x:dir*x,z,vx:5*dir,vz:.2})
+ }
+ m.last=hero;m.stop('But',1-team,0,0,'goal')
+ assert.equal(m.delay,goalDelay)
+ const before=packet(m)
+ assert(receive(guest,before,1))
+ let previous
+ for(let frame=0;frame<=300;frame++){
+  const t=goalDelay*frame/300
+  const group=goalGroup(m.p,hero,t,style)
+  assert.deepEqual([...group.keys()].map(p=>p.slot),[10,9,8,7,6])
+  for(const [p,q] of group){
+   assert.equal(p.side,team)
+   const last=previous?.get(p)||p
+   const distance=Math.hypot(last.x-q.x,last.z-q.z)
+   assert(distance<=(previous?11*goalDelay/300:0))
+   const poseNow=pose(q,{},1/48,t,m.b,false)
+   embrace(poseNow,q,t)
+   for(const s of [-1,1]){
+    if(poseNow.hug)assert(poseNow.hug(s,[0,0,0,0]).every(Number.isFinite))
+    assert(Object.values(stride(poseNow,s)).every(Number.isFinite))
+   }
+  }
+  previous=group
+ }
+ const end=[...previous.values()]
+ const remote=[...goalGroup(guest.p,guest.last,goalDelay,style).values()]
+ for(const [i,q] of end.entries()){
+  assert.equal(q.join,1)
+  assert(Math.hypot(q.x-remote[i].x,q.z-remote[i].z)<.01)
+  for(const other of end.slice(0,i))assert(Math.hypot(q.x-other.x,q.z-other.z)>.54)
+ }
+ assert.deepEqual(packet(m),before)
+ m.update(goalDelay+.01,[0,0],false,false)
+ assert.equal(m.owner.side,1-team)
+}
+console.log('Both squads and all five celebrations checked for approach speed, spacing, guest agreement and restart.')

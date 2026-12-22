@@ -62,7 +62,7 @@ let bed
  let osc=sound.createOscillator(),g=sound.createGain(),s=sound.currentTime;osc.frequency.value=f;osc.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.value=gain;g.gain.exponentialRampToValueAtTime(.0001,s+t);osc.connect(g);g.connect(sound.destination);osc.start(s);osc.stop(s+t)}
 function fx(type,msg){
  online.effect(type)
- if(msg){toast=msg;goal=type==='goal';if(goal&&match.last.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'};ttl=goal?goalDelay:1.65}
+ if(msg){toast=msg;goal=type==='goal';if(goal&&match.last.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'};ttl=goal?(match.delay||goalDelay):1.65}
  if(!opts.sound)return
  if(type==='shot'||type==='save'||type==='goal'){
  crowdLevel(type==='goal'?.29:.128);if(bed)bed.gain.setTargetAtTime(.039,sound.currentTime+.42,.6)

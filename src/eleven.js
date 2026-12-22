@@ -1,7 +1,8 @@
 import {celebrate,choices} from './celebrations.js'
 import {looks} from './looks.js'
 import {heads} from './head.js'
-import {pose,stride,cadence} from './motion.js'
+import {coast,embrace} from './group.js'
+import {pose,stride} from './motion.js'
 import {shirtGeometry,printKit} from './kit.js'
 import * as T from 'three'
 const TAU=Math.PI*2
@@ -40,12 +41,13 @@ export function buildTeam({make,scene,tex,flat,dark,people,roster,images}){
   return {map,top,shadow:flat(.85,.59,.012,dark)}
  })
  let clock=0
- function draw(p,i,show,dt,ball,owner,age,style,afterGoal){
+ function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track){
   const v=vs[i]
   v.top.visible=v.shadow.visible=show
   if(v.head)v.head.visible=show
   if(!show)return
-  const {ang,x,z,side,id,no}=p,club=!side||!!p.club,k=club?id:(i*3)%32
+  const player=track||(afterGoal&&p.slot?coast(p,afterGoal):p)
+  const {ang,x,z,side,id,no}=player,club=!side||!!p.club,k=club?id:(i*3)%32
   let look=looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?0xf9b421:0x037e76):side?0xc82137:0x142442
   const identity=[k,club,no,shirt,!!crest?.naturalWidth].join('-')
@@ -58,20 +60,19 @@ export function buildTeam({make,scene,tex,flat,dark,people,roster,images}){
   }
   const trim=side?0xfff3d6:0xf2f4f8,shorts=p.slot&&side?0xefeee6:shirt,socks=p.slot&&side?0xb9182a:shirt
   const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62][k%6]
-  // Keep the match frozen at the goal line, but let runners coast to a stop.
-  let player=p
-  if(afterGoal&&age<0&&p.slot){
-   const slowed=Math.exp(-afterGoal*4.5),drift=(1-slowed)/4.5
-   player={...p,vx:p.vx*slowed,vz:p.vz*slowed,phase:p.phase+drift*cadence(Math.hypot(p.vx,p.vz)),
-    kick:Math.max(0,p.kick-afterGoal*2.85),slide:Math.max(0,p.slide-afterGoal)}
+  const m=pose(player,v,dt,clock,ball,p===owner,p)
+  if(age>=0){
+   celebrate(m,style,age)
+   if(track&&style===0){
+    m.speed=track.airSpeed;m.gait=Math.min(1,m.speed/1.2)
+    m.run=m.speed/6.6;m.a=track.airPhase;m.hip=.9-.027*m.gait*Math.cos(m.a*2)
+   }
   }
-  const m=pose(player,v,dt,clock,ball,p===owner)
-  if(age>=0)celebrate(m,style,age)
+  if(track)embrace(m,track,afterGoal)
   const {hip,lean,twist,bank,run,slide,dive,impact,ready,gaze}=m
   const root=new T.Matrix4().makeRotationY(ang)
-  const lateral=m.shift||0,forward=age>=0&&style===0&&!p.preview?age*2.9:0
-  const carry=afterGoal&&p.slot?(1-Math.exp(-Math.min(afterGoal,.65)*4.5))/4.5:0
-  const px=x+carry*p.vx+lateral*Math.cos(ang)+forward*Math.sin(ang),pz=z+carry*p.vz-lateral*Math.sin(ang)+forward*Math.cos(ang)
+  const lateral=m.shift||0
+  const px=x+lateral*Math.cos(ang),pz=z-lateral*Math.sin(ang)
   root.setPosition(px,hip*ht+(p.lift||0)+(m.jump||0),pz)
   root.scale(new T.Vector3(1,ht,1))
   root.multiply(new T.Matrix4().makeRotationZ(dive*1.39))
@@ -110,10 +111,11 @@ export function buildTeam({make,scene,tex,flat,dark,people,roster,images}){
    }
    // Rotate the whole arm around the shoulder, then the forearm around the elbow.
    const arm=torso.clone().multiply(new T.Matrix4().makeTranslation(.197*s*width,.451,0))
-   let swing=.21+wave*(.32+.53*run)+s*impact*.4-.4*ready
+   let swing=.19+wave*(.34+.55*run)+.09*m.sprint+s*impact*.4-.4*ready
    let spread=s*(.197+.11*run+impact*.75+m.windup*.54+Math.abs(dive)*1.98+ready*.4+slide*.81)-bank
-   let bend=-.35-run*1.04-.29*ready-.16*wave,inward=-s*(.22+run*.23)
+   let bend=-.35-run*.96-.29*ready+.25*wave,inward=-s*(.22+run*.23)
    if(m.arm)[spread,swing,bend,inward]=m.arm(s)
+   if(m.hug)[spread,swing,bend,inward]=m.hug(s,[spread,swing,bend,inward])
    arm.multiply(new T.Matrix4().makeRotationZ(spread)).multiply(new T.Matrix4().makeRotationX(swing))
    piece(7,arm,0,0,0,shirt,0,0,1.04,1,1.04)
    piece(10,arm,0,-.19,0,trim,0,0,.076,.021,.082)
@@ -124,17 +126,23 @@ export function buildTeam({make,scene,tex,flat,dark,people,roster,images}){
      .multiply(new T.Matrix4().makeRotationZ(inward))
    piece(8,fore,0,0,0,skin,0,0,1,.89,1)
    piece(3,fore,0,-.303,.008,p.slot?skin:trim,-.17,0,p.slot?.03:.058,.052,.044)
-   for(let finger=0;finger<4;finger++){
+   const fist=track?.join>.55&&(!track.sideOfGroup||track.outer&&s===track.sideOfGroup)
+   if(fist)piece(3,fore,0,-.34,.028,skin,0,0,.042,.046,.055)
+   else for(let finger=0;finger<4;finger++){
     piece(3,fore,-s*.009,-.35+.004*Math.abs(finger-1),.042-finger*.019,p.slot?skin:trim,-.13,-.22*s,.012,.035-.003*Math.abs(finger-1),.011)
    }
    piece(3,fore,-s*.024,-.292,.043,p.slot?skin:trim,-.28,0,.018,.037,.02)
   }
   v.shadow.position.set(px,.012,pz)
  }
- return (team,duel,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0)=>{
+ return (team,duel,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null)=>{
   clock+=Math.min(dt,.1)
   pools.forEach(m=>{if(m)m.count=0})
-  team.forEach((p,i)=>draw(p,i,hero?p===hero||Math.hypot(p.x-hero.x,p.z-hero.z)>3.8:!duel||p===duel.kicker||p===duel.keeper,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal))
+  team.forEach((p,i)=>{
+   const track=group?.get(p),center=group?.get(hero)
+   const visible=center?track||Math.hypot(p.x-center.x,p.z-center.z)>3.8:!duel||p===duel.kicker||p===duel.keeper
+   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track)
+  })
   pools.forEach(m=>{if(!m)return;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true})
  }
 }

@@ -1,5 +1,6 @@
 export const styles=['L’avion','Le double poing','Le saut de la victoire','La danse','Les bras en V']
-export const goalDelay=3.25
+export const soloLead=.65
+export const goalDelay=6.45
 export const closeTime=2.6
 export const validStyle=id=>Number.isInteger(id)&&id>=0&&id<styles.length
 export const defaultStyle=id=>[4,0,1,2,3,0,4,3,1,0,2][id]??(id%styles.length)

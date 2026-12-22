@@ -1,4 +1,5 @@
-import {goalDelay,closeTime} from './celebrations.js'
+import {goalGroup,smooth} from './group.js'
+import {goalDelay,soloLead} from './celebrations.js'
 import {stadium} from './arena.js'
 import {buildTeam} from './eleven.js'
 import * as T from 'three'
@@ -68,10 +69,12 @@ export function view(root,people,roster,images){
  let key=still?[Math.floor(performance.now()/90),active.id,m.half,m.elapsed,pk?.turn,weather,zoom].join(','):null
  if(dt<1&&key&&cache===key&&cacheW===innerWidth&&cacheH===innerHeight)return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  cache=key;cacheW=innerWidth;cacheH=innerHeight
- const hero=goal&&m.delay<closeTime&&(!m.last.side||m.last.club)&&m.attackingSide(b.x)===m.last.side?m.last:null
- const elapsed=closeTime-m.delay
- squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,goal?goalDelay-m.delay:0)
- let pulse=pk?pk.net||0:goal?goalDelay-m.delay:0
+ const scorer=goal&&(!m.last.side||m.last.club)&&m.attackingSide(b.x)===m.last.side?m.last:null
+ const time=goal?(scorer?goalDelay:3.25)-m.delay:0,elapsed=time-soloLead
+ const hero=elapsed>=0?scorer:null
+ const group=scorer?goalGroup(people,scorer,time,m.celebrations[scorer.id]):null
+ squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group)
+ let pulse=pk?pk.net||0:time
  let contact=Math.min(1,pulse*9),wobble=pulse?Math.sin((pulse-.06)*14)*Math.exp(-pulse*3.2):0
  for(let [side,v] of nets){
  for(let i=0;i<v.count;i++){
@@ -87,15 +90,15 @@ export function view(root,people,roster,images){
  let mix=dt>1||still||render.celebration||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
  let q=zoom*clamp(1.67/cam.aspect,1,1.55),narrow=cam.aspect<1
  if(hero){
-  const style=m.celebrations[hero.id],air=style===0,jump=style===2,u=clamp((elapsed-.99)/1.38,0,1)
-  const wide=jump?1-u*u*(3-2*u):0
-  const theta=hero.ang-.46+.34*elapsed,r=(narrow?3.68:3.22)-.31*elapsed+2.42*wide
-  const travel=air?elapsed*2.9:0
-  const carry=hero.slot?(1-Math.exp(-.65*4.5))/4.5:0
-  cx=hero.x+carry*hero.vx+travel*Math.sin(hero.ang);cz=hero.z+carry*hero.vz+travel*Math.cos(hero.ang)
-  cam.fov=narrow?36:32
-  cam.position.set(cx+r*Math.sin(theta),1.21+.09*elapsed,cz+r*Math.cos(theta))
-  cam.lookAt(cx,1.48-.46*wide,cz)
+  const lead=group.get(hero),jump=m.celebrations[hero.id]===2
+  const wide=smooth((elapsed-.92)/1.42),finish=smooth((elapsed-3.16)/2.38)
+  const lift=jump?1-smooth((elapsed-1.02)/1.03):0
+  const theta=hero.ang-.55+.91*smooth(elapsed/3.6)-.51*finish
+  const r=(3.03+2.2*lift+4.44*wide-3.32*finish)*Math.max(1,1.26/cam.aspect)
+  cx=lead.x;cz=lead.z
+  cam.fov=narrow?38:34
+  cam.position.set(cx+r*Math.sin(theta),1.21+1.43*wide-1.27*finish,cz+r*Math.cos(theta))
+  cam.lookAt(cx,1.44-.43*lift-.49*wide+.37*finish,cz)
  }else if(pk){
  cam.fov=narrow?49:24;cam.position.set(narrow?25:30.9,2.14,-.42)
  cam.lookAt(52.5,-.26,0);cx=46;cz=0
