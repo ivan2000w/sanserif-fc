@@ -12,7 +12,7 @@ export function printKit(ctx,shirt,person,no,crest){
   text('SANSERIF',256,232,61,318)
   text('✦  +',175,115,22,48)
   if(crest?.naturalWidth)c.drawImage(crest,302,77,61,61)
-  text(person.name.toUpperCase(),768,105,44,285)
+  text(person.id===13?'WEISS':person.name.toUpperCase(),768,105,44,285)
  }else text('ROUGES',256,220,62,295)
  text(no,768,351,267,274)
  c.fillStyle='#dfbc72'

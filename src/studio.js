@@ -33,14 +33,15 @@ export function showPlayer(el,player,roster){
  el.append(canvas)
  const ht=looks[player.id].height
  Object.assign(p,{id:player.id,no:player.no,slot:player.role==='GB'?0:1,phase:0})
- let angle=.08,previous,last=0,action=0,elapsed=0
+ const portraitAngle=player.id===13 ? .59 : .08
+ let angle=portraitAngle,previous,last=0,action=0,elapsed=0
  function turn(d){angle+=d}
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);previous=e.clientX}
  el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId)){turn((e.clientX-previous)*.014);previous=e.clientX}}
  el.closest('.studio').querySelectorAll('[data-pose]').forEach(btn=>btn.onclick=()=>{
   action=+btn.dataset.pose;elapsed=0
   el.closest('.studio').querySelectorAll('[data-pose]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))
-  angle=action===1?Math.PI:action===2?1.02:.08
+  angle=action===1?Math.PI:action===2?1.02:action===0?portraitAngle:.08
  })
  function frame(t){
   if(!el.isConnected)return

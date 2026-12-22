@@ -1,3 +1,4 @@
+import weiss from './weiss.sfc'
 import meshes from './heads.sfc'
 import bodyData from './body.sfc'
 import {readRig,createBody} from './rig.js'
@@ -52,7 +53,7 @@ function animate(b,m){
 }
 
 export function buildTeam({scene,tex,flat,dark,people,roster}){
- const crest=document.querySelector('img.crest'),newHead=heads(meshes)
+ const crest=document.querySelector('img.crest'),newHead=heads(meshes,weiss)
  const vs=people.map(()=>{
   const map=tex(1024,512,()=>{})
   const model=createBody(rig,map)
@@ -65,7 +66,10 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   body.visible=v.shadow.visible=show
   if(!show)return
   const player=track||(afterGoal&&p.slot?coast(p,afterGoal):p)
-  const {ang,x,z,side,id,no}=player,club=!side||!!p.club,k=club?id:(i*3)%32
+  const {ang,x,z,side,id,no}=player,club=!side||!!p.club
+  // Reserve Weiss's custom head for his own roster entry, even after a swap.
+  const generic=(i*3)%32
+  const k=club ? id : (generic===13 ? 17 : generic)
   const look=looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?0xf9b421:0x037e76):side?0xc82137:0x142442
   const identity=[k,club,no,shirt,!!crest?.naturalWidth].join('-')
@@ -79,7 +83,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    v.head.scale.set(.99/build,.993,.99)
    const trim=side?0xfff3d6:0xf2f4f8
    v.paint([0xffffff,skin,shirt,p.slot&&side?0xefeee6:shirt,p.slot&&side?0xb9182a:shirt,
-    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim])
+    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],k===13)
    printKit(v.map.image.getContext('2d'),shirt,club&&roster[k],no,crest)
    v.map.needsUpdate=true
   }
@@ -88,7 +92,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   v.signal=(v.signal||0)+(+calling-(v.signal||0))*(1-Math.exp(-dt*13))
   m.signal=afterGoal||p===owner?0:v.signal
   m.wave=clock*11+p.slot
-  if(p.preview&&!m.gait)m.headTilt=-.092
+  if(p.preview&&!m.gait)m.headTilt=k===13 ? -.155 : -.092
   if(age>=0){
    celebrate(m,style,age)
    if(track&&style===0){

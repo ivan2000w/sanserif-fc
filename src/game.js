@@ -37,7 +37,10 @@ const portraits=def.map(p=>{
  return img
 })
 let lastPlayer=-1,lastNo,lastPos,fromCard='home',filter='',orderMode='goals',tabScroll=0,scrollTop=0
-function updatePanel(a){let p=def[a.id];$('control').innerHTML='<div class="badge">'+face(p)+'</div><div><strong><b>'+a.no+'</b>'+p.name+'</strong><div class="under">'+positions[a.slot]+' · '+label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD</div></div>'}
+function updatePanel(a){
+ const p=def[a.id],weiss=p.id===13
+ const icon=weiss&&!pics[p.id]?'<img src="weiss-05.webp" alt="" style="width:100%;height:100%">':face(p)
+ $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+positions[a.slot]+' · '+label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD</div></div>'}
 function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" style="--left:'+(p.id===26?'54':'50')+'%;--width:'+(p.id===26?210:p.id===30?132:142)+'%;--up:'+(p.id===30?-14:p.id===6?-7:p.id===19?-12:p.id===14?-6:p.id===11?-8:-2)+'%">'}
 
 const levels={.84:'Détente',1:'Standard',1.16:'Intense'}

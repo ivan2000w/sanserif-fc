@@ -52,10 +52,16 @@ export function createBody(rig,map){
  body.castShadow=true
  // Fixed conservative bounds avoid CPU skinning for visibility checks.
  body.boundingSphere=new T.Sphere(new T.Vector3(0,0,0),1.65)
- function paint(colors){
+ function paint(colors,shadeNeck=false){
   const palette=colors.map(c=>new T.Color(c))
   surface.forEach((slot,i)=>{
-   const c=palette[slot],q=shade[i]
+   const c=palette[slot]
+   let q=shade[i]
+   if(shadeNeck&&slot===1){
+    // Soft occlusion where the neck meets the underside of the jaw.
+    const y=geometry.attributes.position.getY(i)
+    q*=1-.56*T.MathUtils.smoothstep(y,.541,.62)
+   }
    color.setXYZ(i,q*c.r,q*c.g,q*c.b)
   })
   color.needsUpdate=true

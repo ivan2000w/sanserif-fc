@@ -57,8 +57,17 @@ import {setupPK,pick,advancePK} from '../src/penalties.js'
 import {Match} from '../src/match.js'
 assert.equal(looks.length,squad.length)
 const meshData=readFileSync('src/heads.sfc')
+const weiss=readFileSync('src/weiss.sfc')
+assert.equal(squad[13].full,'Ivan Weiss')
+assert.equal(squad[13].no,5)
 for(const look of looks){
- const mesh=headGeometry(look,meshData)
+ const mesh=headGeometry(look,meshData,weiss)
+ if(look.id===13){
+  assert(mesh.attributes.position.count===meshData.readUInt32LE(0)+weiss.readUInt32LE(0))
+  assert(mesh.index.array.every(i=>i<mesh.attributes.position.count))
+  assert(mesh.attributes.normal.array.every(Number.isFinite))
+  assert(mesh.attributes.color.array.every(Number.isFinite))
+ }
  assert.equal(mesh.getAttribute('uv'),undefined)
  mesh.computeBoundingBox()
  // The knot sits behind the head and the visor projects beyond the nose.
