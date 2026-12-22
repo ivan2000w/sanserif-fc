@@ -26,6 +26,12 @@ try{
 }catch{}
 function save(){try{localStorage.setItem(storageId,JSON.stringify({opts,pics,numbers:roster.map(({id,no})=>({id,no}))}))}catch{}summary()}
 function portrait(p){return pics[p.id]||GSphotos[p.id]}
+// Warm the portrait cache before kick-off so a player switch doesn't show an empty badge.
+const portraits=def.map(p=>{
+ const img=new Image()
+ img.fetchPriority='low';img.src=portrait(p)
+ return img
+})
 let lastPlayer=-1,lastNo,lastPos,fromCard='home',filter='',orderMode='goals',tabScroll=0,scrollTop=0
 function updatePanel(a){let p=def[a.id];$('control').innerHTML='<div class="badge">'+face(p)+'</div><div><strong><b>'+a.no+'</b>'+p.name+'</strong><div class="under">'+positions[a.slot]+' · '+label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD</div></div>'}
 function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" style="--left:'+(p.id===26?'54':'50')+'%;--width:'+(p.id===26?210:p.id===30?132:142)+'%;--up:'+(p.id===30?-14:p.id===6?-7:p.id===19?-12:p.id===14?-6:p.id===11?-8:-2)+'%">'}
@@ -64,7 +70,7 @@ function fx(type,msg){
 }
 function modal(html,mode){state=mode;$('modal').className=mode;resetKeys();$('cover').hidden=false;$('modal').innerHTML=html;$('modal').scrollTop=0}
 function bind(id,fn){$(id).onclick=fn}
-function home(){$("netRole").hidden=true;crowdLevel(0);state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;;summary()}
+function home(){$("netRole").hidden=true;crowdLevel(0);state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;summary()}
 function close(){if(before==='home')home();else pause()}
 function guide(){modal(guideHTML,'guide');bind('back',close)}
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
@@ -198,7 +204,7 @@ let axes=[0,0],was=[],controller=false,playstation=false
  let dir=online.playing&&match.active.side?-1:1;return opts.zoom===2&&!match?.pk?[-dir*z/d,dir*x/d]:[x/d,z/d]
 }
 function hit(k){keys.add(k)
- if(k==='KeyF'&&state==='game'&&!match.pk){opts.zoom=opts.zoom===2?1:2;ttl=1.5;goal=false;toast=opts.zoom===2?'Caméra terrain · ↑ pour attaquer':'Caméra TV · → pour attaquer';return}
+ if(k==='KeyF'&&state==='game'&&!match.pk){opts.zoom=opts.zoom===2?1:2;ttl=1.5;goal=false;toast=opts.zoom===2?'Caméra terrain · ↑ pour attaquer':match.active.side?'Caméra TV · ← pour attaquer':'Caméra TV · → pour attaquer';return}
  if(online.playing&&state==='game'){
  if(['KeyX','KeyC','KeyV','Space'].includes(k))online.send(k,move(),down('ShiftLeft','ShiftRight'),down('KeyC'))
  return}
@@ -226,15 +232,26 @@ stick.onlostpointercapture=()=>{joy=[0,0];$('nub').style.transform=''}
 bind('play',()=>play());bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
 function flatView(){
  let cv=document.createElement('canvas'),c=cv.getContext('2d');$('field').replaceChildren(cv)
- return (b,a)=>{let w=cv.width=innerWidth,h=cv.height=innerHeight,s=Math.min(w/112,h/77),X=x=>w/2+s*x,Z=z=>h/2+s*z
+ function render(b,a,dt,zoom){
+ const w=cv.width=innerWidth,h=cv.height=innerHeight,turn=zoom===2&&!match.pk,dir=a.side?-1:1
+ const s=turn?Math.min(h/112,w/77):Math.min(w/112,h/77)
+ const X=x=>(turn?h:w)/2+s*x,Z=z=>(turn?w:h)/2+s*z
+ render.project=p=>turn?[w/2+dir*s*p.z,h/2-dir*s*p.x-16]:[X(p.x),Z(p.z)-16]
  c.fillStyle='#13302f';c.fillRect(0,0,w,h)
+ if(turn){c.translate(w/2,h/2);c.rotate(-dir*Math.PI/2);c.translate(-h/2,-w/2)}
  for(let i=0;i<20;i++){c.fillStyle=i%2?'#378954':'#35804b';c.fillRect(X(-52.5+i*5.25),Z(-34),5.25*s+1,68*s)}
  c.strokeStyle='#fff';c.strokeRect(X(-52.5),Z(-34),105*s,68*s);c.strokeRect(X(0),Z(-34),.01,68*s)
  function dot(x,y,r,col){c.beginPath();c.arc(X(x),Z(y),r,0,Math.PI*2);c.fillStyle=col;c.fill();c.stroke()}
  dot(0,0,9.15*s,'transparent')
  for(let k of [-1,1]){c.strokeRect(X(k*52.5),Z(-20),-16.5*s*k,40*s);c.strokeRect(X(k*52.5),Z(-3.66),2*s*k,7.32*s)}
- for(let p of match.p){dot(p.x,p.z,Math.max(7,s*.96),p===a?'#ffd578':p.side?'#d33246':'#102345');c.font='bold 10px Arial';c.fillStyle=p===a?'#071223':'#fff';c.textAlign='center';c.fillText(p.no,X(p.x),Z(p.z)+3)}
- dot(b.x,b.z,4,'#fff');return [X(a.x),Z(a.z)-16]}
+ if(turn)c.resetTransform()
+ for(let p of match.p){let [x,y]=render.project(p);y+=16
+ c.beginPath();c.arc(x,y,Math.max(7,s*.96),0,Math.PI*2);c.fillStyle=p===a?'#ffd578':p.side?'#d33246':'#102345';c.fill();c.stroke()
+ c.font='bold 10px Arial';c.fillStyle=p===a?'#071223':'#fff';c.textAlign='center';c.fillText(p.no,x,y+3)}
+ let [x,y]=render.project(b)
+ c.beginPath();c.arc(x,y+16,4,0,Math.PI*2);c.fillStyle='#fff';c.fill()
+ return render.project(a)}
+ return render
 }
 const labels=Array.from({length:11},()=>{let a=document.createElement('div');a.className='mate';$('hud').prepend(a);return a})
 const ctx=$('map').getContext('2d')
@@ -275,12 +292,12 @@ function paint(dt){
  let off=(m.owner||m.last)?.side!==a.side
  put('tips',controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint')
  let buttons=$('pad').children;[off?'Tacle':'Tir','Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob'].forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
- let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · Espace pour passer':'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Attaque vers le haut   ↑':'Coup d’envoi   ·   Attaque vers la droite   →'):''
+ let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · '+(controller?(playstation?'✕':'A')+' pour passer':navigator.maxTouchPoints?'Appuie sur Passe':'Espace pour passer'):'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Attaque vers le haut   ↑':'Coup d’envoi   ·   Attaque vers la droite   →'):''
  $('notice').className=goal&&ttl>0?'goal':'';put('notice',txt?'<span>'+txt+'</span>':'');mini()
 }
 const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),getMatch:()=>match,voice:unlock,
  refresh:cont=>{if(cont)resume()},
- stop:()=>{crowdLevel(0);online.showPause()},
+ stop:()=>{crowdLevel(0);paint(0);online.showPause()},
  progress:kind=>fx(kind,({goal:'But !',restart:'Remise en jeu',save:'Arrêt du gardien',clear:'Six mètres'})[kind]),
  clear:()=>{resetKeys();match?.humans?.forEach(h=>Object.assign(h,neutral()))}
 })

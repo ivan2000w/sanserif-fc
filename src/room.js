@@ -16,7 +16,7 @@ export function createRoom({code,coop=false,change,issue,message}){
  function send(c,obj,skip=false){
   if(c.open&&(!skip||c.dataChannel.bufferedAmount<30000))c.send(obj)
  }
- room.broadcast=obj=>peers.forEach(c=>send(c,obj,obj.t==='frame'||obj.t==='input'&&obj.v?.[4]===-1))
+ room.broadcast=(obj,force=false)=>peers.forEach(c=>send(c,obj,!force&&(obj.t==='frame'||obj.t==='input'&&obj.v?.[4]===-1)))
  room.close=()=>{
   if(closed)return
   closed=true;clearTimeout(timeout);clearInterval(pulse)

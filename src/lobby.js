@@ -73,9 +73,9 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   r.broadcast({t:'start',seconds:m.opts.seconds,weather:m.opts.weather,ids:m.squad.map(q=>[q.id,q.no])})
   frame()
  }
- function frame(){
+ function frame(final=false){
   const m=getMatch()
-  room.broadcast(packet(m))
+  room.broadcast(packet(m),final)
   lastFrame=performance.now()
  }
  function handle(obj,i){
@@ -111,7 +111,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(!room?.started||paused)return
   if(!room.host){room.broadcast({t:"requestPause"});return}
   paused=true;clear()
-  if(room.host){frame();room.broadcast({t:'pause'})}
+  frame(true);room.broadcast({t:'pause'})
   const m=getMatch()
   stop()
  }

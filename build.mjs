@@ -1,7 +1,8 @@
 import {build} from 'esbuild'
 import fs from 'node:fs'
+import {createHash} from 'node:crypto'
 fs.mkdirSync('docs',{recursive:true})
-for(const file of ['index.html','app.css']) fs.copyFileSync('src/'+file,'docs/'+file)
+fs.copyFileSync('src/app.css','docs/app.css')
 fs.cpSync('assets','docs',{recursive:true})
 fs.writeFileSync('docs/.nojekyll','')
 const licenses=['three','peerjs','eventemitter3','peerjs-js-binarypack','webrtc-adapter','sdp','@msgpack/msgpack']
@@ -12,3 +13,10 @@ fs.writeFileSync('docs/NOTICE.txt',licenses.map(mod=>{
  return mod+'\n'+fs.readFileSync(dir+'/'+file,'utf8')
 }).join('\n\n'))
 await build({entryPoints:['src/game.js'],bundle:true,outfile:'docs/app.js',minify:true,target:'es2020',legalComments:'eof'})
+
+const html=fs.readFileSync('src/index.html','utf8').replace(/app\.(?:css|js)"/g,ref=>{
+ const file=ref.slice(0,-1)
+ const version=createHash('sha256').update(fs.readFileSync('docs/'+file)).digest('hex').slice(0,12)
+ return file+'?v='+version+'"'
+})
+fs.writeFileSync('docs/index.html',html)
