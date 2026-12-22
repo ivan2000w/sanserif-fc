@@ -1,0 +1,22 @@
+{
+  "name": "sanserif-fc",
+  "version": "1.0.0",
+  "description": "",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node tests/game.mjs",
+    "build": "node build.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "private": "true",
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "peerjs": "1.5.5",
+    "three": "0.180.0"
+  }
+}

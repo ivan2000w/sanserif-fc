@@ -1,0 +1,203 @@
+const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
+export const formation=[[-49,0],[-30,-23],[-34,-8],[-34,8],[-30,23],[-16,-8],[-16,8],[1,-22],[3,0],[1,22],[12,0]]
+export const positions=['GB','DG','DC','DC','DD','MDC','MDC','AG','MOC','AD','BU']
+function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
+function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&D(p,q)<best){best=D(p,q);out=q}return out}
+export class Match{
+ constructor(squad,opts,fx){
+ this.opts=opts;this.fx=fx;this.squad=squad
+ this.p=[];this.b={x:0,y:.2,z:0,vx:0,vz:0,vy:0};this.half=1;this.elapsed=0;this.stats=[0,1].map(()=>({goals:0,passes:0,tries:0,shots:0,steals:0,time:0}));this.log=[]
+ for(let i=0;i<22;i++){let slot=i%11,side=+(i>10),q={slot,side,slide:0,dive:0,phase:i,ang:0,kick:0,tired:0,block:0}
+ if(side)Object.assign(q,{name:'Rouges',id:i+6,no:[1,2,3,4,5,6,8,11,10,7,9][slot]})
+ this.p.push(q)}
+ this.lineup();this.teams=[this.p.slice(0,11),this.p.slice(11)];this.start(0)
+ }
+ lineup(){this.squad.slice(0,11).forEach((o,j)=>Object.assign(this.p[j],{id:o.id,no:o.no,name:o.name}))}
+ dir(side){return side?-1:1}
+ start(side){
+ this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
+ for(let p of this.p){let [x,z]=formation[p.slot],dir=this.dir(p.side)
+ Object.assign(p,{x:dir*(p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
+ if(p.slot===8&&p.side===side){p.x=-5*dir;p.z=3*dir}}
+ this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24;this.follow();this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
+ }
+ claim(p){let q=this.owner
+ if(this.travel&&this.travel.kind==='pass'&&this.travel.p.side===p.side&&this.travel.p!==p)this.stats[p.side].passes++
+ if(q&&q.side!==p.side){this.stats[p.side].steals++;q.block=.72;this.fx("tackle")}
+ if(!p.slot)p.ang=this.dir(p.side)*Math.PI/2;this.owner=p;this.last=p;this.time=0;this.travel=null;this.guard=.43;this.manual=0
+ if(!p.side)this.active=p;else this.active=nearest(this.teams[0],p)
+ }
+ follow(){let p=this.owner;Object.assign(this.b,{x:p.x+.68*Math.sin(p.ang),z:p.z+.68*Math.cos(p.ang),y:.205,vx:0,vz:0,vy:0})}
+ passTarget(p,move,through=false){
+ let best=-1e8,out,dir=this.dir(p.side),[ux,uz]=move,aim=!!(ux||uz)
+ for(let t of this.teams[p.side])if(t!==p){
+ let dx=t.x-p.x,dz=t.z-p.z,d=length(dx,dz)||1,dot=aim?(dx*ux+dz*uz)/d:dir*dx/d
+ let score=dot*(aim?45:13)-Math.abs(d-(through?22:13))*.6+(t.slot===0?-12:0)
+ if(!aim||!p.slot)score+=Math.min(10,D(nearest(this.teams[1-p.side],t),t))*(p.slot?.8:1.9)
+ if(!p.slot||p.side){for(let foe of this.teams[1-p.side]){
+ let v=((foe.x-p.x)*dx+(foe.z-p.z)*dz)/(d*d)
+ if(v>.03&&v<1&&length(p.x+v*dx-foe.x,p.z+v*dz-foe.z)<1.9)score-=p.slot?13:80
+ }}
+ if(score>best){best=score;out=t}
+ }return out
+ }
+ fire(kind,target,move=[0,0],through=false){
+ const p=this.owner;if(!p)return
+ let dir=this.dir(p.side),b=this.b,s=this.stats[p.side],x,z,speed,vy=0
+ if(kind==='pass'){
+ s.tries++;let dt=Math.min(1,D(p,target)/19)
+ x=range(target.x+target.vx*dt*.68+(through?dir*5:0),-50,50);z=range(target.z+target.vz*dt*.65,-32,32)
+ speed=range(length(x-b.x,z-b.z)*.55+12,14,31);if(through)vy=3
+ }else{
+ s.shots++;x=dir*52.6;let far=Math.abs(x-b.x)
+ z=(Math.abs(move[1])>.29?Math.sign(move[1])*2.82:(p.z>0?-1:1)*(1+Math.random()*1.85))+(Math.random()-.5)*Math.max(.45,(far-13)*.2)
+ speed=28+Math.random()*3;let flight=length(x-b.x,z-b.z)/speed
+ vy=Math.min(9,4.9*flight+Math.min(5,(.6+Math.random())/flight))
+ }
+ if(through===2){
+ x=range(target.x+target.vx*.6,-51,51);z=range(target.z+target.vz*.6,-33,33)
+ }
+ let [dx,dz]=unit(x-b.x,z-b.z)
+ p.ang=Math.atan2(dx,dz);p.kick=1;this.follow()
+ if(through===2){
+ let dist=Math.hypot(x-b.x,z-b.z),t=range(.7+dist*.026,.76,2.15)
+ speed=dist*.08/(1-Math.exp(-.08*t));vy=4.905*t
+ }
+ b.vx=dx*speed;b.vz=dz*speed;b.vy=vy
+ this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,land:through===2?{x,z}:null}
+ if(!p.side&&kind==='pass')this.active=target
+ }
+ action(key,m){
+ if(this.delay||this.over||this.interval)return
+ this.wait=false;let a=this.active,p=this.owner
+ if(p&&!p.side){
+ if(key==='KeyX'&&p.slot!==0)this.fire('shot',null,m)
+ else this.fire('pass',this.passTarget(p,m,key==='KeyC'||key==='KeyV'),m,key==='KeyV'?2:key==='KeyC')
+ }else if(key==='Space'){
+ let best=nearest(this.teams[0],this.b)
+ this.active=best===a?nearest(this.teams[0],this.b,a):best;this.manual=1.8
+ }else if(key==='KeyV'&&a.block<=0){
+ let [dx,dz]=(m[0]||m[1])?unit(...m):unit(this.b.x-a.x,this.b.z-a.z)
+ a.vx=dx*10.9;a.vz=dz*10.9;a.ang=Math.atan2(dx,dz);a.slide=.57;a.block=.84
+ }else if(key==='KeyX'&&a.block<=0){
+ a.kick=1;let [dx,dz]=unit(this.b.x-a.x,this.b.z-a.z)
+ a.vx=dx*11;a.vz=dz*11
+ if(p&&D(p,a)<2.55&&this.guard<=.08)this.claim(a);else a.block=.36
+ }
+ }
+ move(p,dx,dz,speed,dt){
+ if(p.slide>0){
+ p.slide=Math.max(0,p.slide-dt);p.block-=dt;p.vx*=Math.exp(-dt*2.4);p.vz*=Math.exp(-dt*2.4)
+ p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
+ if(this.owner&&this.owner.side!==p.side&&D(p,this.owner)<1.88&&this.guard<=.1){p.block=p.slide=0;this.claim(p)}
+ return}
+ p.dive=Math.sign(p.dive||0)*Math.max(0,Math.abs(p.dive||0)-dt*2.4)
+ let d=length(dx,dz)||1;speed*=p.block>0?.13:1
+ let k=1-Math.exp(-dt*14)
+ p.vx+=(dx/d*speed-p.vx)*k;p.vz+=(dz/d*speed-p.vz)*k
+ p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
+ let vel=length(p.vx,p.vz)
+ if(vel>.6){let a=Math.atan2(p.vx,p.vz)-p.ang;p.ang+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*21)}
+ else if(p!==this.owner)p.ang=Math.atan2(this.b.x-p.x,this.b.z-p.z)
+ p.phase+=dt*vel*2.05;p.kick=Math.max(0,p.kick-dt*3.7);p.block=Math.max(0,p.block-dt)
+ }
+ walk(p,x,z,speed,dt){this.move(p,x-p.x,z-p.z,Math.min(speed,length(p.x-x,p.z-z)*3.2),dt)}
+ bot(p,dt,hunter){
+ let b=this.b,o=this.owner,dir=this.dir(p.side),g=p.side?this.opts.skill:1,attack=(o||this.last).side===p.side
+ if(p===o){
+ if(!p.slot){if(this.time>(p.side?.85:2.2))this.fire('pass',this.passTarget(p,[0,0]));return}
+ let rim=52.5-p.x*dir,enemy=nearest(this.teams[1-p.side],p)
+ if(this.time>.35&&rim<17&&Math.abs(p.z)<13){this.fire('shot');return}
+ if((this.time>1.15&&D(enemy,p)<4.3)||this.time>3.65||rim<2){
+ let t=this.passTarget(p,[0,0]);this.fire('pass',t);return}
+ let steer=D(enemy,p)<5?(p.z>=enemy.z?6:-6):0
+ this.walk(p,dir*51,p.z*.18+steer,6.4*g,dt);return}
+ if(!p.slot){
+ let threat=52.5+dir*b.x,near=threat<9&&Math.abs(b.z)<6&&!attack
+ let dest=range(b.z*.39,-3.15,3.15)
+ if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<18)dest=range(b.z+b.vz*(threat-1.8)/Math.abs(b.vx),-3.45,3.45)
+ if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<6&&Math.abs(dest-p.z)>.32){p.dive=dir*Math.sign(dest-p.z)*Math.min(1,(6-threat)*.25)}
+ this.walk(p,near&&!this.travel?b.x:dir*(-51+range(threat*.06,0,4)),near&&!this.travel?b.z:dest,4.35*g,dt);p.ang=dir*Math.PI*.5;return}
+ if(!o&&(this.travel?.target===p||p===hunter&&!attack||p===hunter&&!this.travel?.target)){
+ this.walk(p,b.x+b.vx*.18,b.z+b.vz*.18,8.1*g,dt);return}
+ if(!attack&&p===hunter){this.walk(p,b.x+(o?o.vx:b.vx)*.16,b.z+(o?o.vz:b.vz)*.16,7.4*g,dt);return}
+ let [x,z]=formation[p.slot],depth=b.x*dir,anchor=attack?[0,-23,-30,-30,-23,-7,-7,8,9,8,18][p.slot]:x-6
+ let tx=anchor+depth*(p.slot<5?.53:.77)
+ if(attack&&p.slot>6)tx=Math.max(tx,depth+5+(p.slot===10?7:0))
+ if(attack&&depth>30&&p.slot>6)z*=.57
+ if(!attack&&p.slot>=1&&p.slot<=4&&depth<-18)tx=Math.min(tx,depth-3)
+ this.walk(p,dir*range(tx,-48,47),range(z*dir+b.z*.24,-30,30),6.6*g,dt)
+ }
+ stop(msg,side,x,z,type='restart'){
+ this.delay=type==='goal'?2.45:1.04;this.restart={side,x,z,type};this.fx(type,msg)
+ }
+ resumePlay(){
+ let {side,x,z,type}=this.restart;this.restart=null
+ if(type==='goal'){this.start(side);return}
+ let t=this.teams[side],p=type==='clear'?t[0]:nearest(t,{x,z})
+ this.owner=null;this.travel=null;this.claim(p);p.x=x;p.z=z;p.ang=Math.atan2(this.dir(side)*1.3,-z*.17);p.vx=p.vz=0
+ for(let q of this.teams[1-side])if(D(q,p)<5)q.x=range(q.x-this.dir(side)*6,-49,49)
+ this.follow();this.guard=1;this.wait=!side;this.restartName=type==='clear'?'Relance du gardien':Math.abs(x)>51?'Corner':'Touche'
+ }
+ ball(dt){
+ let b=this.b,o=this.owner,t=this.travel
+ if(o){this.follow();if(o.slot){let tap=.106*Math.sin(o.phase)*Math.min(1,Math.hypot(o.vx,o.vz)/6);b.x+=tap*Math.sin(o.ang)-.24*Math.cos(o.ang);b.z+=tap*Math.cos(o.ang)+.24*Math.sin(o.ang)}
+ if(this.guard<=0&&o.slot){
+ let close=this.teams[1-o.side].find(p=>p.block<=0&&D(o,p)<(p.slot?((this.humans?this.own(p):p===this.active)?1.46:1.09):1.69))
+ if(close){this.claim(close);this.follow();return}
+ }
+ }else{
+ t.age+=dt
+ b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;b.vy-=9.81*dt
+ if(b.y<.205){b.y=.205;b.vy=Math.abs(b.vy)*.34;if(b.vy<.65)b.vy=0}
+ let drag=Math.exp(-dt*(b.y>.21?.08:.5))
+ b.vx*=drag;b.vz*=drag
+ if(Math.abs(b.x)<=52.5&&Math.abs(b.z)<=34){
+ let best,d=1e8
+ for(let p of this.p){
+ if(p===t.p&&t.age<.45||p.block>0)continue
+ if(t.kind==='shot'&&t.p.side===p.side&&t.age<1.45)continue
+ if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
+ let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):1.28
+ if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?1.25:2.08)){best=p;d=D(p,b)}
+ }
+ if(best){if(t.kind==='shot'&&!best.slot){best.dive=0;this.fx('save','Arrêt du gardien')}this.claim(best);this.follow();return}
+ }}
+ if(Math.abs(b.x)>52.5){
+ let side=b.x>0?0:1
+ if(Math.abs(b.z)<3.66&&b.y<2.44){
+ let who=this.last.side===side?this.last.name:'C.S.C.'
+ this.stats[side].goals++;this.log.push([side,this.minute(),who]);this.stop((side?'But des Rouges':'BUT !  '+who),1-side,0,0,'goal')
+ }else if(this.last.side===side)this.stop('Six mètres',1-side,Math.sign(b.x)*47,0,'clear')
+ else this.stop('Corner',side,Math.sign(b.x)*51.85,Math.sign(b.z)*33.65)
+ }else if(Math.abs(b.z)>34)this.stop('Touche',1-this.last.side,b.x,Math.sign(b.z)*33.6)
+ }
+ minute(){return Math.floor((this.half-1)*45+45*this.elapsed/this.opts.seconds)}
+ update(dt,m,run,press){
+ if(this.interval||this.over)return
+ if(this.delay){this.delay-=dt;if(this.delay<=0){this.delay=0;this.resumePlay()}return}
+ if(this.wait){if(!this.active.slot||!m[0]&&!m[1])return;this.wait=false}
+ this.time+=dt;this.elapsed+=dt;this.manual-=dt;this.guard-=dt
+ this.stats[(this.owner||this.last).side].time+=dt
+ let hunters=this.teams.map(team=>nearest(team,this.b))
+ if(!this.humans&&this.manual<=0&&this.owner?.side===1&&D(this.active,this.b)>D(hunters[0],this.b)+2.25)this.active=hunters[0]
+ if(!this.humans&&!this.owner&&this.travel?.age>(this.travel?.land?2.36:1.65)&&this.manual<=0)this.active=hunters[0]
+ for(let p of this.p){
+ let human=this.humans&&this.own(p)
+ if(human)this.humanStep(p,human,dt)
+ else if(!this.humans&&p===this.active&&p.slot){
+ if(!this.owner&&this.travel?.target===p&&(this.travel.land||this.travel.age<1.5&&D(p,this.b)<8))this.walk(p,this.travel.land?.x??this.b.x+this.b.vx*.12,this.travel.land?.z??this.b.z+this.b.vz*.12,8.6,dt)
+ else if(press&&this.owner?.side)this.walk(p,this.b.x,this.b.z,8.65,dt)
+ else this.move(p,...m,run?9.25:7.22,dt)
+ }else this.bot(p,dt,hunters[p.side])
+ }
+ for(let i=0;i<22;i++)for(let j=0;j<i;j++){
+ let a=this.p[i],b=this.p[j],d=D(a,b)
+ if(d<.85&&d>.0001){let f=(.85-d)/d*.5,x=(a.x-b.x)*f,z=(a.z-b.z)*f;a.x+=x;a.z+=z;b.x-=x;b.z-=z}}
+ this.ball(dt)
+ if(this.elapsed>=this.opts.seconds&&!this.delay){
+ this.elapsed=this.opts.seconds;if(this.half===1)this.interval=true;else this.over=true;this.fx('end')
+ }
+ }
+ second(){this.interval=false;this.half=2;this.elapsed=0;this.owner=null;this.start(1)}
+}

@@ -1,0 +1,135 @@
+import {Match} from './match.js'
+
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
+export const neutral=()=>({move:[0,0],run:false,press:false})
+export const commands=['Space','KeyX','KeyC','KeyV']
+export function input(data){
+ if(!Array.isArray(data)||data.length!==5||!data.every(Number.isFinite))return
+ const [x,z,r,c,t]=data,d=Math.max(1,Math.hypot(x,z))
+ return {move:[x/d,z/d],run:!!r,press:!!c,key:commands[t]}
+}
+
+// Only the host advances physics. Assign each human one distinct player.
+// Passing to another human keeps them in control of their own player.
+export class SharedMatch extends Match{
+ constructor(squad,opts,fx,teams){
+  super(squad,opts,fx)
+  const reserves=squad.slice(11)
+  for(const p of this.teams[1]){
+   const group=['G','D','D','D','D','M','M','A','M','A','A'][p.slot]
+   const pick=reserves.findIndex(q=>q.role[0]===group)
+   const q=reserves.splice(pick<0?0:pick,1)[0]
+   Object.assign(p,{id:q.id,no:q.no,name:q.name,club:true})
+  }
+  let slots=[[10,8,9,7],[10,8,9,7]]
+  this.humans=teams.map(side=>({side,p:this.teams[side][slots[side].shift()],manual:0,...neutral()}))
+  this.start(0)
+ }
+ start(side){
+  super.start(side)
+  if(!this.humans)return
+  this.wait=this.humans.some(h=>h.side===side)
+  for(let h of this.humans)h.manual=0
+  this.assign()
+ }
+ resumePlay(){
+  super.resumePlay()
+  this.wait=this.humans.some(h=>h.side===this.owner.side)
+  this.assign()
+ }
+ get local(){return this.humans[0].p}
+ own(p){return this.humans.find(h=>h.p===p)}
+ candidates(h){
+  return this.teams[h.side].filter(q=>q.slot&&!this.own(q)).sort((a,b)=>dist(a,this.b)-dist(b,this.b))
+ }
+ assign(){
+  let target=this.owner||this.travel?.target
+  if(target&&!this.own(target)){
+   const eligible=this.humans.filter(h=>h.side===target.side)
+   let best=eligible.find(h=>h.p===this.last)||eligible.sort((a,b)=>dist(a.p,target)-dist(b.p,target))[0]
+   if(best){best.p=target;best.manual=0}
+  }
+  for(let h of this.humans){
+   if(!h.p.slot&&h.p!==target)h.p=this.candidates(h)[0]
+  }
+  this.active=this.local
+ }
+ claim(p){
+  super.claim(p)
+  if(this.humans)this.assign()
+ }
+ fire(kind,target,move,through){
+  let from=this.own(this.owner)
+  super.fire(kind,target,move,through)
+  if(target&&from&&!this.own(target))from.p=target
+  this.assign()
+ }
+ control(index,k,m){
+  if(this.delay||this.interval||this.over)return
+  let h=this.humans[index],p=this.owner,a=h.p
+  if(a===p){
+   this.wait=false
+   if(k==='KeyX'&&p.slot)this.fire('shot',null,m)
+   else this.fire('pass',this.passTarget(p,m,k==='KeyC'||k==='KeyV'),m,k==='KeyV'?2:k==='KeyC')
+  }else if(k==='Space'){
+   const q=this.candidates(h)[0]
+   if(q&&a!==this.travel?.target){h.p=q;h.manual=2}
+  }else if(!this.wait&&p?.side!==h.side&&a.block<=0&&(k==='KeyX'||k==='KeyV')){
+   let [x,z]=k==='KeyV'&&(m[0]||m[1])?m:[this.b.x-a.x,this.b.z-a.z],d=Math.hypot(x,z)||1
+   a.vx=x*11/d;a.vz=z*11/d;a.ang=Math.atan2(x,z)
+   if(k==='KeyV'){a.slide=.57;a.block=.84}
+   else{a.kick=1;if(p&&dist(a,p)<2.55&&this.guard<=.08)this.claim(a);else a.block=.36}
+  }
+  this.active=this.local
+ }
+ humanStep(p,h,dt){
+  if(!p.slot){if(this.time>3)this.fire('pass',this.passTarget(p,[0,0]));return}
+  let t=this.travel
+  if(t?.target===p&&(t.land||t.age<1.5&&dist(p,this.b)<8))
+   this.walk(p,t.land?.x??this.b.x+this.b.vx*.12,t.land?.z??this.b.z+this.b.vz*.12,8.6,dt)
+  else if(h.press&&this.owner?.side!==p.side)this.walk(p,this.b.x,this.b.z,8.65,dt)
+  else this.move(p,...h.move,h.run?9.25:7.22,dt)
+ }
+ onlineUpdate(dt){
+  if(this.wait&&this.owner?.slot&&this.own(this.owner)?.move.some(Boolean))this.wait=false
+  for(let side of [0,1]){
+   let team=this.humans.filter(h=>h.side===side)
+   for(let h of team)h.manual-=dt
+   if(team.length===1&&team[0].manual<=0&&this.owner&&this.owner.side!==side){
+    let h=team[0],q=this.candidates(h)[0]
+    if(q&&dist(h.p,this.b)>dist(q,this.b)+2.3)h.p=q
+   }
+  }
+  this.active=this.local
+  super.update(dt,[0,0],false,false)
+  this.active=this.local
+ }
+}
+
+const keys=['x','z','ang','phase','vx','vz','kick','slide','dive']
+const ballKeys=['x','y','z','vx','vy','vz']
+const stats=['goals','shots','passes','tries','steals','time']
+const round=n=>Math.round(n*1000)/1000
+export function packet(m){
+ const ix=p=>m.p.indexOf(p)
+ return {t:'frame',p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
+ a:m.humans.map(h=>ix(h.p)),o:ix(m.owner),last:ix(m.last),s:m.stats.flatMap(q=>stats.map(k=>round(q[k]))),
+ clock:[m.half,m.elapsed,+!!m.wait,m.delay,+!!m.interval,+!!m.over,+(m.restart?.type==='goal')],
+ land:m.travel?.land?[m.travel.land.x,m.travel.land.z]:[]}
+}
+const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)
+export function receive(m,data,seat){
+ let {p,b,a,o,last,s,clock,land}=data
+ if(!vector(p,22*keys.length)||!vector(b,6)||!vector(s,12)||!vector(clock,7)||!vector(a,m.humans.length)||
+    !a.every(i=>Number.isInteger(i)&&m.p[i])||!Number.isInteger(o)||!(o===-1||m.p[o])||!Number.isInteger(last)||!m.p[last])return
+ m.p.forEach((q,i)=>keys.forEach((k,j)=>q[k]=p[i*keys.length+j]))
+ ballKeys.forEach((k,j)=>m.b[k]=b[j])
+ m.humans.forEach((h,i)=>h.p=m.p[a[i]])
+ m.stats.forEach((q,i)=>stats.forEach((k,j)=>q[k]=s[i*6+j]))
+ m.owner=m.p[o]||null;m.last=m.p[last];m.active=m.humans[seat].p
+ ;[m.half,m.elapsed,m.wait,m.delay,m.interval,m.over]=clock
+ m.restart=clock[6]?{type:'goal'}:null
+ m.travel=vector(land,2)?{land:{x:land[0],z:land[1]}}:null
+ return true
+}

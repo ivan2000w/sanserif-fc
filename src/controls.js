@@ -1,0 +1,38 @@
+const rows=[
+ ['Se déplacer et viser','Flèches · ZQSD / WASD','Stick gauche','Stick gauche'],
+ ['Sprinter','Maj','R2','RT'],
+ ['Passer / changer de joueur','Espace','✕ Croix','A'],
+ ['Tirer / tacler debout','X','○ Rond','B'],
+ ['Passe lobée / tacle glissé','V','□ Carré','X'],
+ ['Passe en profondeur / presser','C','△ Triangle','Y'],
+ ['Changer de caméra','F','R1','RB'],
+ ['Pause','Échap','Options','Menu']
+]
+export const guideHTML=`
+ <div class="bar"><div><small>Sanserif FC</small><h2>Commandes</h2></div><button id="back">Retour</button></div>
+ <p>Le triangle doré indique ton joueur. La première action s’applique en attaque, la seconde en défense. Maintiens la touche pour presser ou sprinter.</p>
+ <div class="keyGrid"><strong>Action</strong><strong>Clavier</strong><strong>PS4 / PS5</strong><strong>Xbox</strong>${rows.flatMap(row=>row.map((s,i)=>i?'<kbd>'+s+'</kbd>':'<span>'+s+'</span>')).join('')}</div>
+ <div class="pairbox"><small id="padInfo">Manette · en attente</small><p>Branche la manette en USB ou associe-la en Bluetooth dans les réglages de ton appareil. Sur PS4, manette éteinte, maintiens SHARE + PS jusqu’au clignotement puis sélectionne Wireless Controller. Reviens ici et appuie sur une touche pour tester.</p>
+ <div id="testpad" aria-live="polite"></div></div>
+ <p class="mini">Sur écran tactile, joue en paysage avec le joystick et les boutons. En vue TV, le bleu attaque à droite et le rouge à gauche. En vue terrain, attaque vers le haut. Pour viser un tir, oriente ton déplacement vers le côté choisi.</p>
+ <p class="mini">Tirs au but en solo · Sélectionne une cible à l’écran ou vise et valide avec Espace, ✕ ou A. Sans direction, tu vises le centre. Le gardien choisit gauche, centre ou droite.</p>
+ <p class="mini">En ligne · Le numéro J1, J2, J3 ou J4 indique qui contrôle chaque joueur. Quand ton coéquipier a le ballon, démarque-toi. Espace change de joueur sans prendre celui d’un ami. Les gardiens se placent automatiquement. Règles simplifiées sans fautes ni hors-jeu.</p>`
+
+export function controller(){
+ let pad
+ try{pad=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected!==false&&g?.mapping==='standard')}catch{}
+ const pressed=i=>!!pad?.buttons[i]?.pressed
+ const axis=i=>Math.abs(pad?.axes[i]||0)>.19?pad.axes[i]:0
+ const x=pressed(14)||pressed(15)?+pressed(15)-pressed(14):axis(0)
+ const z=pressed(12)||pressed(13)?+pressed(13)-pressed(12):axis(1)
+ const ps=!!pad&&/sony|054c|dualshock|dualsense|wireless controller|playstation/i.test(pad.id)
+ const id=pad?(ps?'PlayStation':'Manette standard'):''
+ const actions=ps?['✕','○','□','△','R1','R2','Options']:['A','B','X','Y','RB','RT','Menu']
+ let held=[0,1,2,3,5,7,9].map((key,i)=>pressed(key)?actions[i]:'').filter(Boolean)
+ if(x||z)held.push([x<0?'←':x>0?'→':'',z<0?'↑':z>0?'↓':''].join(''))
+ const set=(el,s)=>{const t=document.getElementById(el);if(t&&t.textContent!==s)t.textContent=s}
+ set('padState',id?id+' connectée':'Connecter une manette')
+ set('padInfo',id?id+' connectée':'Manette · en attente')
+ set('testpad',held.length?'Entrée détectée   '+held.join('  +  '):id?'Prête · essaie le stick ou un bouton':'Compatible avec les manettes standard reconnues par ton navigateur.')
+ return {axes:[x,z],pressed,id,ps}
+}
