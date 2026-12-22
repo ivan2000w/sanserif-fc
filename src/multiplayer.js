@@ -86,6 +86,7 @@ export class SharedMatch extends Match{
  }
  humanStep(p,h,dt){
   if(!p.slot){if(this.time>3)this.fire('pass',this.passTarget(p,[0,0]));return}
+  if(this.receiveRun(p,dt))return
   let t=this.travel
   if(t?.target===p&&(t.land||t.age<1.5&&dist(p,this.b)<8))
    this.walk(p,t.land?.x??this.b.x+this.b.vx*.12,t.land?.z??this.b.z+this.b.vz*.12,8.6,dt)
@@ -115,19 +116,21 @@ const round=n=>Math.round(n*1000)/1000
 export function packet(m){
  const ix=p=>m.p.indexOf(p)
  return {t:'frame',p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
+ calls:[1,2].map(k=>m.p.findIndex(q=>q.call===k)),
  a:m.humans.map(h=>ix(h.p)),o:ix(m.owner),last:ix(m.last),s:m.stats.flatMap(q=>stats.map(k=>round(q[k]))),
  clock:[m.half,m.elapsed,+!!m.wait,m.delay,+!!m.interval,+!!m.over,+(m.restart?.type==='goal')],
  land:m.travel?.land?[m.travel.land.x,m.travel.land.z]:[]}
 }
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)
 export function receive(m,data,seat){
- let {p,b,a,o,last,s,clock,land}=data
- if(!vector(p,22*keys.length)||!vector(b,6)||!vector(s,12)||!vector(clock,7)||!vector(a,m.humans.length)||
+ let {p,b,a,o,last,s,clock,land,calls=[-1,-1]}=data
+ if(!vector(calls,2)||!calls.every(i=>Number.isInteger(i)&&i>=-1&&i<22)||!vector(p,22*keys.length)||!vector(b,6)||!vector(s,12)||!vector(clock,7)||!vector(a,m.humans.length)||
     !a.every(i=>Number.isInteger(i)&&m.p[i])||!Number.isInteger(o)||!(o===-1||m.p[o])||!Number.isInteger(last)||!m.p[last])return
  m.p.forEach((q,i)=>keys.forEach((k,j)=>q[k]=p[i*keys.length+j]))
  ballKeys.forEach((k,j)=>m.b[k]=b[j])
  m.humans.forEach((h,i)=>h.p=m.p[a[i]])
  m.stats.forEach((q,i)=>stats.forEach((k,j)=>q[k]=s[i*6+j]))
+ m.p.forEach((p,i)=>p.call=calls.indexOf(i)+1)
  m.owner=m.p[o]||null;m.last=m.p[last];m.active=m.humans[seat].p
  ;[m.half,m.elapsed,m.wait,m.delay,m.interval,m.over]=clock
  m.restart=clock[6]?{type:'goal'}:null

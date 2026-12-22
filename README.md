@@ -12,6 +12,17 @@ Les salons utilisent WebRTC et le service de mise en relation de PeerJS. Garde l
 
 Dans **Réglages → Difficulté**, choisis **Détente** pour avoir plus de temps sur le ballon, **Standard** pour une pression intermédiaire ou **Intense** pour des interventions plus rapides.
 
+## Appels de balle
+
+Les coéquipiers contrôlés par le jeu proposent une solution courte, cherchent un angle de passe de l’autre côté du porteur ou partent en profondeur. Regarde qui lève le bras. Le radar entoure les joueurs disponibles en vert.
+
+| Appel | Action | Clavier | PlayStation | Xbox |
+| --- | --- | --- | --- | --- |
+| Ici ! | Passe courte | Espace | ✕ | A |
+| Devant ! | Passe en profondeur | C | △ | Y |
+
+Relâche la touche sans direction pour servir le joueur qui fait l’appel correspondant. Pour choisir une autre solution, vise avec le stick ou les touches de direction. Dose la passe selon la distance. Un adversaire peut encore couper la trajectoire.
+
 ## Musique de but
 
 Dans [Réglages](https://ivan2000w.github.io/sanserif-fc/#musique), choisis un fichier audio local, règle le début du refrain en secondes, puis clique sur **Écouter** et **Enregistrer**. Pour un morceau nommé « Pilé », le jeu propose 19,5 secondes. Ajuste ce repère selon ta version. Seul l’extrait reste dans ce navigateur. **Retirer** puis **Enregistrer** le supprime.

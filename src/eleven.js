@@ -37,6 +37,12 @@ function animate(b,m){
   let spread=side*(.179+.085*run+impact*.67+m.windup*.49+Math.abs(dive)*1.94+ready*.41+slide*.84)-bank*.68
   let bend=-.22-run*1.13-.35*ready+.085*wave
   let inward=-side*(.075+run*.19)
+  if(m.signal&&side===1){
+   spread+=(2.5+.13*Math.sin(m.wave)-spread)*m.signal
+   swing+=(.12-swing)*m.signal
+   bend+=(-.34-bend)*m.signal
+   inward+=(-.12-inward)*m.signal
+  }
   if(m.arm)[spread,swing,bend,inward]=m.arm(side)
   if(m.hug)[spread,swing,bend,inward]=m.hug(side,[spread,swing,bend,inward])
   b[j].rotation.set(swing,-side*(.04+.13*run),spread,'ZXY')
@@ -78,6 +84,10 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    v.map.needsUpdate=true
   }
   const m=pose(player,v,dt,clock,ball,p===owner,p)
+  const calling=!!(p.call&&owner&&p.side===owner.side&&p!==owner&&!afterGoal)
+  v.signal=(v.signal||0)+(+calling-(v.signal||0))*(1-Math.exp(-dt*13))
+  m.signal=afterGoal||p===owner?0:v.signal
+  m.wave=clock*11+p.slot
   if(p.preview&&!m.gait)m.headTilt=-.092
   if(age>=0){
    celebrate(m,style,age)

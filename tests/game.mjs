@@ -330,3 +330,56 @@ for(const half of [1,2])for(const n of [1,2,3,4])for(const [angle,cut] of [[.74,
  assert.equal(m.counterTime,0)
 }
 console.log('Verified covering runs, regains, outlets, shielding and counter-pressing in both halves.')
+
+// Use a short pass to draw pressure, then play the runner into space.
+// Repeat after changing ends, and with a guest controlling the other team.
+for(const half of [1,2])for(const side of [0,1]){
+ const m=side?match(false,2):solo(),guest=side&&match(false,2)
+ if(half===2)m.second()
+ m.start(side)
+ const dir=m.dir(side)
+ let runner,startX
+ for(let i=0;i<275;i++){
+  if(i===65||i===170){
+   const short=m.p.find(p=>p.call===1)
+   assert(short&&short.side===side&&short!==m.owner)
+   assert.equal(m.passTarget(m.owner,[0,0]),short)
+   if(i===170){
+    runner=m.p.find(p=>p.call===2)
+    assert(runner&&runner!==short)
+    startX=runner.x
+    assert((runner.x-m.owner.x)*dir>3)
+    assert.equal(m.passTarget(m.owner,[0,0],true),runner)
+    if(guest){
+     const frame=packet(m)
+     assert(receive(guest,frame,1))
+     assert.deepEqual(guest.p.map(p=>p.call),m.p.map(p=>p.call))
+     assert(!receive(guest,{...frame,calls:[-1,22]},1))
+    }
+   }
+   const key=runner?'KeyC':'Space'
+   if(side)m.control(1,key,[0,0],.49)
+   else m.action(key,[0,0],.49)
+   assert.equal(m.travel.target,runner||short)
+   assert(!m.p.some(p=>p.call))
+  }
+  const move=i<65||i>=105&&i<170?[-dir*.707,dir*.707]:[0,0]
+  if(side){m.humans[1].move=move;m.onlineUpdate(1/90)}
+  else m.update(1/90,move,false,false)
+ }
+ assert.equal(m.stats[side].passes,2)
+ assert.equal(m.owner,runner)
+ assert((runner.x-startX)*dir>2)
+}
+for(const n of [2,3,4]){
+ const m=match(true,n)
+ m.humans[0].move=[1,0]
+ for(let i=0;i<54;i++)m.onlineUpdate(1/90)
+ assert(m.support.runs.length>=2)
+ assert(m.support.runs.every(run=>!m.own(run.p)))
+ assert(!m.humans.some(h=>h.p.call))
+ assert(m.p.filter(p=>p.call).length<=2)
+ m.claim(m.teams[1][7])
+ assert(!m.p.some(p=>p.call))
+}
+console.log('Verified short and deep calls, completed passes, run direction, guest signals and co-op control.')

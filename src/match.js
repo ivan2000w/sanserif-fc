@@ -1,3 +1,4 @@
+import {clearCalls,organiseSupport,supportRun} from './support.js'
 import {resetPress,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
 import {strength,shotSpeed,passSpeed} from './power.js'
@@ -20,6 +21,7 @@ export class Match{
  dir(side){return (side?-1:1)*(this.half===2?-1:1)}
  attackingSide(x){return Math.sign(x)===this.dir(0)?0:1}
  start(side){
+ this.support=null
  resetPress(this)
  this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
  for(let p of this.p){let [x,z]=formation[p.slot],dir=this.dir(p.side)
@@ -28,6 +30,7 @@ export class Match{
  this.teams[1-side][8].z=4*this.dir(side);this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24*this.dir(side);this.follow();this.b.x=this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
  }
  claim(p){let q=this.owner
+ clearCalls(this)
  const previous=(q||this.travel?.p)
  const turnover=previous&&previous.side!==p.side
  if(turnover)this.counterTime=2.65
@@ -46,9 +49,14 @@ export class Match{
  }
  passTarget(p,move,through=false){
  let best=-1e8,out,dir=this.dir(p.side),[ux,uz]=move,aim=!!(ux||uz)
+ if(!aim){
+  const call=this.teams[p.side].find(t=>t.call===(through?2:1))
+  if(call)return call
+ }
  for(let t of this.teams[p.side])if(t!==p){
  let dx=t.x-p.x,dz=t.z-p.z,d=length(dx,dz)||1,dot=aim?(dx*ux+dz*uz)/d:dir*dx/d
  let score=dot*(aim?45:13)-Math.abs(d-(through?22:13))*.6+(t.slot===0?-12:0)
+ if(aim&&dot>.88&&t.call===(through?2:1))score+=3
  if(!aim||!p.slot)score+=Math.min(10,D(nearest(this.teams[1-p.side],t),t))*(p.slot?.8:1.9)
  if(!p.slot||p.side){for(let foe of this.teams[1-p.side]){
  let v=((foe.x-p.x)*dx+(foe.z-p.z)*dz)/(d*d)
@@ -102,8 +110,19 @@ export class Match{
  x=b.x+dx*dist*reach;z=b.z+dz*dist*reach
  }
  b.vx=dx*speed;b.vz=dz*speed;b.vy=vy
- this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,land:through===2?{x,z}:null}
+ // Keep the requesting runner moving beyond the line after a through ball.
+ const lead=through===true&&target?.call===2?{x,z}:null
+ clearCalls(this)
+ this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null}
  if(!p.side&&kind==='pass')this.active=target
+ }
+ receiveRun(p,dt){
+ const t=this.travel
+ if(!t?.lead||t.target!==p||t.age>1.4)return false
+ const b=this.b
+ if((t.lead.x-b.x)*b.vx+(t.lead.z-b.z)*b.vz<=0)return false
+ this.walk(p,t.lead.x,t.lead.z,8.85,dt)
+ return true
  }
  action(key,m,power){
  if(this.delay||this.over||this.interval)return
@@ -179,6 +198,7 @@ export class Match{
  this.walk(p,x,z,(recover?8.24:6.67)+(g-1)*3.7,dt)
  return
  }
+ if(supportRun(this,p,dt))return
  let [,z]=formation[p.slot],depth=b.x*dir,anchor=[0,-23,-30,-30,-23,-7,-7,8,9,8,18][p.slot]
  let tx=anchor+depth*(p.slot<5?.53:.77)
  if(p.slot>6)tx=Math.max(tx,depth+5+(p.slot===10?7:0))
@@ -186,10 +206,12 @@ export class Match{
  this.walk(p,dir*range(tx,-48,47),range(z*dir+b.z*.24,-30,30),6.6*g,dt)
  }
  stop(msg,side,x,z,type='restart'){
+ clearCalls(this)
  const group=type==='goal'&&this.last.side!==side&&(!this.last.side||this.last.club)
  this.delay=type==='goal'?(group?goalDelay:3.25):1.04;this.restart={side,x,z,type};this.fx(type,msg)
  }
  resumePlay(){
+ this.support=null
  resetPress(this)
  let {side,x,z,type}=this.restart;this.restart=null
  if(type==='goal'){this.start(side);return}
@@ -242,10 +264,12 @@ export class Match{
  if(!this.humans&&this.manual<=0&&this.owner?.side===1&&D(this.active,this.b)>D(hunters[0],this.b)+2.25)this.active=hunters[0]
  if(!this.humans&&!this.owner&&this.travel?.age>(this.travel?.land?2.36:1.65)&&this.manual<=0)this.active=hunters[0]
  organise(this,dt)
+ organiseSupport(this)
  for(let p of this.p){
  let human=this.humans&&this.own(p)
  if(human)this.humanStep(p,human,dt)
  else if(!this.humans&&p===this.active&&p.slot){
+ if(this.receiveRun(p,dt))continue
  if(!this.owner&&this.travel?.target===p&&(this.travel.land||this.travel.age<1.5&&D(p,this.b)<8))this.walk(p,this.travel.land?.x??this.b.x+this.b.vx*.12,this.travel.land?.z??this.b.z+this.b.vz*.12,8.6,dt)
  else if(press&&this.owner?.side)this.walk(p,this.b.x,this.b.z,8.65,dt)
  else this.move(p,...m,run?9.25:7.22,dt)
