@@ -16,10 +16,10 @@ Dans **Réglages → Difficulté**, choisis **Détente** pour avoir plus de temp
 
 Les coéquipiers contrôlés par le jeu proposent une solution courte, cherchent un angle de passe de l’autre côté du porteur ou partent en profondeur. Regarde qui lève le bras. Le radar entoure les joueurs disponibles en vert.
 
-| Appel | Action | Clavier | PlayStation | Xbox |
-| --- | --- | --- | --- | --- |
-| Ici ! | Passe courte | Espace | ✕ | A |
-| Devant ! | Passe en profondeur | C | △ | Y |
+| Action | Clavier | PlayStation | Xbox |
+| --- | --- | --- | --- |
+| Passe courte | Espace | ✕ | A |
+| Passe en profondeur | C | △ | Y |
 
 Relâche la touche sans direction pour servir le joueur qui fait l’appel correspondant. Pour choisir une autre solution, vise avec le stick ou les touches de direction. Dose la passe selon la distance. Un adversaire peut encore couper la trajectoire.
 

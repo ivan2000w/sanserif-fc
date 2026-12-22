@@ -320,21 +320,6 @@ function flatView(){
  return render
 }
 const labels=Array.from({length:11},()=>{let a=document.createElement('div');a.className='mate';$('hud').prepend(a);return a})
-const calls=['Ici !','Devant !'].map(text=>{
- const el=document.createElement('div')
- el.className='mate call';el.hidden=true;el.textContent=text
- $('hud').prepend(el)
- return el
-})
-function showCalls(m,a){
- const visible=!m.pk&&!m.delay&&!m.wait&&m.owner?.side===a.side
- calls.forEach((el,i)=>{
-  const p=visible&&m.teams[a.side].find(t=>t.call===i+1)
-  const pos=p&&draw.project(p)
-  el.hidden=!pos
-  if(pos)el.style.transform='translate('+pos[0]+'px,'+(pos[1]-9)+'px) translate(-50%,-100%)'
- })
-}
 const ctx=$('map').getContext('2d')
 function mini(){
  ctx.clearRect(0,0,360,216);ctx.strokeStyle='#ffffff88';ctx.lineWidth=2;ctx.strokeRect(180,0,0,216)
@@ -351,7 +336,6 @@ let memo={}
 function put(id,s){if(memo[id]!==s){$(id).innerHTML=s;memo[id]=s}}
 function paint(dt){
  let m=match,a=m.active,[x,y]=draw(m.b,a,dt,opts.zoom,labels,m)
- showCalls(m,a)
  document.body.classList.toggle('celebrate',!!draw.celebration)
  let ptr=$('pointer');ptr.style.left=x+'px';ptr.style.top=y+'px';ptr.hidden=draw.celebration||!!m.delay&&goal
  put('pointer','');
