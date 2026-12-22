@@ -128,7 +128,7 @@ function showStudio(id){
  }
  bind('back',()=>profile(id))
  bind('prev',()=>showStudio((id+31)%32));bind('next',()=>showStudio((id+1)%32))
- showPlayer($('model'),player,def,portraits)
+ showPlayer($('model'),player,def)
 }
 function swap(i){
  if(sel<0)sel=i
@@ -195,7 +195,7 @@ function play(pk=false,teams=null,config=null){
  $('tips').hidden=!!match.pk
  $('pointer').hidden=!!match.pk
  $('kicklog').hidden=!match.pk
- if(!draw){try{draw=view($('field'),match.p,def,portraits)}catch(e){console.warn(e);draw=flatView()}}
+ if(!draw){try{draw=view($('field'),match.p,def)}catch(e){console.warn(e);draw=flatView()}}
  draw.players?.(match.p)
  $('home').hidden=true;$('hud').hidden=false;before='pause';ttl=0;goal=false;resume()
  paint(2);beep(1990,1640,.35,.035)

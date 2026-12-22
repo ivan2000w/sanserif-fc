@@ -1,3 +1,5 @@
+import {part} from './parts.js'
+import {flags,scoreboards,rigging} from './stands.js'
 import {terraces} from './crowd.js'
 import * as T from 'three'
 export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun}){
@@ -40,7 +42,12 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  c.font='900 48px Arial';c.textAlign='center'
  names.forEach((s,i)=>{c.fillStyle=['#092046','#e7c475','#087b94','#fcfcfc','#12294d','#502fad','#e6b95e','#144f9d'][i];c.fillRect(i*512,0,512,96);c.fillStyle=[1,3,6].includes(i)?'#17233a':'white';c.fillText(s,i*512+256,66,462)})
  for(let y=0;y<96;y+=4){c.fillStyle='#06132833';c.fillRect(0,y,w,1)}})
- const stand=terraces(tex,rand)
+ const supporters={value:0},cheer={value:0}
+ const stand=terraces(tex,rand,supporters,cheer)
+ const updateScreens=scoreboards(scene,tex,basic,make,box),banners=flags(tex)
+ const roof=part('roof'),arch=part('arch')
+ const roofing=lit(0x202f49);roofing.side=T.DoubleSide
+ const steelwork=lit(0x94a2ae);steelwork.side=T.DoubleSide
  const lens=basic(0xfff9de)
  for(let r=0;r<4;r++){
  let g=new T.Group();scene.add(g);g.rotation.y=r*pi/2
@@ -49,6 +56,10 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  const banner=(x,y,z,w,h,map)=>make(new T.PlaneGeometry(w,h),basic(0xffffff,map),x,y,z,g)
  block(0,.58,.1,len,1.16,.24,steel);banner(0,.61,.235,len,1.03,ads)
  block(0,1.04,-2,len,2.1,1,navy);block(0,2.1,-1.49,len,.08,.1,gold)
+ rigging(g,len,steel)
+ make(arch,steelwork,0,0,0,g).scale.x=len/118
+ make(roof,roofing,0,0,0,g).scale.x=len/118
+ banners.add(g,len,block,steel)
  let people=stand(g,len)
  for(let tier=0;tier<2;tier++){
  let count=tier?12:16,base=tier?12.7:2.15,back=tier?16:2.5
@@ -72,7 +83,7 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  block(x,10.57,-13.34,.12,1.26,.18,white)
  if(x%8===0||r%2===0){block(x,15.4,-25,.33,13,.35,steel);block(x,20,-18,.11,.12,17,steel).rotation.x=-.16}
  }
- banner(0,11.93,-13.29,len,1.54,toptex);block(0,21.5,-18,len,.38,18,navy);block(0,21.32,-9,len,.26,.3,gold)
+ banner(0,11.93,-13.29,len,1.54,toptex);block(0,21.32,-9,len,.26,.3,gold)
  for(let x=-len/2;x<len/2;x+=3)block(x,21,-9,.96,.17,.33,lens)
  for(let x=-len/2+5;x<len/2;x+=16){block(x,1.8,-1.5,.042,1.5,.042,white);block(x,1.9,-1.4,4,.67,.1,navy)}
  if(!r)for(let k of [-1,1]){
@@ -111,16 +122,20 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  let lines=new T.BufferGeometry();lines.setAttribute('position',new T.BufferAttribute(droplets,3))
  let rain=new T.LineSegments(lines,new T.LineBasicMaterial({color:0xe0f5ff,transparent:true,depthWrite:false,opacity:.41}));scene.add(rain)
  let current=-1
- return (cam,weather,dt,chase,side,close)=>{
+ return (cam,weather,dt,chase,side,close,m,goal)=>{
+ updateScreens(m,goal,cam)
+ banners.time.value+=Math.min(dt,.1)*(goal?5.3:3.2)
+ supporters.value+=Math.min(dt,.1)
+ cheer.value+=((goal?1:0)-cheer.value)*(1-Math.exp(-7*dt))
  // Hide the stand between the television camera and the pitch.
  stands[2].visible=chase;stands[1].visible=chase?!!side:cam.position.x<9;stands[3].visible=chase?!side:cam.position.x> -9
  if(close)stands.forEach(s=>s.visible=true)
  if(current!==weather){
  current=weather;night.forEach(glow=>glow.visible=!!weather);rain.visible=weather===2
  shade.forEach(m=>m.visible=!weather)
- scene.background.set(weather?0x081426:0xa5c7ed);fog.color.copy(scene.background);fog.density=weather?.005:.0038
- hemi.color.set(weather?0xe0eeff:0xfffffc);hemi.intensity=weather?1.44:1.64
- sun.color.set(weather?0xe0ecff:0xfff7dc);sun.intensity=weather?1.92:2.55
+ scene.background.set(weather?0x081426:0x9ec3e0);fog.color.copy(scene.background);fog.density=weather?.005:.0038
+ hemi.color.set(weather?0xe0eeff:0xfffffc);hemi.intensity=weather?1.54:1.84
+ sun.color.set(weather?0xe0ecff:0xfff7dc);sun.intensity=weather?1.92:2.31
  turf.color.set(weather===2?0x93c7d1:weather?0xaddad5:0xffffff)
  }
  if(rain.visible){

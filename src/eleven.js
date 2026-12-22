@@ -1,3 +1,5 @@
+import {part} from './parts.js'
+import meshes from './heads.sfc'
 import {celebrate,choices} from './celebrations.js'
 import {looks} from './looks.js'
 import {heads} from './head.js'
@@ -18,22 +20,23 @@ function form(rings,n=12){
  }}
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setIndex(idx);g.computeVertexNormals();return g
 }
-export function buildTeam({make,scene,tex,flat,dark,people,roster,images}){
+export function buildTeam({make,scene,tex,flat,dark,people,roster}){
  let shapes=[
  null,null,null,
  new T.SphereGeometry(1,10,7),
- form([[-.28,.107,.115],[-.262,.115,.122],[-.12,.125,.129],[.044,.104,.117],[.065,.018,.01]]),
- form([[-.475,.051,.058],[-.408,.064,.069],[-.296,.085,.092],[-.127,.101,.097],[0,.04,.051]]),
- form([[-.433,.039,.044],[-.32,.044,.05],[-.175,.067,.078,-.018],[-.104,.064,.067],[-.06,.057,.061],[-.04,.053,.059]]),
+ part('shorts'),
+ part('thigh'),
+ part('calf'),
  form([[-.211,.061,.068],[-.18,.072,.077],[-.039,.081,.08],[.015,.065,.07],[.041,.04,.04],[.05,0,0]]),
- form([[-.31,.036,.037],[-.245,.043,.044],[-.116,.057,.061],[-.015,.045,.049],[.012,.015,.02]]),
+ part('arm'),
  form([[-.068,0,0],[-.064,.061,.138,.069],[-.024,.064,.143,.063],[.007,.058,.116,.035],[.052,.048,.059],[.061,0,0]]),
- new T.CylinderGeometry(1,1,1,12)
+ new T.CylinderGeometry(1,1,1,32),part('forearm'),
+ form([[-.07,.07,.064],[-.044,.064,.062],[-.023,.057,.058],[.003,.054,.053,.002],[.029,.051,.052,.009],[.053,.05,.047,.012],[.084,.042,.04,.012],[.103,.014,.018,.01]],28)
  ]
  let mat=new T.MeshStandardMaterial({roughness:.78})
  const pools=shapes.map(g=>{if(!g)return null;let b=new T.InstancedMesh(g,mat,people.length*(g===shapes[3]?26:10));b.frustumCulled=false;b.castShadow=true;b.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(b);return b})
  const dummy=new T.Object3D(),color=new T.Color()
- const crest=document.querySelector('img.crest'),newHead=heads(images),jersey=shirtGeometry()
+ const crest=document.querySelector('img.crest'),newHead=heads(meshes),jersey=shirtGeometry()
  const vs=people.map(()=>{
   let map=tex(1024,512,()=>{})
   let top=make(jersey,new T.MeshStandardMaterial({map,roughness:.86}),0,0,0)
@@ -54,7 +57,7 @@ export function buildTeam({make,scene,tex,flat,dark,people,roster,images}){
   if(v.key!==identity){
    v.key=identity
    if(v.head)scene.remove(v.head)
-   v.head=newHead(look,club);scene.add(v.head)
+   v.head=newHead(look);scene.add(v.head)
    printKit(v.map.image.getContext('2d'),shirt,club&&roster[k],no,crest)
    v.map.needsUpdate=true
   }
@@ -89,7 +92,7 @@ export function buildTeam({make,scene,tex,flat,dark,people,roster,images}){
    b.setMatrixAt(b.count,dummy.matrix);b.setColorAt(b.count++,color.set(c))
   }
   set(v.top,torso,0,0,0,0,0,width,1,width)
-  piece(10,torso,0,.56,.004,skin,-.09,0,.063,.162,.064)
+  piece(12,torso,0,.577,.003,skin,-.025)
   piece(10,torso,0,.543,0,trim,0,0,.094,.024,.085)
   piece(10,torso,0,.551,0,shirt,0,0,.083,.012,.077)
   set(v.head,torso,0,.704,.019,-lean*.76+.045+m.breath*.019+(m.headTilt||0),-bank*.54,1.055,1.035,1.055,gaze-.65*twist)
@@ -119,12 +122,12 @@ export function buildTeam({make,scene,tex,flat,dark,people,roster,images}){
    arm.multiply(new T.Matrix4().makeRotationZ(spread)).multiply(new T.Matrix4().makeRotationX(swing))
    piece(7,arm,0,0,0,shirt,0,0,1.04,1,1.04)
    piece(10,arm,0,-.19,0,trim,0,0,.076,.021,.082)
-   piece(8,arm,0,0,0,skin,0,0,1.22,1,1.21)
+   piece(8,arm,0,0,0,skin,0,0,1.08,1,1.05)
    piece(3,arm,0,-.3,0,skin,0,0,.048,.054,.05)
    const fore=arm.multiply(new T.Matrix4().makeTranslation(0,-.30,0))
      .multiply(new T.Matrix4().makeRotationX(bend))
      .multiply(new T.Matrix4().makeRotationZ(inward))
-   piece(8,fore,0,0,0,skin,0,0,1,.89,1)
+   piece(11,fore,0,0,0,skin,0,0,1,.95,1)
    piece(3,fore,0,-.303,.008,p.slot?skin:trim,-.17,0,p.slot?.03:.058,.052,.044)
    const fist=track?.join>.55&&(!track.sideOfGroup||track.outer&&s===track.sideOfGroup)
    if(fist)piece(3,fore,0,-.34,.028,skin,0,0,.042,.046,.055)

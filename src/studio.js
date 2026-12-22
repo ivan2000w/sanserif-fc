@@ -5,7 +5,7 @@ import {cadence} from './motion.js'
 import {looks} from './looks.js'
 
 let studio
-function makeStudio(roster,images){
+function makeStudio(roster){
  const ren=new T.WebGLRenderer({antialias:true,alpha:true})
  ren.setClearColor(0,0);ren.setPixelRatio(Math.min(2,devicePixelRatio))
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(29,1,.02,15)
@@ -21,11 +21,11 @@ function makeStudio(roster,images){
  }
  const dark=new T.MeshBasicMaterial({visible:false})
  const p={preview:true,side:0,x:0,z:0,kick:0,dive:0,slide:0,ang:0,phase:0,vx:0,vz:0}
- const draw=buildTeam({make,tex,dark,people:[p],scene,flat:()=>new T.Object3D(),roster,images})
+ const draw=buildTeam({make,tex,dark,people:[p],scene,flat:()=>new T.Object3D(),roster})
  return {ren,cam,draw,scene,p}
 }
-export function showPlayer(el,player,roster,images){
- try{studio??=makeStudio(roster,images)}catch{
+export function showPlayer(el,player,roster){
+ try{studio??=makeStudio(roster)}catch{
   el.textContent='Aperçu 3D indisponible. Active WebGL dans ton navigateur.';return
  }
  const {ren,cam,draw,scene,p}=studio
@@ -56,8 +56,8 @@ export function showPlayer(el,player,roster,images){
   p.ang=angle+.068*Math.sin(.92*elapsed)
   const speed=running?7.7:0
   p.vx=speed*Math.sin(p.ang);p.vz=speed*Math.cos(p.ang);p.phase+=dt*cadence(speed)
-  cam.position.set(0,(full?1.09:1.59)*ht,(full?Math.max(4.88,4.3/cam.aspect):Math.max(1.58,1.58/cam.aspect))*ht)
-  cam.lookAt(0,(full?1.13:1.456)*ht,0)
+  cam.position.set(0,(full?1.09:1.61)*ht,(full?Math.max(4.88,4.3/cam.aspect):Math.max(1.135,1.09/cam.aspect))*ht)
+  cam.lookAt(0,(full?1.13:1.58)*ht,0)
   draw([p],null,dt,{x:Math.sin(p.ang),z:Math.cos(p.ang)},null,action===3?p:null,elapsed%closeTime)
   ren.render(scene,cam)
  }

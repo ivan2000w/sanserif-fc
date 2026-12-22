@@ -1,6 +1,6 @@
 import * as T from 'three'
 // Spectators sit on separate rows. Each strip uses a different portion of the atlas.
-export function terraces(tex,rand){
+export function terraces(tex,rand,time,cheer){
  let map=tex(2048,2048,c=>{
  const oval=(x,y,a,b,color)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fill()}
  function stroke(x,y,u,v,w,color){
@@ -42,6 +42,17 @@ export function terraces(tex,rand){
  })
  map.anisotropy=2
  const material=new T.MeshBasicMaterial({map,alphaTest:.28,side:T.DoubleSide})
+ material.onBeforeCompile=s=>{
+  s.uniforms.seconds=time;s.uniforms.cheer=cheer
+  s.vertexShader='uniform float seconds, cheer;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   float row=position.y;
+   float phase=sin(floor(position.x*1.79)*9.72+floor(row*1.92)*7.);
+   float sway=sin(seconds*2.3+position.x*.45+row);
+   transformed.x+=sway*.026;
+   transformed.y+=.017*sway+cheer*(.2+.24*abs(sin(seconds*(4.8+.8*phase)+phase*8.)));
+  `)
+ }
  return function section(group,len){
  let pos=[],uv=[],id=[]
  return {row(y,z,j){

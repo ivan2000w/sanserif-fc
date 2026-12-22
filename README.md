@@ -12,7 +12,9 @@ Ouvre [le vestiaire 3D](https://ivan2000w.github.io/sanserif-fc/#joueurs) ou sé
 
 Dans **Célébration**, choisis une animation pour chaque joueur. **Aperçu** permet de la revoir. Le choix est enregistré dans ce navigateur. En ligne, les 32 choix de l’hôte sont partagés au coup d’envoi. En match 3D, le buteur commence par son geste personnel. Ses quatre coéquipiers de champ les plus proches le rejoignent en courant. La caméra recule pour cadrer le groupe. Les buts contre son camp ne déclenchent pas de célébration du buteur.
 
-Les 32 têtes utilisent les portraits du club comme textures. Le volume, les cheveux et les parties cachées du visage sont des interprétations artistiques à partir d’une seule photo par joueur. Les proportions ne correspondent pas à des mesures physiques. Les visages sont fixes. La vue 3D nécessite WebGL. Le jeu conserve une vue 2D de secours.
+Les 32 visages sont des modèles 3D réalisés dans Blender 4.5 à partir du maillage anatomique [Human Base Meshes de Blender Studio](https://www.blender.org/download/demo-files/) (CC0). Les portraits Golden Squad servent de références. La peau, les yeux et les lèvres sont colorés directement sur les sommets du maillage. Aucune photo n’est projetée sur le joueur. Les proportions restent des estimations, en particulier pour les profils. Les expressions sont fixes. Le vestiaire permet de tourner le modèle pour le comparer au portrait.
+
+Les bras, les jambes, le short et l’auvent des tribunes utilisent des pièces exportées de Blender. Les écrans affichent le score et le public réagit aux buts. La vue 3D nécessite WebGL. Le jeu conserve une vue 2D de secours.
 
 ## Commandes
 

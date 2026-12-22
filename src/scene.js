@@ -4,7 +4,7 @@ import {stadium} from './arena.js'
 import {buildTeam} from './eleven.js'
 import * as T from 'three'
 const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
-export function view(root,people,roster,images){
+export function view(root,people,roster){
  const ren=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(), cam=new T.PerspectiveCamera(39,1,.15,180)
  root.replaceChildren(ren.domElement);scene.background=new T.Color(0x304961)
@@ -60,7 +60,7 @@ export function view(root,people,roster,images){
   p.add(rim);rim.position.z=.0002
  }
 
- const squad=buildTeam({make,scene,tex,flat,dark,people,roster,images})
+ const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
  function render(b,active,dt,zoom,labels,m){
@@ -115,7 +115,7 @@ export function view(root,people,roster,images){
  }
  cam.updateProjectionMatrix()
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
- lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero);ren.render(scene,cam)
+ lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero,m,goal);ren.render(scene,cam)
  render.half=m.half;render.celebration=!!hero
  project.set(active.x,2.13,active.z).project(cam);if(project.z>1)project.y=5
  return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]

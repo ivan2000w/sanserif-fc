@@ -55,8 +55,15 @@ import {level} from '../src/power.js'
 import {setupPK,pick,advancePK} from '../src/penalties.js'
 import {Match} from '../src/match.js'
 assert.equal(looks.length,squad.length)
+const meshData=readFileSync('src/heads.sfc')
 for(const look of looks){
- const mesh=headGeometry(look)
+ const mesh=headGeometry(look,meshData)
+ assert.equal(mesh.getAttribute('uv'),undefined)
+ mesh.computeBoundingBox()
+ // The knot sits behind the head and the visor projects beyond the nose.
+ const {min,max}=mesh.boundingBox
+ assert(min.z>-.17&&max.z<(look.cut==='visor'?.18:.15)&&max.z>.09)
+ assert(max.x-min.x<.24&&max.y-min.y<.38)
  for(const attr of Object.values(mesh.attributes))assert(attr.array.every(Number.isFinite))
  mesh.dispose()
 }
@@ -189,3 +196,23 @@ for(const team of [0,1])for(let style=0;style<styles.length;style++){
  assert.equal(m.owner.side,1-team)
 }
 console.log('Both squads and all five celebrations checked for approach speed, spacing, guest agreement and restart.')
+
+import {part} from '../src/parts.js'
+import {createHash} from 'node:crypto'
+const sculpts=new Set()
+const count=meshData.readUInt32LE(0),start=8+meshData.readUInt32LE(4)*2
+assert(count>10000)
+assert.equal(meshData.length,start+32*count*9)
+for(let id=0;id<32;id++){
+ const offset=start+id*count*9
+ sculpts.add(createHash('sha256').update(meshData.subarray(offset,offset+count*6)).digest('hex'))
+}
+assert.equal(sculpts.size,32)
+for(const name of ['thigh','calf','shorts','arm','forearm','arch','roof']){
+ const g=part(name)
+ assert(g.index.array.every(i=>i<g.attributes.position.count))
+ assert(g.attributes.position.count>100)
+ assert(g.attributes.normal.array.every(Number.isFinite))
+ g.dispose()
+}
+console.log('Verified 32 distinct Blender head geometries without photo UVs, five kit and body parts, roof and arch.')
