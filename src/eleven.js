@@ -78,6 +78,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    v.map.needsUpdate=true
   }
   const m=pose(player,v,dt,clock,ball,p===owner,p)
+  if(p.preview&&!m.gait)m.headTilt=-.092
   if(age>=0){
    celebrate(m,style,age)
    if(track&&style===0){

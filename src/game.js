@@ -366,7 +366,10 @@ const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),get
 bind('online',()=>online.menu())
 bind('padState',()=>{before='home';guide()})
 if(online.invited)online.menu()
-else if(location.hash==='#joueurs'){fromCard='home';before='home';showStudio(2)}
+else if(location.hash==='#joueurs'||/^#visage-\d+$/.test(location.hash)){
+ fromCard='home';before='home'
+ showStudio(def.find(p=>p.no===Number(location.hash.slice(8)))?.id??2)
+}
 else if(location.hash==='#corps'){fromCard='home';before='home';showStudio(10);document.querySelector('[data-pose="4"]').click()}
 function tick(t){
  pollPad()

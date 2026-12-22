@@ -24,7 +24,7 @@ export function pose(p,previous,dt,clock,ball,hasBall,identity=p){
  const shift=.027*cos(a)*gait*(1-slide)
  const twist=-(.064+.073*run)*gait*sin(a+.14)-impact*.39+windup*.35
  const toBall=atan2(ball.x-p.x,ball.z-p.z)-p.ang
- const gaze=clamp(atan2(sin(toBall),cos(toBall)),-.58,.58)*(hasBall?.13:.58)*(1-run*.5)+.11*sin(clock*1.4+p.id)*(1-gait)
+ const gaze=p.preview?0:clamp(atan2(sin(toBall),cos(toBall)),-.58,.58)*(hasBall?.13:.58)*(1-run*.5)+.11*sin(clock*1.4+p.id)*(1-gait)
  return {shift,windup,speed,a,run,sprint,gait,hip,lean,twist,bank,gaze,slide,dive,impact,ready,breath,kick,hasBall}
 }
 // Drive the ankle first. Solve the hip and knee as a two-link chain so the

@@ -12,8 +12,8 @@ function makeStudio(roster){
  const light=(x,y,z,color,power)=>{
   const l=new T.DirectionalLight(color,power);l.position.set(x,y,z);scene.add(l)
  }
- scene.add(new T.HemisphereLight(0xfff5ef,0x91a9bf,1.32))
- light(-3,4,4,0xfff2d9,1.93);light(3,1,-3,0x98cbff,3.4);light(-3,2,-4,0xffd694,2.5)
+ scene.add(new T.HemisphereLight(0xfff5ef,0x8c99b2,1.05))
+ light(-3,3,4,0xffefd9,2.35);light(3,1,-3,0x98cbff,3.4);light(-3,2,-4,0xffd694,2.5)
  const make=(g,m)=>{let obj=new T.Mesh(g,m);scene.add(obj);return obj}
  const tex=(w,h,fn)=>{
   let cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'))
@@ -56,8 +56,8 @@ export function showPlayer(el,player,roster){
   p.ang=angle+.068*Math.sin(.92*elapsed)
   const speed=running?7.7:0
   p.vx=speed*Math.sin(p.ang);p.vz=speed*Math.cos(p.ang);p.phase+=dt*cadence(speed)
-  cam.position.set(0,(full?1.09:1.625)*ht,(full?Math.max(action===3?5.18:4.02,2.46/cam.aspect):Math.max(1.135,1.09/cam.aspect))*ht)
-  cam.lookAt(0,(full?(action===3?1.13:.93):1.598)*ht,0)
+  cam.position.set(0,(full?1.09:1.64)*ht,(full?Math.max(action===3?5.18:4.02,2.46/cam.aspect):Math.max(.86,.89/cam.aspect))*ht)
+  cam.lookAt(0,(full?(action===3?1.13:.93):1.635)*ht,0)
   draw([p],null,dt,{x:Math.sin(p.ang),z:Math.cos(p.ang)},null,action===3?p:null,elapsed%closeTime)
   ren.render(scene,cam)
  }
