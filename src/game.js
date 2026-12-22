@@ -1,3 +1,4 @@
+import {styles,choose,choices,goalDelay} from './celebrations.js'
 import {gauge} from './power.js'
 import {showPlayer} from './studio.js'
 import {SharedMatch,neutral} from './multiplayer.js'
@@ -61,7 +62,7 @@ let bed
  let osc=sound.createOscillator(),g=sound.createGain(),s=sound.currentTime;osc.frequency.value=f;osc.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.value=gain;g.gain.exponentialRampToValueAtTime(.0001,s+t);osc.connect(g);g.connect(sound.destination);osc.start(s);osc.stop(s+t)}
 function fx(type,msg){
  online.effect(type)
- if(msg){toast=msg;goal=type==='goal';if(goal&&match.last.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'};ttl=goal?2.4:1.35}
+ if(msg){toast=msg;goal=type==='goal';if(goal&&match.last.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'};ttl=goal?goalDelay:1.65}
  if(!opts.sound)return
  if(type==='shot'||type==='save'||type==='goal'){
  crowdLevel(type==='goal'?.29:.128);if(bed)bed.gain.setTargetAtTime(.039,sound.currentTime+.42,.6)
@@ -119,7 +120,12 @@ function showStudio(id){
  const player=roster.find(q=>q.id===id)
  modal('<div class="bar"><div><small>Sanserif FC &nbsp; / &nbsp; N° '+num(player)+' · '+player.role+'</small><h2>'+player.full+'</h2></div><button id="back">Retour</button></div>'+
  '<div class="preview"><div id="model"></div><img class="sourcePhoto" alt="Portrait du club" src="'+GSphotos[id]+'"><div class="dragNote">↔ &nbsp; Fais glisser pour tourner</div></div>'+
- '<div class="poseControls"><button id="prev" aria-label="Joueur précédent">←</button><button data-pose="0" aria-pressed="true">Visage</button><button data-pose="1" aria-pressed="false">Maillot</button><button data-pose="2" aria-pressed="false">Course</button><button id="next" aria-label="Joueur suivant">→</button></div>','studio')
+ '<div class="poseControls"><button id="prev" aria-label="Joueur précédent">←</button><button data-pose="0" aria-pressed="true">Visage</button><button data-pose="1" aria-pressed="false">Maillot</button><button data-pose="2" aria-pressed="false">Course</button><button id="next" aria-label="Joueur suivant">→</button></div>'+
+ '<div class="choiceBar"><label for="celebration">Célébration</label><select id="celebration">'+styles.map((name,k)=>'<option value="'+k+'" '+(choices[id]===k?'selected':'')+'>'+name+'</option>').join('')+'</select><button data-pose="3" aria-pressed="false">Aperçu</button></div><div id="saved" role="status">Le choix de l’hôte s’applique en ligne.</div>','studio')
+ $('celebration').onchange=()=>{
+  $('saved').textContent=choose(id,+$('celebration').value)?'Enregistré sur cet appareil pour '+player.name+'.':'Choix valable pour cette session.'
+  document.querySelector('[data-pose="3"]').click()
+ }
  bind('back',()=>profile(id))
  bind('prev',()=>showStudio((id+31)%32));bind('next',()=>showStudio((id+1)%32))
  showPlayer($('model'),player,def,portraits)
@@ -165,10 +171,11 @@ function pause(){if(online.playing){online.halt();return}crowdLevel(0);
  msg='<small>Tirs au but</small><h2>Sanserif FC &nbsp;'+a.goals+' − '+b.goals+'&nbsp; Les Rouges</h2><p>'+(match.over?(a.goals>b.goals?'Victoire de Sanserif FC':'Victoire des Rouges'):'Séance en pause')+'</p>'
  for(let i=0;i<2;i++)msg+='<div class="line">'+(i?'ROU':'SFC')+' &nbsp; '+d.scores[i].map(ok=>ok?'●':'×').join(' &nbsp; ')+'</div>'
  }else for(let [u,t,v] of [[pos+' %','Possession',100-pos+' %'],[a.shots,'Tirs',b.shots],[a.passes+'/'+a.tries,'Passes réussies',b.passes+'/'+b.tries],[a.steals,'Ballons gagnés au duel',b.steals]])msg+='<div class="line"><b>'+u+'</b><span>'+t+'</span><b>'+v+'</b></div>'
+ if(match.interval)msg+='<p class="ends">Changement de côté &nbsp; · &nbsp; ← Sanserif FC &nbsp; &nbsp; Les Rouges →</p>'
  if(match.log.length)msg+='<p class="mini">'+match.log.map(([s,m,n])=>m+'′ '+(s?'Rouges':n)).join(' &nbsp; · &nbsp; ')+'</p>'
  modal(msg+'<div class="actions"><button id="cont" class="go">'+(match.over?'Rejouer':match.interval?'Deuxième mi-temps':'Reprendre')+'</button>'+(match.over||match.pk?'':'<button id="sub">Effectif</button><button id="look">Fiches 26–27</button><button id="help">Commandes</button>')+'<button id="quit">Accueil</button></div>','pause')
  if(!match.over&&!match.pk){bind('look',()=>{fromCard='pause';profile(match.active.id)});bind('sub',()=>{sel=-1;showRoster()});bind('help',guide)}
- bind('quit',home);bind('cont',()=>{if(match.over)return play(!!match.pk);if(match.interval){match.second();fx('start','Deuxième mi-temps')}resume()})
+ bind('quit',home);bind('cont',()=>{if(match.over)return play(!!match.pk);if(match.interval){match.second();fx('start',opts.zoom===2?'2ᵉ mi-temps · Changement de côté · Attaque ↑':'2ᵉ mi-temps · Sanserif attaque vers la gauche ←')}resume()})
 }
 function resume(){crowdLevel(.039);lastPlayer=-1;resetKeys();state='game';$('cover').hidden=true;last=performance.now();document.activeElement.blur()}
 function unlock(){try{sound??=new AudioContext();sound.resume().catch(()=>{})}catch{}}
@@ -177,6 +184,7 @@ function play(pk=false,teams=null,config=null){
  const selection=config?config.ids.map(([id,no])=>({...def[id],no})):roster
  const settings=config?{...opts,weather:config.weather,seconds:config.seconds}:opts
  match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,opts,fx)
+ if(config)match.celebrations=config.celebrations
  if(teams)match.active=match.humans[online.room.seat].p
  $('netRole').hidden=!teams
  if(!teams)labels.forEach(el=>el.hidden=true)
@@ -226,10 +234,10 @@ let axes=[0,0],was=[],controller=false,playstation=false
  }
  function move(){
  let x=+down('ArrowRight','KeyD')-down('ArrowLeft','KeyA')+joy[0]+axes[0],z=+down('ArrowDown','KeyS')-down('ArrowUp','KeyW')+joy[1]+axes[1],d=Math.hypot(x,z)||1
- let dir=online.playing&&match.active.side?-1:1;return opts.zoom===2&&!match?.pk?[-dir*z/d,dir*x/d]:[x/d,z/d]
+ let dir=match.dir(match.active.side);return opts.zoom===2&&!match?.pk?[-dir*z/d,dir*x/d]:[x/d,z/d]
 }
 function hit(k){keys.add(k)
- if(k==='KeyF'&&state==='game'&&!match.pk){opts.zoom=opts.zoom===2?1:2;ttl=1.5;goal=false;toast=opts.zoom===2?'Caméra terrain · ↑ pour attaquer':match.active.side?'Caméra TV · ← pour attaquer':'Caméra TV · → pour attaquer';return}
+ if(k==='KeyF'&&state==='game'&&!match.pk){opts.zoom=opts.zoom===2?1:2;ttl=1.5;goal=false;toast=opts.zoom===2?'Caméra terrain · ↑ pour attaquer':match.dir(match.active.side)<0?'Caméra TV · ← pour attaquer':'Caméra TV · → pour attaquer';return}
  if(state!=='game'||match.delay||match.interval||match.over)return
  if(match.pk){
   if(match.pk.stage==='aim'&&['Space','KeyX','Enter'].includes(k)){
@@ -277,7 +285,7 @@ bind('play',()=>play());bind('penalty',()=>play(true));bind('options',()=>{befor
 function flatView(){
  let cv=document.createElement('canvas'),c=cv.getContext('2d');$('field').replaceChildren(cv)
  function render(b,a,dt,zoom){
- const w=cv.width=innerWidth,h=cv.height=innerHeight,turn=zoom===2&&!match.pk,dir=a.side?-1:1
+ const w=cv.width=innerWidth,h=cv.height=innerHeight,turn=zoom===2&&!match.pk,dir=match.dir(a.side)
  const s=turn?Math.min(h/112,w/77):Math.min(w/112,h/77)
  const X=x=>(turn?h:w)/2+s*x,Z=z=>(turn?w:h)/2+s*z
  render.project=p=>turn?[w/2+dir*s*p.z,h/2-dir*s*p.x-16]:[X(p.x),Z(p.z)-16]
@@ -313,9 +321,13 @@ function paint(dt){
  document.body.classList.toggle('celebrate',!!draw.celebration)
  let ptr=$('pointer');ptr.style.left=x+'px';ptr.style.top=y+'px';ptr.hidden=draw.celebration||!!m.delay&&goal
  put('pointer','');
+ if(!online.playing&&!m.pk){
+  $('netRole').hidden=false
+  put('netRole',(m.half===1?'1ʳᵉ':'2ᵉ')+' mi-temps · SFC '+(opts.zoom===2?'↑':m.dir(0)>0?'→':'←'))
+ }
  if(online.playing){
  let r=online.room
- put('netRole','J'+(r.seat+1)+' · '+(a.side?'Rouges':'Bleus')+' '+(opts.zoom===2?'↑':a.side?'←':'→'))
+ put('netRole','J'+(r.seat+1)+' · '+(a.side?'Rouges':'Bleus')+' '+(opts.zoom===2?'↑':m.dir(a.side)<0?'←':'→'))
  labels.forEach((el,i)=>{
   let h=m.humans[i],pos=h&&i!==r.seat&&draw.project?.(h.p)
   el.hidden=!pos
@@ -337,7 +349,7 @@ function paint(dt){
  let off=(m.owner||m.last)?.side!==a.side
  put('tips',controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint')
  let buttons=$('pad').children;[off?'Tacle':'Tir','Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob'].forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
- let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · '+(controller?(playstation?'✕':'A')+' pour passer':navigator.maxTouchPoints?'Maintiens Passe':'Maintiens Espace puis relâche'):'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Attaque vers le haut   ↑':'Coup d’envoi →   ·   Maintiens puis relâche pour doser'):''
+ let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · '+(controller?(playstation?'✕':'A')+' pour passer':navigator.maxTouchPoints?'Maintiens Passe':'Maintiens Espace puis relâche'):'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Attaque vers le haut   ↑':'Coup d’envoi '+(m.dir(0)>0?'→':'←')+'   ·   Maintiens puis relâche pour doser'):''
  $('notice').className=goal&&ttl>0?'goal':'';put('notice',txt?'<span>'+txt+'</span>':'');mini()
 }
 const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),getMatch:()=>match,voice:unlock,

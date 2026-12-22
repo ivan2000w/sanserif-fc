@@ -96,3 +96,12 @@
 body.celebrate #notice.goal{top:auto;bottom:5%;left:0}
 body.celebrate #notice.goal span{font-size:clamp(22px,3.1vw,42px)}
 body.celebrate #map,body.celebrate #tips,body.celebrate #control,body.celebrate #touch{display:none}
+
+.choiceBar{display:flex;gap:9px;align-items:center;margin-top:10px}
+.choiceBar label,.ends{font-weight:bold;color:var(--g)}
+.choiceBar select{flex:1;min-width:0;width:auto}
+.choiceBar button,.choiceBar select{padding:10px;font-size:14px}
+.choiceBar button[aria-pressed=true]{background:#f3d489;color:#13213c}
+#saved{font-size:12px;color:#b8c9de;margin-top:6px}
+#model{max-height:calc(93dvh - 244px);min-height:200px}
+@media(max-width:520px){.choiceBar{font-size:12px;gap:5px}.choiceBar button,.choiceBar select{font-size:12px;padding:8px 4px}}

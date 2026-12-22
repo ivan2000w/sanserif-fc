@@ -14,7 +14,7 @@ export const guideHTML=`
  <div class="keyGrid"><strong>Action</strong><strong>Clavier</strong><strong>PS4 / PS5</strong><strong>Xbox</strong>${rows.flatMap(row=>row.map((s,i)=>i?'<kbd>'+s+'</kbd>':'<span>'+s+'</span>')).join('')}</div>
  <div class="pairbox"><small id="padInfo">Manette · en attente</small><p>Branche la manette en USB ou associe-la en Bluetooth dans les réglages de ton appareil. Sur PS4, manette éteinte, maintiens SHARE + PS jusqu’au clignotement puis sélectionne Wireless Controller. Reviens ici et appuie sur une touche pour tester.</p>
  <div id="testpad" aria-live="polite"></div></div>
- <p class="mini">Sur écran tactile, joue en paysage avec le joystick et les boutons. En vue TV, le bleu attaque à droite et le rouge à gauche. En vue terrain, attaque vers le haut. Pour viser un tir, oriente ton déplacement vers le côté choisi.</p>
+ <p class="mini">Sur écran tactile, joue en paysage avec le joystick et les boutons. En vue TV, les bleus attaquent à droite en première mi-temps, puis à gauche après la pause. Les rouges font l’inverse. En vue terrain, attaque vers le haut. Pour viser un tir, oriente ton déplacement vers le côté choisi.</p>
  <p class="mini">Tirs au but en solo · Sélectionne une cible à l’écran ou vise et valide avec Espace, ✕ ou A. Sans direction, tu vises le centre. Le gardien choisit gauche, centre ou droite.</p>
  <p class="mini">En ligne · Le numéro J1, J2, J3 ou J4 indique qui contrôle chaque joueur. Quand ton coéquipier a le ballon, démarque-toi. Espace change de joueur sans prendre celui d’un ami. Les gardiens se placent automatiquement. Règles simplifiées sans fautes ni hors-jeu.</p>`
 

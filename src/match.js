@@ -1,3 +1,4 @@
+import {goalDelay,choices} from './celebrations.js'
 import {strength,shotSpeed,passSpeed} from './power.js'
 import {cadence} from './motion.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
@@ -7,7 +8,7 @@ function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&D(p,q)<best){best=D(p,q);out=q}return out}
 export class Match{
  constructor(squad,opts,fx){
- this.opts=opts;this.fx=fx;this.squad=squad
+ this.celebrations=choices;this.opts=opts;this.fx=fx;this.squad=squad
  this.p=[];this.b={x:0,y:.2,z:0,vx:0,vz:0,vy:0};this.half=1;this.elapsed=0;this.stats=[0,1].map(()=>({goals:0,passes:0,tries:0,shots:0,steals:0,time:0}));this.log=[]
  for(let i=0;i<22;i++){let slot=i%11,side=+(i>10),q={slot,side,slide:0,dive:0,phase:i,ang:0,kick:0,tired:0,block:0}
  if(side)Object.assign(q,{name:'Rouges',id:i+6,no:[1,2,3,4,5,6,8,11,10,7,9][slot]})
@@ -15,13 +16,14 @@ export class Match{
  this.lineup();this.teams=[this.p.slice(0,11),this.p.slice(11)];this.start(0)
  }
  lineup(){this.squad.slice(0,11).forEach((o,j)=>Object.assign(this.p[j],{id:o.id,no:o.no,name:o.name}))}
- dir(side){return side?-1:1}
+ dir(side){return (side?-1:1)*(this.half===2?-1:1)}
+ attackingSide(x){return Math.sign(x)===this.dir(0)?0:1}
  start(side){
  this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
  for(let p of this.p){let [x,z]=formation[p.slot],dir=this.dir(p.side)
  Object.assign(p,{x:dir*(p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
  if(p.slot===8&&p.side===side){p.x=-5*dir;p.z=3*dir}}
- this.teams[1-side][8].z=4;this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24;this.follow();this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
+ this.teams[1-side][8].z=4*this.dir(side);this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24*this.dir(side);this.follow();this.b.x=this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
  }
  claim(p){let q=this.owner
  if(this.travel&&this.travel.kind==='pass'&&this.travel.p.side===p.side&&this.travel.p!==p)this.stats[p.side].passes++
@@ -142,7 +144,7 @@ export class Match{
  this.walk(p,dir*range(tx,-48,47),range(z*dir+b.z*.24,-30,30),6.6*g,dt)
  }
  stop(msg,side,x,z,type='restart'){
- this.delay=type==='goal'?2.45:1.04;this.restart={side,x,z,type};this.fx(type,msg)
+ this.delay=type==='goal'?goalDelay:1.04;this.restart={side,x,z,type};this.fx(type,msg)
  }
  resumePlay(){
  let {side,x,z,type}=this.restart;this.restart=null
@@ -177,7 +179,7 @@ export class Match{
  if(best){if(t.kind==='shot'&&!best.slot){best.dive=0;this.fx('save','Arrêt du gardien')}this.claim(best);this.follow();return}
  }}
  if(Math.abs(b.x)>52.5){
- let side=b.x>0?0:1
+ let side=this.attackingSide(b.x)
  if(Math.abs(b.z)<3.66&&b.y<2.44){
  let who=this.last.side===side?this.last.name:'C.S.C.'
  this.stats[side].goals++;this.log.push([side,this.minute(),who]);this.stop((side?'But des Rouges':'BUT !  '+who),1-side,0,0,'goal')

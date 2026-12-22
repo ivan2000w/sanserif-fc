@@ -2,13 +2,15 @@
 
 [Jouer en ligne](https://ivan2000w.github.io/sanserif-fc/)
 
-Le jeu est en français. Choisis **Entre amis**, puis **Face-à-face** ou **Ensemble contre l’IA**. Partage le lien du salon avec un à trois amis. Chaque personne ouvre le lien sur son appareil et appuie sur **Rejoindre**. L’hôte lance la partie et doit rester connecté. Son onze de départ joue en bleu. Les rouges attaquent vers la gauche en vue TV.
+Le jeu est en français. Choisis **Entre amis**, puis **Face-à-face** ou **Ensemble contre l’IA**. Partage le lien du salon avec un à trois amis. Chaque personne ouvre le lien sur son appareil et appuie sur **Rejoindre**. L’hôte lance la partie et doit rester connecté. Son onze de départ joue en bleu. En vue TV, Sanserif attaque à droite en première mi-temps, puis à gauche en seconde. Les rouges engagent après la pause. En caméra terrain, les deux camps attaquent vers le haut.
 
 Les salons utilisent WebRTC et le service de mise en relation de PeerJS. Garde le code entre amis. Les participants peuvent voir les adresses IP de leurs pairs. Certains réseaux empêchent les connexions directes. Si une personne quitte le match, recréez un salon.
 
 ## Modèles 3D
 
 Ouvre [le vestiaire 3D](https://ivan2000w.github.io/sanserif-fc/#joueurs) ou sélectionne **Fiches 26–27 → Voir en 3D**. Fais glisser pour tourner. Les flèches passent d’un joueur à l’autre. Les vues **Visage**, **Maillot** et **Course** utilisent les mêmes modèles que le terrain. La touche **F** passe à la caméra au ras du terrain.
+
+Dans **Célébration**, choisis une animation pour chaque joueur. **Aperçu** permet de la revoir. Le choix est enregistré dans ce navigateur. En ligne, les 32 choix de l’hôte sont partagés au coup d’envoi. Les buts contre son camp ne déclenchent pas de célébration du buteur.
 
 Les 32 têtes utilisent les portraits du club comme textures. Le volume, les cheveux et les parties cachées du visage sont des interprétations artistiques à partir d’une seule photo par joueur. Les proportions ne correspondent pas à des mesures physiques. Les visages sont fixes. La vue 3D nécessite WebGL. Le jeu conserve une vue 2D de secours.
 

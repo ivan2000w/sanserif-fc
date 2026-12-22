@@ -43,6 +43,10 @@ export function stride(m,side){
  const toe=hasBall?Math.max(0,cos((t-.98)*2*PI))**8*run:0
  let x=lerp(side*.066,forward,gait)+.075*toe
  let y=.071+up*gait+.1*Math.max(0,sin(roll))+.027*toe
+ if(m.jump){
+  const tuck=m.jump*(side>0?.65:.24)
+  y+=tuck;x+=(side>0?.44:-.45)*m.jump
+ }
  if(side>0){x-=m.windup*.29;y+=m.windup*.23;roll+=m.windup*.8}
  x=lerp(x,.735,foot);y=lerp(y,.19+.35*(1-m.kick),foot)
  x=lerp(x,side>0?.822:.27,slide);y=lerp(y,.11,slide)

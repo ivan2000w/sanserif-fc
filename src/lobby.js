@@ -1,3 +1,4 @@
+import {validStyle} from './celebrations.js'
 import {cleanCode,validCode,createRoom} from './room.js'
 import {commands,input,packet,receive,neutral} from './multiplayer.js'
 const $=id=>document.getElementById(id)
@@ -70,7 +71,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   r.started=true;paused=false
   play(r.teams)
   const m=getMatch()
-  r.broadcast({t:'start',seconds:m.opts.seconds,weather:m.opts.weather,ids:m.squad.map(q=>[q.id,q.no])})
+  r.broadcast({t:'start',celebrations:m.celebrations,seconds:m.opts.seconds,weather:m.opts.weather,ids:m.squad.map(q=>[q.id,q.no])})
   frame()
  }
  function frame(final=false){
@@ -92,6 +93,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   }
   if(obj.t==='start'&&(!r.started||getMatch()?.over)){
    if(![45,90,180,300].includes(obj.seconds)||![0,1,2].includes(obj.weather)||
+     !Array.isArray(obj.celebrations)||obj.celebrations.length!==32||!obj.celebrations.every(validStyle)||
      !Array.isArray(obj.ids)||obj.ids.length!==32||
      !obj.ids.every(pair=>Array.isArray(pair)&&pair.length===2&&Number.isInteger(pair[0])&&pair[0]>=0&&pair[0]<32&&Number.isInteger(pair[1])&&pair[1]>0&&pair[1]<=99)||
      new Set(obj.ids.map(q=>q[0])).size!==32)return
@@ -147,6 +149,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   const [a,b]=m.stats
   modal(title(m.over?'Fin du match':m.interval?'Mi-temps':'Pause')+
    '<h2>Sanserif FC &nbsp;'+a.goals+' − '+b.goals+'&nbsp; Les Rouges</h2>'+
+   (m.interval?'<p class="ends">Changement de côté &nbsp; · &nbsp; ← Sanserif FC &nbsp; &nbsp; Les Rouges →</p>':'')+
    [['Tirs','shots'],['Passes réussies','passes'],['Ballons gagnés','steals']].map(([name,key])=>'<div class="line"><b>'+a[key]+'</b>'+name+'<b>'+b[key]+'</b></div>').join('')+
    (room.host?'<div class="actions"><button class="go" id="cont">'+(m.over?'Revanche':m.interval?'Deuxième mi-temps':'Reprendre')+'</button></div>':'<p>En attente de l’hôte…</p>'),'netpause')
   $('leave').textContent='Quitter le salon';$('leave').onclick=leave

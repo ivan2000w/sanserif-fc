@@ -1,3 +1,4 @@
+import {goalDelay,closeTime} from './celebrations.js'
 import {stadium} from './arena.js'
 import {buildTeam} from './eleven.js'
 import * as T from 'three'
@@ -67,10 +68,10 @@ export function view(root,people,roster,images){
  let key=still?[Math.floor(performance.now()/90),active.id,m.half,m.elapsed,pk?.turn,weather,zoom].join(','):null
  if(dt<1&&key&&cache===key&&cacheW===innerWidth&&cacheH===innerHeight)return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  cache=key;cacheW=innerWidth;cacheH=innerHeight
- const hero=goal&&m.delay<1.93&&(!m.last.side||m.last.club)&&((b.x>0)!==!!m.last.side)?m.last:null
- const elapsed=1.93-m.delay
- squad(people,pk,dt,b,m.owner,hero,elapsed)
- let pulse=pk?pk.net||0:goal?2.45-m.delay:0
+ const hero=goal&&m.delay<closeTime&&(!m.last.side||m.last.club)&&m.attackingSide(b.x)===m.last.side?m.last:null
+ const elapsed=closeTime-m.delay
+ squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,goal?goalDelay-m.delay:0)
+ let pulse=pk?pk.net||0:goal?goalDelay-m.delay:0
  let contact=Math.min(1,pulse*9),wobble=pulse?Math.sin((pulse-.06)*14)*Math.exp(-pulse*3.2):0
  for(let [side,v] of nets){
  for(let i=0;i<v.count;i++){
@@ -83,14 +84,18 @@ export function view(root,people,roster,images){
  shadow.position.set(orb.position.x,.019,b.z);shadow.scale.setScalar(.71+Math.min(1,b.y)*.16)
  let land=m.travel?.land;target.visible=!!land&&!m.owner&&!m.delay&&b.vy> -11
  if(land){target.position.set(land.x,.025,land.z);target.scale.setScalar(1+b.y*.28)}
- let mix=dt>1||still?1:1-Math.exp(-5.8*dt)
+ let mix=dt>1||still||render.celebration||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
  let q=zoom*clamp(1.67/cam.aspect,1,1.55),narrow=cam.aspect<1
  if(hero){
-  const theta=hero.ang-.46+.43*elapsed,r=narrow?3.08:2.65-.21*elapsed
-  cx=hero.x;cz=hero.z
+  const style=m.celebrations[hero.id],air=style===0,jump=style===2,u=clamp((elapsed-.99)/1.38,0,1)
+  const wide=jump?1-u*u*(3-2*u):0
+  const theta=hero.ang-.46+.34*elapsed,r=(narrow?3.68:3.22)-.31*elapsed+2.42*wide
+  const travel=air?elapsed*2.9:0
+  const carry=hero.slot?(1-Math.exp(-.65*4.5))/4.5:0
+  cx=hero.x+carry*hero.vx+travel*Math.sin(hero.ang);cz=hero.z+carry*hero.vz+travel*Math.cos(hero.ang)
   cam.fov=narrow?36:32
   cam.position.set(cx+r*Math.sin(theta),1.21+.09*elapsed,cz+r*Math.cos(theta))
-  cam.lookAt(cx,1.48,cz)
+  cam.lookAt(cx,1.48-.46*wide,cz)
  }else if(pk){
  cam.fov=narrow?49:24;cam.position.set(narrow?25:30.9,2.14,-.42)
  cam.lookAt(52.5,-.26,0);cx=46;cz=0
@@ -99,7 +104,7 @@ export function view(root,people,roster,images){
  cz+=(clamp(b.z*.94+active.z*.06+b.vz*.12,-31,31)-cz)*mix
  if(zoom===2){
  cam.fov=narrow?64:48
- let dir=active.side?-1:1;cam.position.set(cx-dir*(narrow?10.5:6.6),cx*dir< -37?5:2.75,cz-dir*1.53)
+ let dir=m.dir(active.side);cam.position.set(cx-dir*(narrow?10.5:6.6),cx*dir< -37?5:2.75,cz-dir*1.53)
  cam.lookAt(cx+dir*5,.94,cz+dir*.53)
  }else{
  cam.fov=narrow?50:27
@@ -107,8 +112,8 @@ export function view(root,people,roster,images){
  }
  cam.updateProjectionMatrix()
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
- lighting(cam,weather,dt,zoom===2&&!pk,active.side,!!hero);ren.render(scene,cam)
- render.celebration=!!hero
+ lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero);ren.render(scene,cam)
+ render.half=m.half;render.celebration=!!hero
  project.set(active.x,2.13,active.z).project(cam);if(project.z>1)project.y=5
  return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  }

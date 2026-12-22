@@ -96,3 +96,51 @@ function penalty(power){
 }
 assert(penalty(1)>penalty(0))
 console.log('32 head meshes, foot placement, solo and guest shot/pass power and penalties passed.')
+
+import {celebrate,styles,validStyle,closeTime,choices} from '../src/celebrations.js'
+assert(choices.length===32&&choices.every(validStyle))
+for(let style=0;style<styles.length;style++){
+ for(let i=0;i<130;i++){
+  let sample=pose({id:2,vx:0,vz:0,phase:0,slot:2,ang:0,kick:0,x:1,z:0},{},1/48,0,{x:2,z:0},false)
+  celebrate(sample,style,closeTime*i/130)
+  for(const sign of [-1,1]){
+   assert(sample.arm(sign).every(Number.isFinite))
+   assert(Object.values(stride(sample,sign)).every(Number.isFinite))
+  }
+  assert(sample.jump>=0&&sample.jump<.5)
+ }
+}
+for(const team of [0,1])for(const half of [1,2]){
+ const m=match(false,2),copy=match(false,2)
+ if(half===2)m.second()
+ assert.equal(m.owner.side,half-1)
+ const dir=half===1?(team?-1:1):(team?1:-1)
+ assert.equal(m.dir(team),dir)
+ assert.equal(Math.sign(m.teams[team][0].x),-dir)
+ assert(receive(copy,packet(m),1))
+ assert.equal(copy.dir(team),dir)
+ m.start(team)
+ m.control(team,'KeyX',[dir,0],.7)
+ assert.equal(Math.sign(m.b.vx),dir)
+ const cross=(z,last)=>{
+  m.owner=null;m.last=m.teams[last][10]
+  m.travel={age:0,p:m.last,kind:'shot'}
+  Object.assign(m.b,{x:dir*52.6,y:.33,z,vx:0,vy:0,vz:0})
+  m.ball(.01)
+ }
+ cross(0,team)
+ assert.equal(m.stats[team].goals,1)
+ assert.equal(m.restart.side,1-team)
+ m.resumePlay()
+ assert.equal(m.owner.side,1-team)
+ cross(5,team)
+ assert.equal(m.restart.type,'clear')
+ assert.equal(m.restart.side,1-team)
+ cross(6,1-team)
+ assert.equal(m.restart.type,'restart')
+ assert.equal(m.restart.side,team)
+ cross(0,1-team)
+ assert.equal(m.stats[team].goals,2)
+ assert.equal(m.log.at(-1)[2],'C.S.C.')
+}
+console.log('Celebration poses and both halves checked for direction, goalkeepers, goals, own goals, corners and goal kicks.')

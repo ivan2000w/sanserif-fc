@@ -1,3 +1,4 @@
+import {closeTime} from './celebrations.js'
 import * as T from 'three'
 import {buildTeam} from './eleven.js'
 import {cadence} from './motion.js'
@@ -37,7 +38,7 @@ export function showPlayer(el,player,roster,images){
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);previous=e.clientX}
  el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId)){turn((e.clientX-previous)*.014);previous=e.clientX}}
  el.closest('.studio').querySelectorAll('[data-pose]').forEach(btn=>btn.onclick=()=>{
-  action=+btn.dataset.pose
+  action=+btn.dataset.pose;elapsed=0
   el.closest('.studio').querySelectorAll('[data-pose]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))
   angle=action===1?Math.PI:action===2?1.02:.08
  })
@@ -51,13 +52,13 @@ export function showPlayer(el,player,roster,images){
   if(canvas.style.width!==w+'px'||canvas.style.height!==h+'px'){
    ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()
   }
-  const running=action===2
+  const running=action===2,full=running||action===3
   p.ang=angle+.068*Math.sin(.92*elapsed)
   const speed=running?7.7:0
   p.vx=speed*Math.sin(p.ang);p.vz=speed*Math.cos(p.ang);p.phase+=dt*cadence(speed)
-  cam.position.set(0,(running?1.09:1.59)*ht,(running?4.37:Math.max(1.58,1.58/cam.aspect))*ht)
-  cam.lookAt(0,(running?.91:1.456)*ht,0)
-  draw([p],null,dt,{x:Math.sin(p.ang),z:Math.cos(p.ang)},true)
+  cam.position.set(0,(full?1.09:1.59)*ht,(full?Math.max(4.88,4.3/cam.aspect):Math.max(1.58,1.58/cam.aspect))*ht)
+  cam.lookAt(0,(full?1.13:1.456)*ht,0)
+  draw([p],null,dt,{x:Math.sin(p.ang),z:Math.cos(p.ang)},null,action===3?p:null,elapsed%closeTime)
   ren.render(scene,cam)
  }
  requestAnimationFrame(frame)
