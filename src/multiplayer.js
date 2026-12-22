@@ -124,6 +124,7 @@ export function packet(m){
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)
 export function receive(m,data,seat){
  let {p,b,a,o,last,s,clock,land,calls=[-1,-1]}=data
+ if(typeof p==='string')p=unpackPlayers(p)
  if(!vector(calls,2)||!calls.every(i=>Number.isInteger(i)&&i>=-1&&i<22)||!vector(p,22*keys.length)||!vector(b,6)||!vector(s,12)||!vector(clock,7)||!vector(a,m.humans.length)||
     !a.every(i=>Number.isInteger(i)&&m.p[i])||!Number.isInteger(o)||!(o===-1||m.p[o])||!Number.isInteger(last)||!m.p[last])return
  m.p.forEach((q,i)=>keys.forEach((k,j)=>q[k]=p[i*keys.length+j]))
@@ -136,4 +137,36 @@ export function receive(m,data,seat){
  m.restart=clock[6]?{type:'goal'}:null
  m.travel=vector(land,2)?{land:{x:land[0],z:land[1]}}:null
  return true
+}
+
+// At match distance, centimetre positions and decimetres/second velocities
+// suffice. Keep the scoreboard, clock, ball and discrete events lossless.
+const stride=13
+export function packPlayers(values){
+ const bytes=new Uint8Array(22*stride),view=new DataView(bytes.buffer)
+ for(let i=0;i<22;i++){
+  const base=i*stride,k=i*keys.length
+  view.setInt16(base,Math.round(values[k]*100))
+  view.setInt16(base+2,Math.round(values[k+1]*100))
+  for(let j=2;j<4;j++)view.setInt16(base+2*j,Math.round((values[k+j]%(2*Math.PI))*1000))
+  for(let j=4;j<9;j++){
+   const n=Math.round(values[k+j]*(j<6?10:100))
+   if(n< -128||n>127)return values
+   view.setInt8(base+4+j,n)
+  }
+ }
+ return btoa(String.fromCharCode(...bytes))
+}
+function unpackPlayers(text){
+ if(text.length!==Math.ceil(22*stride/3)*4)return
+ let raw
+ try{raw=atob(text)}catch{return}
+ if(raw.length!==22*stride)return
+ const view=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer),values=[]
+ for(let i=0;i<22;i++){
+  const base=i*stride
+  for(let j=0;j<4;j++)values.push(view.getInt16(base+2*j)/(j<2?100:1000))
+  for(let j=4;j<9;j++)values.push(view.getInt8(base+4+j)/(j<6?10:100))
+ }
+ return values
 }

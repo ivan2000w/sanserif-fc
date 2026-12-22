@@ -21,7 +21,7 @@ function readMesh(bytes,id){
 // One indexed Blender mesh per player. Keep records aligned and decode
 // only the models actually needed by a match or the dressing room.
 export function readDetails(bytes,weiss){
- const details=new Map([[13,weiss]])
+ const details=new Map(weiss?[[13,weiss]]:[])
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length)
  let offset=0
  while(offset<bytes.length){
@@ -40,14 +40,16 @@ export function headGeometry(f,bytes,details){
  const cut=detail?readMesh(detail,0):detailing(f)
  return cut?mergeGeometries([g,cut]):g
 }
-export function heads(bytes,details){
+export function heads(bytes,details,distant){
  const cache=new Map(),mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.77,side:T.DoubleSide})
- return f=>{
-  if(!cache.has(f.id)){
-   const head=new T.Mesh(headGeometry(f,bytes,details),mat)
+ return (f,wide=false)=>{
+  const key=f.id+(wide?32:0)
+  if(!cache.has(key)){
+   const g=wide?readMesh(distant.get(f.id),0):headGeometry(f,bytes,details)
+   const head=new T.Mesh(g,mat)
    head.castShadow=true
-   cache.set(f.id,head)
+   cache.set(key,head)
   }
-  return cache.get(f.id).clone()
+  return cache.get(key).clone()
  }
 }

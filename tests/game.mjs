@@ -395,3 +395,69 @@ for(const n of [2,3,4]){
  assert(!m.p.some(p=>p.call))
 }
 console.log('Verified short and deep calls, completed passes, run direction, guest signals and co-op control.')
+
+// Older clients still speak JSON. Updated guests can interpolate compact
+// poses and predict their own movement without simulating goal decisions.
+import {GuestMotion} from '../src/guest.js'
+import {packPlayers} from '../src/multiplayer.js'
+import {heads} from '../src/head.js'
+{
+ const distant=readDetails(readFileSync('src/distance.sfc'))
+ const getHead=heads(meshData,details,distant)
+ assert.equal(distant.size,32)
+ for(const look of looks){
+  const g=getHead(look,true).geometry
+  assert(g.index.count>0&&g.index.count<meshData.readUInt32LE(4)*.4)
+  assert(g.index.array.every(i=>i<g.attributes.position.count))
+  g.computeBoundingBox()
+  assert(g.boundingBox.min.y<-.08&&g.boundingBox.max.y>.085)
+  assert(getHead(look,false).geometry.attributes.position.count>=meshData.readUInt32LE(0))
+ }
+}
+for(const coop of [true,false]){
+ const h=match(coop,2),g=match(coop,2),motion=new GuestMotion()
+ const guest=h.humans[1].p
+ h.wait=false
+ h.owner.vx=4
+ guest.phase=70
+ const data=packet(h)
+ const compressed={...data,p:packPlayers(data.p)}
+ assert.equal(typeof compressed.p,'string')
+ assert(JSON.stringify(compressed).length<JSON.stringify(data).length)
+ assert(!receive(g,{...data,p:'bad frame'},1))
+ assert(receive(g,compressed,1))
+ g.p.forEach((p,i)=>{
+  for(const k of ['x','z'])assert(Math.abs(p[k]-h.p[i][k])<.006)
+  for(const k of ['ang','phase'])assert(Math.abs(Math.sin(p[k])-Math.sin(h.p[i][k]))<.002)
+ })
+ const seq=motion.record(0,[0,0],false,false)
+ compressed.ack=[null,[seq,0]]
+ assert(motion.snapshot(g,compressed,1,150))
+ assert(motion.snapshot(g,compressed,1,200))
+ const z=g.active.z,ball=g.b.x
+ motion.record(201,[0,-1],false,false)
+ motion.advance(g,217,[0,-1],false,false)
+ assert(g.active.z<z)
+ assert(guest.z===z)
+ assert.notEqual(g.b.x,ball)
+ assert(motion.snapshot(g,compressed,1,248))
+ motion.advance(g,265,[0,-1],false,false)
+ assert(g.active.z<z-.02)
+ const stopped=g.active.z
+ motion.advance(g,600,[0,-1],false,false)
+ assert.equal(g.active.z,stopped)
+ h.humans[1].p=h.teams[h.humans[1].side][6]
+ assert(motion.snapshot(g,packet(h),1,720))
+ assert.equal(g.active.slot,6)
+ assert.equal(g.active.x,h.humans[1].p.x)
+ h.interval=true
+ const final=packet(h)
+ final.final=true
+ assert(motion.snapshot(g,final,1,760))
+ motion.advance(g,780,[1,0],true,false)
+ assert.deepEqual(packet(g),packet(h))
+ h.second()
+ assert(motion.snapshot(g,packet(h),1,790))
+ assert.deepEqual(packet(g),packet(h))
+}
+console.log('Distant heads, guest movement, late frames, switches, stoppages and half-time sync passed.')

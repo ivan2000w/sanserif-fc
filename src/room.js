@@ -12,13 +12,14 @@ export function createRoom({code,coop=false,change,issue,message,status=()=>{}})
  const host=!code,self=host?'host':participant(),peers=[]
  code=code||makeCode()
  const room={code,host,coop,seat:host?0:-1,teams:[0],started:false,ready:false,peers,
+  get compact(){return host&&peers.every(p=>p.compact)},
   get relayed(){return peers.some(p=>p.relay)}}
  let peer,relay,keys,fallback,retry,hello,closed=false,relayReady=false,chosen=''
  const timeout=setTimeout(()=>fail(host?'Impossible d’ouvrir le salon. Réessaie.':
   'Aucune réponse de l’hôte. Vérifie qu’il garde le salon ouvert, puis réessaie avec le même lien.'),25000)
  function send(p,obj,skip=false){
   if(p.relay)relay?.send(p.id,obj,skip)
-  else if(p.c.open&&(!skip||p.c.dataChannel.bufferedAmount<30000))p.c.send(obj)
+  else if(p.c.open&&(!skip||p.c.dataChannel.bufferedAmount<5000))p.c.send(obj)
  }
  room.broadcast=(obj,force=false)=>{
   const skip=!force&&transient(obj)
@@ -85,14 +86,14 @@ export function createRoom({code,coop=false,change,issue,message,status=()=>{}})
  function direct(c){
   const p={c,relay:false}
   c.on('data',obj=>{
-   if(host&&obj?.t==='join'&&!peers.includes(p))attach(p)
+   if(host&&obj?.t==='join'&&!peers.includes(p)){p.compact=obj.compact===1;attach(p)}
    else receive(p,obj)
   })
   c.on('open',()=>{
    if(host)return
    if(closed||chosen)return c.close()
    chosen='direct';clearTimeout(fallback);clearInterval(hello);relay?.close()
-   attach(p);send(p,{t:'join'})
+   attach(p);send(p,{t:'join',compact:1})
   })
   const lost=()=>{
    if(!host&&!chosen)startRelay()
@@ -106,12 +107,12 @@ export function createRoom({code,coop=false,change,issue,message,status=()=>{}})
   if(!host&&obj.t==='welcome'&&!chosen){
    chosen='relay';clearInterval(hello);peer?.destroy()
    attach({id,relay:true})
-   relay.send(id,{t:'join'})
+   relay.send(id,{t:'join',compact:1})
    return
   }
   const p=peers.find(q=>q.relay&&q.id===id)
   if(host&&obj.t==='join'){
-   if(!p)attach({id,relay:true})
+   if(!p)attach({id,relay:true,compact:obj.compact===1})
    else if(!room.started)list()
   }else if(p)receive(p,obj)
  }

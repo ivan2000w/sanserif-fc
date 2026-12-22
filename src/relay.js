@@ -45,7 +45,7 @@ export function connectRelay({channel,key},self,{open,receive,lost}){
   }).catch(()=>{}) // Ignore unauthenticated, malformed or unrelated traffic.
  }
  function send(to,obj,replaceable=false){
-  if(closing||ws.readyState!==1||replaceable&&(ws.bufferedAmount>24000||queued>2))return
+  if(closing||ws.readyState!==1||replaceable&&(ws.bufferedAmount>5200||queued>1))return
   const item=[self,to,++seq,obj]
   queued++
   outgoing=outgoing.then(async()=>{

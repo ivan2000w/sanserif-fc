@@ -8,7 +8,10 @@ export function view(root,people,roster){
  const ren=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(), cam=new T.PerspectiveCamera(39,1,.15,180)
  root.replaceChildren(ren.domElement);scene.background=new T.Color(0x304961)
- function resize(){ren.setPixelRatio(Math.min(1.55,devicePixelRatio,1800/innerWidth));ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?52:31;cam.updateProjectionMatrix()}
+ // Reduce only the 3D drawing buffer after sustained missed frames.
+ // HUD and control hit areas always stay at native CSS resolution.
+ let quality=1,slow=0,fast=0
+ function resize(){ren.setPixelRatio(quality*Math.min(1.55,devicePixelRatio,1800/innerWidth));ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?52:31;cam.updateProjectionMatrix()}
  resize();window.addEventListener('resize',resize)
  let seed=8;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
  const hemi=new T.HemisphereLight(0xfffaff,0xb8baac,2.0),sun=new T.DirectionalLight(0xfff3d6,2.15)
@@ -62,10 +65,19 @@ export function view(root,people,roster){
 
  const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
+ let netActive=false
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
  function render(b,active,dt,zoom,labels,m){
  const pk=m.pk,weather=m.opts.weather||0,goal=m.restart?.type==='goal'
  let still=weather!==2&&(m.wait||pk?.stage==='aim')
+ if(!still&&!document.hidden&&dt>0&&dt<.1){
+  slow=dt>.024?slow+dt:Math.max(0,slow-dt*.65)
+  fast=dt<.019?fast+dt:Math.max(0,fast-dt*6)
+  if((slow>1.4&&quality>.7)||(fast>7&&quality<1)){
+   quality=slow>1.4?Math.max(.7,quality-.15):Math.min(1,quality+.15)
+   slow=fast=0;resize()
+  }
+ }
  let key=still?[Math.floor(performance.now()/90),active.id,m.half,m.elapsed,pk?.turn,weather,zoom].join(','):null
  if(dt<1&&key&&cache===key&&cacheW===innerWidth&&cacheH===innerHeight)return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  cache=key;cacheW=innerWidth;cacheH=innerHeight
@@ -73,14 +85,14 @@ export function view(root,people,roster){
  const time=goal?(scorer?goalDelay:3.25)-m.delay:0,elapsed=time-soloLead
  const hero=elapsed>=0?scorer:null
  const group=scorer?goalGroup(people,scorer,time,m.celebrations[scorer.id]):null
- squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group)
  let pulse=pk?pk.net||0:time
  let contact=Math.min(1,pulse*9),wobble=pulse?Math.sin((pulse-.06)*14)*Math.exp(-pulse*3.2):0
- for(let [side,v] of nets){
+ if(pulse||netActive)for(let [side,v] of nets){
  for(let i=0;i<v.count;i++){
  let u=v.getX(i),y=v.getY(i)
  v.setZ(i,side===Math.sign(b.x)&&pulse?side*wobble*Math.cos(Math.PI*u/7.32)*Math.cos(Math.PI*y/2.44)*1.25*Math.exp(-((u+b.z)**2)*.4):0)
  }v.needsUpdate=true}
+ netActive=!!pulse
  const radius=(zoom===2||pk) ? .115 : .143
  orb.scale.setScalar(radius/.15)
  orb.position.set(b.x+(goal?Math.sign(b.x)*1.73*contact:0),Math.max(radius,b.y-.205+radius-(goal?pulse*pulse*4:0)),b.z);orb.rotation.x+=dt*(m.owner?.vz||b.vz)*6.5;orb.rotation.z-=dt*(m.owner?.vx||b.vx)*6.5
@@ -113,6 +125,7 @@ export function view(root,people,roster){
  cam.fov=narrow?50:27
  cam.position.set(cx*.69,19.1*q,cz*.88+48*q);cam.lookAt(cx,.82,cz-1.25)}
  }
+ squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position)
  cam.updateProjectionMatrix()
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
  lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero,m,goal);ren.render(scene,cam)

@@ -1,6 +1,8 @@
 import {build} from 'esbuild'
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
+import {bakeHeads} from './distance.mjs'
+bakeHeads()
 fs.mkdirSync('docs',{recursive:true})
 fs.copyFileSync('src/app.css','docs/app.css')
 fs.cpSync('assets','docs',{recursive:true})

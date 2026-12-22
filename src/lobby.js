@@ -1,6 +1,7 @@
 import {validStyle} from './celebrations.js'
 import {cleanCode,validCode,createRoom} from './room.js'
-import {commands,input,packet,receive,neutral} from './multiplayer.js'
+import {GuestMotion} from './guest.js'
+import {commands,input,packet,packPlayers,neutral} from './multiplayer.js'
 const $=id=>document.getElementById(id)
 const mode=coop=>coop?'Ensemble contre l’IA':'Face-à-face'
 const title=(text)=>'<div class="bar"><div><small>Sanserif FC &nbsp; / &nbsp; En ligne</small><h2>'+text+'</h2></div><button id="leave">Retour</button></div>'
@@ -8,7 +9,7 @@ const invite=()=>cleanCode(location.hash.slice(1))
 const display=code=>code.match(/.{5}/g).join('-')
 const link=code=>{
  const url=new URL(location.href)
- if(url.protocol==='https:')url.search='?net=4'
+ if(url.protocol==='https:')url.search='?net=4.1'
  url.hash=code
  return url.href
 }
@@ -16,7 +17,7 @@ const oldInvite=()=>/^[A-HJ-NP-Z2-9]{10}$/.test(invite())
 const ids=['J1','J2','J3','J4']
 
 export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progress,clear}){
- let room=null,lastInput=0,lastFrame=0,serial=0,paused=false
+ let room=null,lastInput=0,lastFrame=0,serial=0,paused=false,guest,previous
  function leave(){
   room?.close();room=null;paused=false;serial++
   if(validCode(invite())||oldInvite())history.replaceState(null,'',location.href.split('#')[0])
@@ -92,8 +93,13 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
  }
  function frame(final=false){
   const m=getMatch()
-  room.broadcast(packet(m),final)
-  lastFrame=performance.now()
+  const data=packet(m),now=performance.now()
+  data.ack=m.humans.map(h=>h.seq?[h.seq,Math.max(0,Math.round(now-h.seen))]:null)
+  data.auto=m.humans.map(h=>+(!!h.p.block||m.travel?.target===h.p))
+  if(final)data.final=true
+  else if(room.compact)data.p=packPlayers(data.p)
+  room.broadcast(data,final)
+  lastFrame=now
  }
  function handle(obj,i){
   const r=room
@@ -103,7 +109,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
    if(!r.started||paused||obj.t!=='input')return
    const m=getMatch(),h=m.humans[i],data=input(obj.v)
    if(!h||!data)return
-   Object.assign(h,data,{seen:performance.now()})
+   Object.assign(h,data,{seen:performance.now(),seq:Number.isSafeInteger(obj.seq)?obj.seq:0})
    if(data.key)m.control(i,data.key,data.move,data.power)
    return
   }
@@ -114,16 +120,17 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
      !obj.ids.every(pair=>Array.isArray(pair)&&pair.length===2&&Number.isInteger(pair[0])&&pair[0]>=0&&pair[0]<32&&Number.isInteger(pair[1])&&pair[1]>0&&pair[1]<=99)||
      new Set(obj.ids.map(q=>q[0])).size!==32)return
    r.started=true;paused=false
+   guest=new GuestMotion();previous=null
    play(r.teams,obj)
    getMatch().active=getMatch().humans[r.seat].p
    return
   }
   if(!r.started)return
   const m=getMatch()
-  if(obj.t==='frame'&&receive(m,obj,r.seat)){lastFrame=performance.now();refresh()}
+  if(obj.t==='frame'&&guest.snapshot(m,obj,r.seat,performance.now())){lastFrame=performance.now();refresh()}
   if(obj.t==='event'&&['pass','shot','tackle','save','goal','restart','clear','start','end'].includes(obj.kind))progress(obj.kind,obj.kind==='goal'&&Number.isFinite(obj.cue)&&obj.cue>0?obj.cue:0)
   if(obj.t==='pause'&&!paused){paused=true;stop()}
-  if(obj.t==='resume'&&paused){paused=false;clear();refresh(true)}
+  if(obj.t==='resume'&&paused){paused=false;previous=null;clear();refresh(true)}
  }
  function halt(){
   if(!room?.started||paused)return
@@ -145,19 +152,32 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(room.host){
    Object.assign(m.humans[0],{move,run,press})
    if(key)m.control(0,key,move,power)
-  }else room.broadcast({t:'input',v:[...move,+run,+press,commands.indexOf(key),power]})
+  }else{
+   const seq=guest.record(performance.now(),move,run,press)
+   previous={move,run,press}
+   room.broadcast({t:'input',seq,v:[...move,+run,+press,commands.indexOf(key),power]},!!key||!move[0]&&!move[1])
+  }
   lastInput=performance.now()
  }
  function tick(t,dt,move,run,press){
   if(!room?.started||paused)return
-  if(room.host||t-lastInput>31)send(null,move,run,press)
-  if(!room.host)return
-  const m=getMatch()
+  const m=getMatch(),now=performance.now()
+  if(!room.host){
+   // Send changes immediately and refresh held inputs at a lower rate.
+   const changed=!previous||run!==previous.run||press!==previous.press||
+    Math.hypot(move[0]-previous.move[0],move[1]-previous.move[1])>.025
+   const edge=!previous||!move[0]&&!move[1]||!previous.move[0]&&!previous.move[1]
+   if(now-lastInput>=100||changed&&(edge||now-lastInput>=25))
+    send(null,move,run,press)
+   guest.advance(m,now,move,run,press)
+   return
+  }
+  send(null,move,run,press)
   for(let h of m.humans.slice(1))if(t-h.seen>700)Object.assign(h,neutral())
   const n=Math.ceil(dt*90)
   for(let j=0;j<n;j++)m.onlineUpdate(dt/n)
   if(m.interval||m.over)return halt()
-  if(t-lastFrame>=39)frame()
+  if(now-lastFrame>=39)frame()
  }
  function showPause(){
   const m=getMatch()

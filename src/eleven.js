@@ -1,4 +1,5 @@
 import outfield from './outfield.sfc'
+import distance from './distance.sfc'
 import weiss from './weiss.sfc'
 import meshes from './heads.sfc'
 import bodyData from './body.sfc'
@@ -11,7 +12,7 @@ import {pose,stride} from './motion.js'
 import {printKit} from './kit.js'
 import * as T from 'three'
 
-const rig=readRig(bodyData),details=readDetails(outfield,weiss)
+const rig=readRig(bodyData),details=readDetails(outfield,weiss),distant=readDetails(distance)
 const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62]
 function animate(b,m){
  const {a,gait,lean,twist,bank,run,slide,dive,impact,ready,gaze}=m
@@ -54,7 +55,7 @@ function animate(b,m){
 }
 
 export function buildTeam({scene,tex,flat,dark,people,roster}){
- const crest=document.querySelector('img.crest'),newHead=heads(meshes,details)
+ const crest=document.querySelector('img.crest'),newHead=heads(meshes,details,distant)
  const vs=people.map(()=>{
   const map=tex(1024,512,()=>{})
   const model=createBody(rig,map)
@@ -62,7 +63,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   return {...model,map,shadow:flat(.85,.59,.012,dark)}
  })
  let clock=0
- function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track){
+ function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
   if(!show)return
@@ -73,14 +74,19 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const look=looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?0xf9b421:0x037e76):side?0xc82137:0x142442
   const identity=[k,club,no,shirt,!!crest?.naturalWidth].join('-')
+  // Use the same full sculpt in close-ups, with hysteresis near the switch.
+  const wide=!!camera&&Math.hypot(camera.x-x,camera.y-1.6,camera.z-z)>(v.wide?12:15)
+  const build=.96+(width-1)*.8
+  if(v.key!==identity||v.wide!==wide){
+   v.wide=wide
+   if(v.head)bones[4].remove(v.head)
+   v.head=newHead(look,wide);bones[4].add(v.head)
+   v.head.position.set(0,.086,.005)
+   v.head.scale.set(.99/build,.993,.99)
+  }
   if(v.key!==identity){
    v.key=identity
-   if(v.head)bones[4].remove(v.head)
-   v.head=newHead(look);bones[4].add(v.head)
-   v.head.position.set(0,.086,.005)
-   const build=.96+(width-1)*.8
    body.scale.set(build,ht,.986+.61*(width-1))
-   v.head.scale.set(.99/build,.993,.99)
    const trim=side?0xfff3d6:0xf2f4f8
    v.paint([0xffffff,skin,shirt,p.slot&&side?0xefeee6:shirt,p.slot&&side?0xb9182a:shirt,
     trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],details.has(k))
@@ -108,12 +114,12 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   animate(bones,m)
   v.shadow.position.set(px,.012,pz)
  }
- return (team,duel,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null)=>{
+ return (team,duel,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null)=>{
   clock+=Math.min(dt,.1)
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
    const visible=center?track||Math.hypot(p.x-center.x,p.z-center.z)>3.8:!duel||p===duel.kicker||p===duel.keeper
-   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track)
+   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track,camera)
   })
  }
 }

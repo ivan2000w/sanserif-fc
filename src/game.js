@@ -311,7 +311,8 @@ bind('play',()=>play());bind('penalty',()=>play(true));bind('options',()=>{befor
 function flatView(){
  let cv=document.createElement('canvas'),c=cv.getContext('2d');$('field').replaceChildren(cv)
  function render(b,a,dt,zoom){
- const w=cv.width=innerWidth,h=cv.height=innerHeight,turn=zoom===2&&!match.pk,dir=match.dir(a.side)
+ const w=innerWidth,h=innerHeight,turn=zoom===2&&!match.pk,dir=match.dir(a.side)
+ if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
  const s=turn?Math.min(h/112,w/77):Math.min(w/112,h/77)
  const X=x=>(turn?h:w)/2+s*x,Z=z=>(turn?w:h)/2+s*z
  render.project=p=>turn?[w/2+dir*s*p.z,h/2-dir*s*p.x-16]:[X(p.x),Z(p.z)-16]
