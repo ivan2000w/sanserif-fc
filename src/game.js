@@ -37,9 +37,18 @@ const portraits=def.map(p=>{
  return img
 })
 let lastPlayer=-1,lastNo,lastPos,fromCard='home',filter='',orderMode='goals',tabScroll=0,scrollTop=0
+// Centre X, eye line and visible width in the original 384px portraits.
+const badgeCrops={1:[228,99,213],2:[185,109,206],3:[177,129,203],4:[206,103,177],
+ 5:[127,150,176],6:[171,145,222],7:[174,91,218],8:[155,115,181],9:[137,119,173],
+ 10:[215,85,180],13:[220,110,184]}
+function badgePhoto(p,[x,y,width]){
+ return '<img class="headshot" alt="" src="'+GSphotos[p.id]+'" style="--left:'+(50+(192-x)*100/width)+'%;--width:'+38400/width+'%;--up:'+(48-y*100/width)+'%">'
+}
 function updatePanel(a){
  const p=def[a.id],weiss=p.id===13
- const icon=weiss&&!pics[p.id]?'<img src="weiss-05.webp" alt="" style="width:100%;height:100%">':face(p)
+ // Crop the original club portrait around the face, including off-centre profiles.
+ const crop=badgeCrops[p.id]
+ const icon=crop&&!pics[p.id]?badgePhoto(p,crop):face(p)
  $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+positions[a.slot]+' · '+label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD</div></div>'}
 function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" style="--left:'+(p.id===26?'54':'50')+'%;--width:'+(p.id===26?210:p.id===30?132:142)+'%;--up:'+(p.id===30?-14:p.id===6?-7:p.id===19?-12:p.id===14?-6:p.id===11?-8:-2)+'%">'}
 

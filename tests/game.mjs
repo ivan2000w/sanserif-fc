@@ -49,7 +49,7 @@ for(const coop of [false,true])for(const n of [2,3,4]){
 assert.equal(input([NaN,1,1,1,1]),undefined)
 console.log('Validated roster, human controls, team changes, full matches and snapshots.')
 
-import {headGeometry} from '../src/head.js'
+import {headGeometry,readDetails} from '../src/head.js'
 import {looks} from '../src/looks.js'
 import {cadence,pose,stride} from '../src/motion.js'
 import {level} from '../src/power.js'
@@ -58,12 +58,15 @@ import {Match} from '../src/match.js'
 assert.equal(looks.length,squad.length)
 const meshData=readFileSync('src/heads.sfc')
 const weiss=readFileSync('src/weiss.sfc')
+const batch=readFileSync('src/outfield.sfc'),details=readDetails(batch,weiss)
+assert.deepEqual([...details.keys()].sort((a,b)=>a-b),[1,2,3,4,5,6,7,8,9,10,13])
+assert.throws(()=>readDetails(batch.subarray(0,23),weiss))
 assert.equal(squad[13].full,'Ivan Weiss')
 assert.equal(squad[13].no,5)
 for(const look of looks){
- const mesh=headGeometry(look,meshData,weiss)
- if(look.id===13){
-  assert(mesh.attributes.position.count===meshData.readUInt32LE(0)+weiss.readUInt32LE(0))
+ const mesh=headGeometry(look,meshData,details)
+ if(details.has(look.id)){
+  assert(mesh.attributes.position.count===meshData.readUInt32LE(0)+details.get(look.id).readUInt32LE(0))
   assert(mesh.index.array.every(i=>i<mesh.attributes.position.count))
   assert(mesh.attributes.normal.array.every(Number.isFinite))
   assert(mesh.attributes.color.array.every(Number.isFinite))

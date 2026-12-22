@@ -18,16 +18,33 @@ function readMesh(bytes,id){
  g.computeVertexNormals()
  return g
 }
-export function headGeometry(f,bytes,weiss){
+// One indexed Blender mesh per player. Keep records aligned and decode
+// only the models actually needed by a match or the dressing room.
+export function readDetails(bytes,weiss){
+ const details=new Map([[13,weiss]])
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length)
+ let offset=0
+ while(offset<bytes.length){
+  if(offset+12>bytes.length)throw Error('Détails incomplets')
+  const id=view.getUint32(offset,true),n=view.getUint32(offset+4,true),count=view.getUint32(offset+8,true)
+  const end=offset+12+count*2+n*9
+  if(!n||!count||count%3||n>65535||end>bytes.length||details.has(id)||id>31)throw Error('Détails invalides')
+  details.set(id,bytes.subarray(offset+4,end))
+  offset=Math.ceil(end/4)*4
+ }
+ return details
+}
+export function headGeometry(f,bytes,details){
  const g=readMesh(bytes,f.id)
- const cut=f.id===13&&weiss?readMesh(weiss,0):detailing(f)
+ const detail=details.get(f.id)
+ const cut=detail?readMesh(detail,0):detailing(f)
  return cut?mergeGeometries([g,cut]):g
 }
-export function heads(bytes,weiss){
+export function heads(bytes,details){
  const cache=new Map(),mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.77,side:T.DoubleSide})
  return f=>{
   if(!cache.has(f.id)){
-   const head=new T.Mesh(headGeometry(f,bytes,weiss),mat)
+   const head=new T.Mesh(headGeometry(f,bytes,details),mat)
    head.castShadow=true
    cache.set(f.id,head)
   }

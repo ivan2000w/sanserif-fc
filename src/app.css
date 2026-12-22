@@ -120,3 +120,14 @@ body.celebrate #map,body.celebrate #tips,body.celebrate #control,body.celebrate 
 .songRow button:disabled,.songRow input:disabled{opacity:.5;cursor:default}
 .songRow #chooseSong{color:var(--g)}
 .goalMusic a{color:var(--g);font-weight:bold}
+
+/* Keep the real player portrait clear of the touch joystick. */
+@media (pointer:coarse),(max-width:800px){
+ #control{display:flex;bottom:calc(7% + 133px);padding:4px 8px 4px 4px;gap:6px;font-size:12px;border-left-width:3px}
+ #control .badge{width:34px;height:34px}
+ #control .under{display:none}
+ #control b{margin-right:5px}
+}
+@media (max-height:600px) and (pointer:coarse),(max-height:600px) and (max-width:800px){
+ #control{bottom:calc(7% + 111px)}
+}

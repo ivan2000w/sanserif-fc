@@ -1,16 +1,17 @@
+import outfield from './outfield.sfc'
 import weiss from './weiss.sfc'
 import meshes from './heads.sfc'
 import bodyData from './body.sfc'
 import {readRig,createBody} from './rig.js'
 import {celebrate,choices} from './celebrations.js'
 import {looks} from './looks.js'
-import {heads} from './head.js'
+import {heads,readDetails} from './head.js'
 import {coast,embrace} from './group.js'
 import {pose,stride} from './motion.js'
 import {printKit} from './kit.js'
 import * as T from 'three'
 
-const rig=readRig(bodyData)
+const rig=readRig(bodyData),details=readDetails(outfield,weiss)
 const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62]
 function animate(b,m){
  const {a,gait,lean,twist,bank,run,slide,dive,impact,ready,gaze}=m
@@ -53,7 +54,7 @@ function animate(b,m){
 }
 
 export function buildTeam({scene,tex,flat,dark,people,roster}){
- const crest=document.querySelector('img.crest'),newHead=heads(meshes,weiss)
+ const crest=document.querySelector('img.crest'),newHead=heads(meshes,details)
  const vs=people.map(()=>{
   const map=tex(1024,512,()=>{})
   const model=createBody(rig,map)
@@ -67,9 +68,8 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   if(!show)return
   const player=track||(afterGoal&&p.slot?coast(p,afterGoal):p)
   const {ang,x,z,side,id,no}=player,club=!side||!!p.club
-  // Reserve Weiss's custom head for his own roster entry, even after a swap.
-  const generic=(i*3)%32
-  const k=club ? id : (generic===13 ? 17 : generic)
+  // Keep the detailed club players off the generic opposition.
+  const k=club?id:15+(i%11)
   const look=looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?0xf9b421:0x037e76):side?0xc82137:0x142442
   const identity=[k,club,no,shirt,!!crest?.naturalWidth].join('-')
@@ -83,7 +83,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    v.head.scale.set(.99/build,.993,.99)
    const trim=side?0xfff3d6:0xf2f4f8
    v.paint([0xffffff,skin,shirt,p.slot&&side?0xefeee6:shirt,p.slot&&side?0xb9182a:shirt,
-    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],k===13)
+    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],details.has(k))
    printKit(v.map.image.getContext('2d'),shirt,club&&roster[k],no,crest)
    v.map.needsUpdate=true
   }
