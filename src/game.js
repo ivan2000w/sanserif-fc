@@ -390,6 +390,9 @@ const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),get
 })
 bind('online',()=>online.menu())
 bind('padState',()=>{before='home';guide()})
+window.addEventListener('hashchange',()=>{
+ if(!online.room&&online.invited&&(state==='home'||state==='online'))online.menu()
+})
 if(online.invited)online.menu()
 else if(location.hash==='#musique'){before='home';setup()}
 else if(location.hash==='#joueurs'||/^#visage-\d+$/.test(location.hash)){

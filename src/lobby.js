@@ -5,54 +5,70 @@ const $=id=>document.getElementById(id)
 const mode=coop=>coop?'Ensemble contre l’IA':'Face-à-face'
 const title=(text)=>'<div class="bar"><div><small>Sanserif FC &nbsp; / &nbsp; En ligne</small><h2>'+text+'</h2></div><button id="leave">Retour</button></div>'
 const invite=()=>cleanCode(location.hash.slice(1))
-const display=code=>code.slice(0,5)+'-'+code.slice(5)
-const link=code=>location.href.split('#')[0]+'#'+code
+const display=code=>code.match(/.{5}/g).join('-')
+const link=code=>{
+ const url=new URL(location.href)
+ if(url.protocol==='https:')url.search='?net=4'
+ url.hash=code
+ return url.href
+}
+const oldInvite=()=>/^[A-HJ-NP-Z2-9]{10}$/.test(invite())
 const ids=['J1','J2','J3','J4']
 
 export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progress,clear}){
- let room=null,lastSend=0,lastInput=0,lastFrame=0,serial=0,paused=false
+ let room=null,lastInput=0,lastFrame=0,serial=0,paused=false
  function leave(){
   room?.close();room=null;paused=false;serial++
-  if(validCode(invite()))history.replaceState(null,'',location.href.split('#')[0])
+  if(validCode(invite())||oldInvite())history.replaceState(null,'',location.href.split('#')[0])
   home()
  }
- function menu(note=''){
-  const suggested=validCode(invite())?display(invite()):''
+ function menu(note='',prefill=invite()){
+  const suggested=validCode(prefill)?display(prefill):''
   modal(title('Jouer entre amis')+`
    <p>De 2 à 4 personnes, chacune sur son appareil. L’hôte lance la partie et garde son onglet actif.</p>
    <div class="roomChoices">
    <button id="versus"><small>01 &nbsp; / &nbsp; Duel</small><strong>Face-à-face</strong><span>1 contre 1, 2 contre 1 ou 2 contre 2. Les équipes se forment à tour de rôle.</span></button>
    <button id="coop"><small>02 &nbsp; / &nbsp; Coop</small><strong>Ensemble contre l’IA</strong><span>Jouez tous en bleu. Chacun contrôle un joueur différent de Sanserif.</span></button></div>
-   <form id="joinForm"><label for="roomCode">Code d’invitation</label><div class="joinRow"><input id="roomCode" maxlength="14" value="${suggested}" placeholder="ABCDE-23456" spellcheck="false" autocomplete="off"><button id="join" class="go">Rejoindre</button></div></form>
-   <p id="netStatus" role="status"></p><p class="mini">Connexion directe WebRTC via PeerJS. Ton adresse IP peut être visible par les autres participants. Partage le lien uniquement avec tes amis. Certains réseaux bloquent la connexion.</p>`,'online')
+   <form id="joinForm"><label for="roomCode">Code d’invitation</label><div class="joinRow"><input id="roomCode" maxlength="512" value="${suggested}" placeholder="Code ou lien" spellcheck="false" autocomplete="off"><button id="join" class="go">Rejoindre</button></div></form>
+   <p id="netStatus" role="status"></p><p class="mini">Connexion directe WebRTC (PeerJS) ou relais chiffré (itty.ws). En direct, les autres joueurs peuvent voir ton adresse IP. Partage le lien uniquement avec tes amis.</p>`,'online')
   $('leave').onclick=leave
-  $('netStatus').textContent=note
+  $('netStatus').textContent=note||(oldInvite()?'Ancienne invitation. Demande à l’hôte de créer un nouveau salon.':'')
+  if(suggested||oldInvite()){
+   $('join').textContent=note?'Réessayer':'Rejoindre'
+   document.querySelector('.roomChoices').before($('joinForm'),$('netStatus'))
+  }
   $('versus').onclick=()=>open(false)
   $('coop').onclick=()=>open(true)
   $('joinForm').onsubmit=e=>{
    e.preventDefault()
    const code=cleanCode($('roomCode').value)
-   if(!validCode(code)){$('netStatus').textContent='Entre les 10 caractères du code reçu.';return}
+   if(!validCode(code)){$('netStatus').textContent='Colle le nouveau lien ou les 20 caractères du code.';return}
    open(false,code)
   }
  }
  function open(coop,code){
   const current=++serial
+  if(code&&invite()!==code)history.replaceState(null,'','#'+code)
   voice()
-  modal(title('Connexion…')+'<p>Ouverture du salon sécurisé par WebRTC…</p>','online')
+  modal(title('Connexion…')+'<p id="netStatus" role="status">'+(code?'Recherche de l’hôte en direct…':'Ouverture du salon…')+'</p>','online')
   $('leave').onclick=leave
   try{
-   room=createRoom({code,coop,change:ready,issue:msg=>{
+   room=createRoom({code,coop,change:ready,status:msg=>{
+    if(current===serial&&$('netStatus'))$('netStatus').textContent=msg
+   },issue:msg=>{
     if(current!==serial)return
-    leave();menu(msg)
+    const retry=code&&!room?.started
+    room?.close();room=null;paused=false;serial++
+    if(!retry&&(validCode(invite())||oldInvite()))history.replaceState(null,'',location.href.split('#')[0])
+    home();menu(msg,retry?code:'')
    },message:(obj,seat)=>{if(current===serial)handle(obj,seat)}})
-  }catch{leave();menu('WebRTC indisponible. Utilise une version récente de Chrome, Safari ou Firefox.')}
+  }catch{leave();menu('Connexion indisponible. Essaie Chrome, Safari ou Firefox.',code)}
  }
  function ready(){
   const r=room
   if(!r||r.started)return
   modal(title(mode(r.coop))+`
-    <div class="invitation"><small>Code du salon</small><strong id="code">${display(r.code)}</strong>
+    <div class="invitation"><small>Code du salon · ${r.relayed?'Relais chiffré':r.teams.length>1?'Direct':'En attente'}</small><strong id="code">${display(r.code)}</strong>
     <div class="joinRow"><input id="inviteUrl" aria-label="Lien du salon" readonly><button id="copy">Copier le lien</button></div></div>
     <div class="seats">${ids.map((id,i)=>'<div class="seat '+(r.seat===i?'mine':'')+'"><b>'+id+'</b>'+(i<r.teams.length?'<span>'+(r.teams[i]?'Rouges ←':'Bleus →')+'</span><em>'+(i===r.seat?'Toi':'Connecté')+(i===0?' · Hôte':'')+'</em>':'<em>Place libre</em>')+'</div>').join('')}</div>
     <p id="netStatus" role="status">${r.host?(r.teams.length>1?'Prêt à jouer. Tu peux aussi attendre d’autres amis.':'Envoie le lien à un ami puis attends sa connexion.'):'Connecté. L’hôte lance la partie.'}</p>
@@ -114,7 +130,6 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(!room.host){room.broadcast({t:"requestPause"});return}
   paused=true;clear()
   frame(true);room.broadcast({t:'pause'})
-  const m=getMatch()
   stop()
  }
  function continueGame(){
@@ -157,6 +172,6 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
  }
  return {menu,leave,tick,send,halt,showPause,continueGame,get room(){return room},
   get playing(){return !!room?.started},
-  get host(){return !!room?.host},get invited(){return validCode(invite())},
+  get host(){return !!room?.host},get invited(){return validCode(invite())||oldInvite()},
   effect(kind,cue){if(room?.host&&room.started)room.broadcast({t:'event',kind,cue})}}
 }

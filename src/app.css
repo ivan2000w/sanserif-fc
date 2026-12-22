@@ -27,7 +27,7 @@
 #joinForm label,#netStatus{color:var(--g);font-size:14px;font-weight:700}
 #inviteUrl{color:#c4d6ee}
 #copy{white-space:nowrap}
-#code{display:block;font-size:clamp(25px,6vw,41px);letter-spacing:3px;margin-top:8px}
+#code{display:block;font:700 clamp(15px,4.7vw,29px) monospace;letter-spacing:.02em;overflow-wrap:anywhere;margin-top:8px}
 .seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
 .seat{display:flex;align-items:center;gap:8px;border-radius:6px;background:#253751;padding:15px 12px;font-size:14px}
 .seat.mine{box-shadow:inset 0 0 0 1px var(--g)}
@@ -131,3 +131,5 @@ body.celebrate #map,body.celebrate #tips,body.celebrate #control,body.celebrate 
 @media (max-height:600px) and (pointer:coarse),(max-height:600px) and (max-width:800px){
  #control{bottom:calc(7% + 111px)}
 }
+
+@media (max-width:620px){#joinForm .joinRow{flex-direction:column}#roomCode{font-size:clamp(13px,3.7vw,16px);letter-spacing:0}}

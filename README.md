@@ -4,7 +4,9 @@
 
 Le jeu est en français. Choisis **Entre amis**, puis **Face-à-face** ou **Ensemble contre l’IA**. Partage le lien du salon avec un à trois amis. Chaque personne ouvre le lien sur son appareil et appuie sur **Rejoindre**. L’hôte lance la partie et doit rester connecté. Son onze de départ joue en bleu. En vue TV, Sanserif attaque à droite en première mi-temps, puis à gauche en seconde. Les rouges engagent après la pause. En caméra terrain, les deux camps attaquent vers le haut.
 
-Les salons utilisent WebRTC et le service de mise en relation de PeerJS. Garde le code entre amis. Les participants peuvent voir les adresses IP de leurs pairs. Certains réseaux empêchent les connexions directes. Si une personne quitte le match, recréez un salon.
+Crée un nouveau salon pour cette version. Dans **Entre amis**, tu peux coller le lien complet ou le code de 20 caractères. Si la connexion échoue, le bouton **Réessayer** conserve l’invitation. L’hôte garde la page ouverte au premier plan. Si une personne quitte un match en cours, recréez un salon.
+
+Le jeu essaie une liaison directe par WebRTC via PeerJS. Si elle tarde, il essaie aussi le relais [itty.ws](https://ittysockets.com/). Les deux modes peuvent coexister dans un même salon. Le relais peut ajouter de la latence. Les échanges du relais sont chiffrés dans le navigateur avec une clé dérivée du code du salon. Les photos restent sur les appareils. Garde le lien et le code entre amis. En connexion directe, les joueurs peuvent voir leurs adresses IP respectives.
 
 ## Pressing et récupération
 
