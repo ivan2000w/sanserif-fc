@@ -1,20 +1,3 @@
-import * as T from 'three'
-export function shirtGeometry(){
- const rings=[[-.046,.152,.104],[.001,.18,.12],[.025,.179,.125],[.046,.169,.111],[.078,.175,.119],[.102,.167,.109],[.149,.158,.107],[.209,.166,.105],[.29,.185,.116],[.36,.207,.127],[.42,.224,.12],[.477,.225,.112],[.505,.193,.097],[.544,.09,.078],[.55,.061,.061]]
- const pos=[],uv=[],idx=[],n=48
- for(const [y,w,d] of rings){
-  for(let j=0;j<=n;j++){
-   const a=(j/n-.25)*Math.PI*2,i=pos.length/3
-   const wrinkle=.003*Math.sin(13*a+y*16)*Math.sin(2*a+7*y)
-   pos.push((w+wrinkle)*Math.sin(a),y,(d+wrinkle)*Math.cos(a))
-   uv.push(j/n,(y+.046)/.596)
-   if(i>n&&j)idx.push(i-n-2,i-n-1,i-1,i-n-1,i,i-1)
-  }
- }
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- g.setIndex(idx);g.computeVertexNormals();return g
-}
 export function printKit(ctx,shirt,person,no,crest){
  const c=ctx
  c.fillStyle='#'+shirt.toString(16).padStart(6,'0');c.fillRect(0,0,1024,512)
@@ -35,4 +18,5 @@ export function printKit(ctx,shirt,person,no,crest){
  c.fillStyle='#dfbc72'
  text('S F C   •   2 0 2 2',768,422,15,155)
  c.fillRect(114,445,34,17)
+ c.fillStyle='#ffffff';c.fillRect(0,0,18,16)
 }

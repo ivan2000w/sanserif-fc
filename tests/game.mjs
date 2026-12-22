@@ -208,11 +208,49 @@ for(let id=0;id<32;id++){
  sculpts.add(createHash('sha256').update(meshData.subarray(offset,offset+count*6)).digest('hex'))
 }
 assert.equal(sculpts.size,32)
-for(const name of ['thigh','calf','shorts','arm','forearm','arch','roof']){
+for(const name of ['arch','roof']){
  const g=part(name)
  assert(g.index.array.every(i=>i<g.attributes.position.count))
  assert(g.attributes.position.count>100)
  assert(g.attributes.normal.array.every(Number.isFinite))
  g.dispose()
 }
-console.log('Verified 32 distinct Blender head geometries without photo UVs, five kit and body parts, roof and arch.')
+console.log('Verified 32 distinct Blender head geometries without photo UVs, roof and arch.')
+
+import {readRig,createBody} from '../src/rig.js'
+import {Vector3} from 'three'
+const bodyBytes=readFileSync('src/body.sfc')
+assert.throws(()=>readRig(bodyBytes.subarray(0,-1)))
+const rig=readRig(bodyBytes)
+const {body,bones}=createBody(rig,null)
+assert.equal(bones.length,17)
+const {position,normal,skinIndex,skinWeight}=body.geometry.attributes
+assert(body.geometry.index.array.every(i=>i<position.count))
+assert(normal.array.every(Number.isFinite))
+assert(rig.surface.every(slot=>slot<=10))
+const blends=new Set()
+for(let i=0;i<position.count;i++){
+ const a=skinIndex.getX(i),b=skinIndex.getY(i)
+ assert(a<bones.length&&b<bones.length)
+ assert(Math.abs(skinWeight.getX(i)+skinWeight.getY(i)-1)<1e-6)
+ if(skinWeight.getY(i)>.05)blends.add(Math.min(a,b)+'-'+Math.max(a,b))
+}
+for(const pair of ['0-1','1-2','2-5','2-11','5-6','11-12','8-9','14-15'])assert(blends.has(pair),pair)
+const vertex=new Vector3(),original=new Vector3()
+for(const angle of [0,1.4]){
+ bones[9].rotation.x=angle
+ bones[6].rotation.x=-angle
+ body.updateMatrixWorld(true)
+ body.skeleton.update()
+ let moved=0
+ for(let i=0;i<position.count;i++){
+  original.fromBufferAttribute(position,i)
+  body.applyBoneTransform(i,vertex.copy(original))
+  const change=original.distanceTo(vertex)
+  assert(Number.isFinite(change))
+  if(angle===0)assert(change<1e-6)
+  if(change>.05)moved++
+ }
+ if(angle)assert(moved>500)
+}
+console.log('Verified Blender rig, rest pose, joint blends and limb deformation.')

@@ -120,14 +120,19 @@ function showStudio(id){
  const player=roster.find(q=>q.id===id)
  modal('<div class="bar"><div><small>Sanserif FC &nbsp; / &nbsp; N° '+num(player)+' · '+player.role+'</small><h2>'+player.full+'</h2></div><button id="back">Retour</button></div>'+
  '<div class="preview"><div id="model"></div><img class="sourcePhoto" alt="Portrait du club" src="'+GSphotos[id]+'"><div class="dragNote">↔ &nbsp; Fais glisser pour tourner</div></div>'+
- '<div class="poseControls"><button id="prev" aria-label="Joueur précédent">←</button><button data-pose="0" aria-pressed="true">Visage</button><button data-pose="1" aria-pressed="false">Maillot</button><button data-pose="2" aria-pressed="false">Course</button><button id="next" aria-label="Joueur suivant">→</button></div>'+
+ '<div class="poseControls"><button id="prev" aria-label="Joueur précédent">←</button><button data-pose="0" aria-pressed="true">Visage</button><button data-pose="1" aria-pressed="false">Maillot</button><button data-pose="4" aria-pressed="false">Corps</button><button data-pose="2" aria-pressed="false">Course</button><button id="next" aria-label="Joueur suivant">→</button></div>'+
  '<div class="choiceBar"><label for="celebration">Célébration</label><select id="celebration">'+styles.map((name,k)=>'<option value="'+k+'" '+(choices[id]===k?'selected':'')+'>'+name+'</option>').join('')+'</select><button data-pose="3" aria-pressed="false">Aperçu</button></div><div id="saved" role="status">Le choix de l’hôte s’applique en ligne.</div>','studio')
  $('celebration').onchange=()=>{
   $('saved').textContent=choose(id,+$('celebration').value)?'Enregistré sur cet appareil pour '+player.name+'.':'Choix valable pour cette session.'
   document.querySelector('[data-pose="3"]').click()
  }
  bind('back',()=>profile(id))
- bind('prev',()=>showStudio((id+31)%32));bind('next',()=>showStudio((id+1)%32))
+ const changePlayer=delta=>{
+  const pose=document.querySelector('[data-pose][aria-pressed=true]')?.dataset.pose
+  showStudio((id+delta+32)%32)
+  if(pose)document.querySelector('[data-pose="'+pose+'"]').click()
+ }
+ bind('prev',()=>changePlayer(-1));bind('next',()=>changePlayer(1))
  showPlayer($('model'),player,def)
 }
 function swap(i){
@@ -362,6 +367,7 @@ bind('online',()=>online.menu())
 bind('padState',()=>{before='home';guide()})
 if(online.invited)online.menu()
 else if(location.hash==='#joueurs'){fromCard='home';before='home';showStudio(2)}
+else if(location.hash==='#corps'){fromCard='home';before='home';showStudio(10);document.querySelector('[data-pose="4"]').click()}
 function tick(t){
  pollPad()
  if(state==='game'){meter.update(match);let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)

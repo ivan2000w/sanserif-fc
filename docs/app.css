@@ -82,7 +82,7 @@
 #model canvas{display:block}
 .sourcePhoto{position:absolute;bottom:0;left:1%;width:21%;pointer-events:none;filter:drop-shadow(2px 4px 12px #0013)}
 .dragNote{position:absolute;bottom:10px;right:10px;background:#091529b8;padding:7px 11px;font:12px Arial;border-radius:16px;pointer-events:none}
-.poseControls{display:grid;grid-template-columns:.55fr repeat(3,1fr) .55fr;gap:5px;margin-top:12px}
+.poseControls{display:grid;grid-template-columns:.55fr repeat(4,1fr) .55fr;gap:5px;margin-top:12px}
 .poseControls button{font-size:14px;padding:12px 3px}
 .poseControls [aria-pressed=true]{background:#f3d489;color:#13213c}
 @media(max-width:500px){.poseControls button{font-size:12px}#model{height:110vw;max-height:56dvh}.dragNote{font-size:10px}#view3d{font-size:11px;padding:7px}}

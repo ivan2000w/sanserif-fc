@@ -18,11 +18,11 @@ export function pose(p,previous,dt,clock,ball,hasBall,identity=p){
  const kick=clamp(p.kick||0),impact=sin(kick*2.34),windup=clamp(p.windup||0)*(1-run*.84)
  const ready=+(!p.preview&&!p.slot)*(1-Math.abs(dive))
  // Compress through mid-stance, lift during the flight between contacts.
- const hip=.911-gait*(.012+.064*run+(.014+.025*run)*cos(2*a))-.009*breath*(1-gait)
+ const hip=.911-gait*(.012+.064*run+(.014+.025*run)*cos(2*a))-.005*breath*(1-gait)
   -.625*slide-.48*Math.abs(dive)-ready*.07-.042*Math.abs(bank)-.025*Math.abs(push)
- const lean=.05+.143*run+.056*sprint+.135*push-.18*impact+.1*windup-.85*slide+ready*.19+breath*.014
+ const lean=.05+.161*run+.062*sprint+.135*push-.18*impact+.1*windup-.85*slide+ready*.19+breath*.014
  const shift=.027*cos(a)*gait*(1-slide)
- const twist=(.09+.13*run)*gait*sin(a+.14)-impact*.39+windup*.35
+ const twist=-(.064+.073*run)*gait*sin(a+.14)-impact*.39+windup*.35
  const toBall=atan2(ball.x-p.x,ball.z-p.z)-p.ang
  const gaze=clamp(atan2(sin(toBall),cos(toBall)),-.58,.58)*(hasBall?.13:.58)*(1-run*.5)+.11*sin(clock*1.4+p.id)*(1-gait)
  return {shift,windup,speed,a,run,sprint,gait,hip,lean,twist,bank,gaze,slide,dive,impact,ready,breath,kick,hasBall}
@@ -47,13 +47,13 @@ export function stride(m,side){
   const u=(t-contact)/(1-contact),arc=sin(PI*u)
   // Heel leads recovery. Fold the knee, drive it through, then extend
   // the lower leg and draw the foot backwards just before contact.
-  forward=-.5*span*cos(PI*u)-(.069+.158*run)*sin(2*PI*u)
-  up=arc**1.45*(.112+.268*run+.095*sprint+.19*run*cos(u*PI))
-  roll=lerp(.22+.18*run,-.13,u)+arc*(.18+.61*run+.67*run*cos(PI*u))
+  forward=-.5*span*cos(PI*u)-(.064+.112*run)*sin(2*PI*u)
+  up=arc**1.45*(.104+.144*run+.048*sprint+.155*run*cos(u*PI))
+  roll=lerp(.22+.18*run,-.13,u)+arc*(.18+.53*run+.55*run*cos(PI*u))
  }
  const foot=side>0?impact:0
  const toe=hasBall?Math.max(0,cos((t-.98)*2*PI))**8*run:0
- let x=lerp(side*.066,forward,gait)+.075*toe
+ let x=lerp(side*.039,forward,gait)+.075*toe
  let y=.071+gait*(up+Math.max(.184*sin(roll),-.07*sin(roll)))+.027*toe
  if(m.jump){
   const tuck=m.jump*(side>0?.65:.24)

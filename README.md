@@ -8,13 +8,13 @@ Les salons utilisent WebRTC et le service de mise en relation de PeerJS. Garde l
 
 ## Modèles 3D
 
-Ouvre [le vestiaire 3D](https://ivan2000w.github.io/sanserif-fc/#joueurs) ou sélectionne **Fiches 26–27 → Voir en 3D**. Fais glisser pour tourner. Les flèches passent d’un joueur à l’autre. Les vues **Visage**, **Maillot** et **Course** utilisent les mêmes modèles que le terrain. La touche **F** passe à la caméra au ras du terrain.
+Ouvre [le vestiaire 3D](https://ivan2000w.github.io/sanserif-fc/#joueurs) ou sélectionne **Fiches 26–27 → Voir en 3D**. Fais glisser pour tourner. Les flèches passent d’un joueur à l’autre. Les vues **Visage**, **Maillot**, [**Corps**](https://ivan2000w.github.io/sanserif-fc/#corps) et **Course** utilisent les mêmes modèles que le terrain. La touche **F** passe à la caméra au ras du terrain.
 
 Dans **Célébration**, choisis une animation pour chaque joueur. **Aperçu** permet de la revoir. Le choix est enregistré dans ce navigateur. En ligne, les 32 choix de l’hôte sont partagés au coup d’envoi. En match 3D, le buteur commence par son geste personnel. Ses quatre coéquipiers de champ les plus proches le rejoignent en courant. La caméra recule pour cadrer le groupe. Les buts contre son camp ne déclenchent pas de célébration du buteur.
 
 Les 32 visages sont des modèles 3D réalisés dans Blender 4.5 à partir du maillage anatomique [Human Base Meshes de Blender Studio](https://www.blender.org/download/demo-files/) (CC0). Les portraits Golden Squad servent de références. La peau, les yeux et les lèvres sont colorés directement sur les sommets du maillage. Aucune photo n’est projetée sur le joueur. Les proportions restent des estimations, en particulier pour les profils. Les expressions sont fixes. Le vestiaire permet de tourner le modèle pour le comparer au portrait.
 
-Les bras, les jambes, le short et l’auvent des tribunes utilisent des pièces exportées de Blender. Les écrans affichent le score et le public réagit aux buts. La vue 3D nécessite WebGL. Le jeu conserve une vue 2D de secours.
+Les joueurs partagent un corps 3D articulé dans Blender, avec un squelette de 17 os. La taille et la carrure varient selon les joueurs et restent approximatives. Le maillot suit la rotation des épaules et du bassin. Les coudes, poignets, genoux et chevilles se plient pendant les courses, les frappes et les célébrations. Le fichier `src/body.sfc` contient les sommets, les poids, les articulations et les coordonnées du maillot. L’auvent des tribunes vient aussi de Blender. Les écrans affichent le score et le public réagit aux buts. La vue 3D nécessite WebGL. Le jeu conserve une vue 2D de secours.
 
 ## Commandes
 

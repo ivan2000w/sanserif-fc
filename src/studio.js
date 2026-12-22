@@ -52,12 +52,12 @@ export function showPlayer(el,player,roster){
   if(canvas.style.width!==w+'px'||canvas.style.height!==h+'px'){
    ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()
   }
-  const running=action===2,full=running||action===3
+  const running=action===2,full=running||action===3||action===4
   p.ang=angle+.068*Math.sin(.92*elapsed)
   const speed=running?7.7:0
   p.vx=speed*Math.sin(p.ang);p.vz=speed*Math.cos(p.ang);p.phase+=dt*cadence(speed)
-  cam.position.set(0,(full?1.09:1.61)*ht,(full?Math.max(4.88,4.3/cam.aspect):Math.max(1.135,1.09/cam.aspect))*ht)
-  cam.lookAt(0,(full?1.13:1.58)*ht,0)
+  cam.position.set(0,(full?1.09:1.625)*ht,(full?Math.max(action===3?5.18:4.02,2.46/cam.aspect):Math.max(1.135,1.09/cam.aspect))*ht)
+  cam.lookAt(0,(full?(action===3?1.13:.93):1.598)*ht,0)
   draw([p],null,dt,{x:Math.sin(p.ang),z:Math.cos(p.ang)},null,action===3?p:null,elapsed%closeTime)
   ren.render(scene,cam)
  }
