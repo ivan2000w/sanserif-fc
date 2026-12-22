@@ -1,3 +1,4 @@
+import {goalCue,defaultStart,excerpt} from '../src/anthem.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {SharedMatch,packet,receive,sides,input} from '../src/multiplayer.js'
@@ -136,6 +137,7 @@ for(const team of [0,1])for(const half of [1,2]){
   m.ball(.01)
  }
  cross(0,team)
+ assert.equal(goalCue(m)>0,team===0)
  assert.equal(m.stats[team].goals,1)
  assert.equal(m.restart.side,1-team)
  m.resumePlay()
@@ -147,6 +149,7 @@ for(const team of [0,1])for(const half of [1,2]){
  assert.equal(m.restart.type,'restart')
  assert.equal(m.restart.side,team)
  cross(0,1-team)
+ assert.equal(goalCue(m)>0,team===0)
  assert.equal(m.stats[team].goals,2)
  assert.equal(m.log.at(-1)[2],'C.S.C.')
 }
@@ -254,3 +257,18 @@ for(const angle of [0,1.4]){
  if(angle)assert(moved>500)
 }
 console.log('Verified Blender rig, rest pose, joint blends and limb deformation.')
+
+assert.equal(goalCue({pk:{turn:0}}),1.7)
+assert.equal(goalCue({pk:{turn:1}}),0)
+assert.equal(goalCue({restart:{type:'restart',side:1}}),0)
+assert.equal(defaultStart('Pilé - Mauvais Djo.mp3',165),19.5)
+assert.equal(defaultStart('Pile.mp3',6),0)
+assert.equal(defaultStart('Un autre titre.mp3',165),0)
+const samples=Float32Array.from({length:30000},(_,i)=>i)
+const fakeSong={sampleRate:1000,length:samples.length,numberOfChannels:1,getChannelData:()=>samples}
+const clip=excerpt(fakeSong,19.5,'Pilé')
+assert.equal(clip.channels[0].length,6450)
+assert.equal(clip.channels[0][0],19500)
+assert.equal(excerpt(fakeSong,29,'End').channels[0].length,1000)
+assert.throws(()=>excerpt(fakeSong,32,'Invalid'))
+console.log('Goal music verified for both teams, own goals, both halves, penalties and local clip selection.')

@@ -6,6 +6,12 @@ Le jeu est en français. Choisis **Entre amis**, puis **Face-à-face** ou **Ense
 
 Les salons utilisent WebRTC et le service de mise en relation de PeerJS. Garde le code entre amis. Les participants peuvent voir les adresses IP de leurs pairs. Certains réseaux empêchent les connexions directes. Si une personne quitte le match, recréez un salon.
 
+## Musique de but
+
+Dans [Réglages](https://ivan2000w.github.io/sanserif-fc/#musique), choisis un fichier audio local, règle le début du refrain en secondes, puis clique sur **Écouter** et **Enregistrer**. Pour un morceau nommé « Pilé », le jeu propose 19,5 secondes. Ajuste ce repère selon ta version. Seul l’extrait reste dans ce navigateur. **Retirer** puis **Enregistrer** le supprime.
+
+La musique accompagne les buts de Sanserif pendant la célébration, jusqu’à 6,45 secondes. Elle suit aussi les tirs au but réussis, avec une durée réduite. En ligne, chaque participant choisit son extrait sur son appareil. Couper le son du match désactive la musique de but.
+
 ## Modèles 3D
 
 Ouvre [le vestiaire 3D](https://ivan2000w.github.io/sanserif-fc/#joueurs) ou sélectionne **Fiches 26–27 → Voir en 3D**. Fais glisser pour tourner. Les flèches passent d’un joueur à l’autre. Les vues **Visage**, **Maillot**, [**Corps**](https://ivan2000w.github.io/sanserif-fc/#corps) et **Course** utilisent les mêmes modèles que le terrain. La touche **F** passe à la caméra au ras du terrain.

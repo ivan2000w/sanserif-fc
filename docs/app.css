@@ -111,3 +111,12 @@ body.celebrate #map,body.celebrate #tips,body.celebrate #control,body.celebrate 
  }
  .studio:has([data-pose="2"][aria-pressed=true]) .sourcePhoto{width:15%}
 }
+.goalMusic{padding:15px 0 0;margin-top:10px;border-top:1px solid #ffffff30}
+.goalMusic p{font-size:13px;margin:6px 0 10px;overflow-wrap:anywhere}
+.songRow{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.songRow button,.songRow input{background:#233b5b;border-radius:6px;padding:9px;font-size:14px}
+.songRow label{font-size:14px}
+.songRow input{width:80px;border:1px solid #ffffff40}
+.songRow button:disabled,.songRow input:disabled{opacity:.5;cursor:default}
+.songRow #chooseSong{color:var(--g)}
+.goalMusic a{color:var(--g);font-weight:bold}

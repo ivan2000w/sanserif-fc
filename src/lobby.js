@@ -105,7 +105,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(!r.started)return
   const m=getMatch()
   if(obj.t==='frame'&&receive(m,obj,r.seat)){lastFrame=performance.now();refresh()}
-  if(obj.t==='event'&&['pass','shot','tackle','save','goal','restart','clear','start','end'].includes(obj.kind))progress(obj.kind)
+  if(obj.t==='event'&&['pass','shot','tackle','save','goal','restart','clear','start','end'].includes(obj.kind))progress(obj.kind,obj.kind==='goal'&&Number.isFinite(obj.cue)&&obj.cue>0?obj.cue:0)
   if(obj.t==='pause'&&!paused){paused=true;stop()}
   if(obj.t==='resume'&&paused){paused=false;clear();refresh(true)}
  }
@@ -158,5 +158,5 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
  return {menu,leave,tick,send,halt,showPause,continueGame,get room(){return room},
   get playing(){return !!room?.started},
   get host(){return !!room?.host},get invited(){return validCode(invite())},
-  effect(kind){if(room?.host&&room.started)room.broadcast({t:'event',kind})}}
+  effect(kind,cue){if(room?.host&&room.started)room.broadcast({t:'event',kind,cue})}}
 }
