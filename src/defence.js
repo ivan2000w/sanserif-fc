@@ -1,0 +1,138 @@
+// Distances are in metres. Only the match host assigns defensive runs.
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const controlled=(m,p)=>m.humans?!!m.own(p):p===m.active
+const pace=(m,side)=>side?clamp(((m.opts.skill??1)-1)/.16,-1,1):0
+const available=(m,p)=>p.slot&&p.block<=0&&!p.slide&&!controlled(m,p)
+
+export function resetPress(m){
+ m.pressPlan=null
+ m.counterTime=0
+}
+
+// A receiver can beat the nearest chaser. Compare where each defender
+// can meet the run, and keep the current player until a better lane opens.
+function choose(m,old){
+ const b=m.b,o=m.owner,side=1-(o||m.last).side,team=m.teams[side]
+ const dir=m.dir(1-side),level=pace(m,side)
+ const vx=o?o.vx:b.vx,vz=o?o.vz:b.vz
+ const counter=m.counterTime>0
+ let first,second,best=Infinity
+ for(const p of team){
+  if(!p.slot||p.block>0||p.slide)continue
+  const d=distance(p,b),lead=o?clamp(d*.061,.07,.93):clamp(d*.036,.04,.47)
+  const delta=Math.hypot(p.x-b.x-vx*lead,p.z-b.z-vz*lead)
+  const behind=clamp((b.x-p.x)*dir,0,6)
+  const chasing=behind*clamp(dir*vx/7,0,1)
+  const human=controlled(m,p)
+  if(human){
+   const closing=((b.x-p.x)*p.vx+(b.z-p.z)*p.vz)/Math.max(.1,d)
+   if(!o||d>(closing>4?9:3.7))continue
+  }
+  const score=.27*d+.73*delta+chasing*.58+(p===old?.first ? -.96 : 0)
+  if(score<best){best=score;first=p}
+ }
+ // Cover inside and goal-side. If the primary is a human, the closest
+ // available teammate still supports without taking their controls.
+ best=Infinity
+ const x=b.x+dir*4.8+vx*.29,z=b.z*.78+vz*.33
+ for(const p of team){
+  if(p===first||!available(m,p))continue
+  const score=Math.hypot(x-p.x,z-p.z)+.15*distance(p,b)-(p===old?.second?1.3:0)
+  if(score<best){best=score;second=p}
+ }
+ // Find the closest dangerous outlet for a third player to screen.
+ let outlet,screen
+ best=Infinity
+ for(const p of m.teams[1-side]){
+  if(p===o||p===m.last||!p.slot)continue
+  const d=distance(p,b)
+  if(d<4||d>26)continue
+  const score=d-.42*(p.x-b.x)*dir+.18*Math.abs(p.z)
+  if(score<best){best=score;outlet=p}
+ }
+ if(outlet){
+  best=17
+  for(const p of team){
+   if(p===first||p===second||!available(m,p))continue
+   const cost=distance(p,outlet)+(p.slot<5&&dir*(p.x-outlet.x)>9?6:0)
+   if(cost<best){best=cost;screen=p}
+  }
+ }
+ return {first,second,outlet,screen,side,dir,level,counter,owner:o,until:m.elapsed+.125}
+}
+
+export function organise(m,dt){
+ m.counterTime=Math.max(0,m.counterTime-dt)
+ const plan=m.pressPlan
+ if(!plan||plan.owner!==m.owner||plan.until<=m.elapsed||plan.first?.block>0){
+  m.pressPlan=choose(m,plan)
+ }
+}
+
+// Follow a shallow interception angle rather than running at the last touch.
+// The second defender steps in when the carrier beats the first.
+export function defend(m,p,dt){
+ const plan=m.pressPlan
+ if(!plan||p.side!==plan.side)return false
+ const {first,second,dir,level,counter,screen,outlet}=plan
+ const b=m.b,o=m.owner
+ const d=distance(p,b),burst=counter ? .37 : 0
+ if(p===first){
+  if(!o){
+   // Lead a moving pass, but never chase its intended recipient blindly.
+   const lead=clamp(d*.042,.035,.44)
+   m.walk(p,clamp(b.x+b.vx*lead,-52,52),clamp(b.z+b.vz*lead,-33.8,33.8),8.49+.46*level+burst,dt)
+  }else{
+   const lead=clamp(d*(.052+.016*level),.045,.69+.19*level)
+   const speed=8.23+.7*level+burst
+   // Come round a stationary player shielding the ball.
+   if(d<2.6&&d>distance(p,o)+.18&&Math.hypot(o.vx,o.vz)<2.5){
+    const side=Math.sign((p.x-o.x)*(b.z-o.z)-(p.z-o.z)*(b.x-o.x))||1
+    m.walk(p,b.x+side*Math.cos(o.ang),b.z-side*Math.sin(o.ang),5.4,dt)
+   }else m.walk(p,b.x+o.vx*lead,b.z+o.vz*lead,speed,dt)
+  }
+  return true
+ }
+ if(p===second&&o){
+  const beaten=first&&(b.x-first.x)*dir>1.1&&o.vx*dir>2
+  const trap=beaten||counter||Math.abs(b.z)>26
+  const gap=trap?2.5:5.6-level*.72
+  const x=b.x+dir*gap+o.vx*.37
+  const z=b.z-clamp(b.z*.2,-gap*.78,gap*.78)+o.vz*.38
+  m.walk(p,clamp(x,-50,50),clamp(z,-32,32),7.83+level*.69+burst,dt)
+  return true
+ }
+ if(p===screen&&o){
+  // Keep a body in the passing lane, close enough to contest a reception.
+  const k=Math.min(.39,3.5/Math.max(1,distance(b,outlet)))
+  m.walk(p,outlet.x+(b.x-outlet.x)*k+outlet.vx*.21,
+   outlet.z+(b.z-outlet.z)*k+outlet.vz*.21,7.72+level*.4,dt)
+  return true
+ }
+ return false
+}
+
+// A standing challenge must reach the ball. Shielding with the body works,
+// and a mistimed challenge costs the defender a recovery step.
+export function challenge(m,p){
+ const o=m.owner,b=m.b
+ if(!p.slot)return distance(o,p)<1.69
+ if(controlled(m,p))return distance(o,p)<1.46
+ const d=distance(o,p),ball=distance(b,p)
+ const level=pace(m,p.side)
+ if(p.challengeAt!==undefined){
+  if(m.elapsed<p.challengeAt)return false
+  delete p.challengeAt
+  if(d<1.8&&ball<1.13+.13*level&&ball<d+.18)return true
+  p.block=.26
+  return false
+ }
+ if(d>2.12||ball>1.58||p.kick>.25)return false
+ const facing=((b.x-p.x)*Math.sin(p.ang)+(b.z-p.z)*Math.cos(p.ang))/Math.max(.01,ball)
+ if(facing<.14||ball>d+.18)return false
+ p.kick=.88
+ if(ball<.82&&d<1.45)return true
+ p.challengeAt=m.elapsed+.112-.029*level
+ return false
+}

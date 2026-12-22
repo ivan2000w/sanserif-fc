@@ -272,3 +272,61 @@ assert.equal(clip.channels[0][0],19500)
 assert.equal(excerpt(fakeSong,29,'End').channels[0].length,1000)
 assert.throws(()=>excerpt(fakeSong,32,'Invalid'))
 console.log('Goal music verified for both teams, own goals, both halves, penalties and local clip selection.')
+
+import {challenge} from '../src/defence.js'
+const solo=()=>new Match(squad,{seconds:90,skill:1},()=>{})
+// Sprint past the first chaser and cut down either flank. A second
+// defender should cover the run before it reaches the penalty area.
+for(const half of [1,2])for(const n of [1,2,3,4])for(const [angle,cut] of [[.74,1.12],[-.84,2.46]]){
+ const m=n===1?solo():match(true,n)
+ if(half===2){m.second();m.start(0)}
+ const dir=m.dir(0),markers=new Set()
+ for(let i=0;i<450&&m.owner?.side===0&&!m.delay;i++){
+  const a=i/90<cut?angle:0,move=[dir*Math.cos(a),dir*Math.sin(a)]
+  if(n===1)m.update(1/90,move,true,false)
+  else{
+   Object.assign(m.humans[0],{move,run:true})
+   m.onlineUpdate(1/90)
+  }
+  if(m.pressPlan){
+   const {first,second}=m.pressPlan
+   assert(first&&second&&first!==second)
+   markers.add(first)
+  }
+ }
+ assert(markers.size>1,'covering player takes over the chase')
+ assert.equal(m.stats[1].steals,1)
+ assert(m.owner.side===1&&m.b.x*dir<35)
+ assert(m.counterTime>2)
+ const winner=m.owner
+ for(let i=0;i<135&&m.owner===winner;i++){
+  if(n===1)m.update(1/90,[0,0],false,true)
+  else m.onlineUpdate(1/90)
+ }
+ assert.equal(m.travel?.kind,'pass')
+ assert.equal(m.travel.p,winner)
+ m.start(0)
+ assert.equal(m.counterTime,0)
+}
+{
+ const m=solo(),defender=m.teams[1][5]
+ m.follow()
+ Object.assign(defender,{x:m.owner.x-.9,z:m.owner.z,ang:Math.PI/2})
+ assert.equal(challenge(m,defender),false,'no tackle through a shielding player')
+ assert.equal(defender.kick,0)
+ Object.assign(defender,{x:m.owner.x+1.8,ang:-Math.PI/2})
+ assert.equal(challenge(m,defender),false)
+ assert(defender.kick>0)
+ m.owner.z+=2
+ m.follow()
+ m.elapsed+=.15
+ assert.equal(challenge(m,defender),false)
+ assert(defender.block>0,'a missed tackle takes time to recover from')
+ m.fire('pass',m.teams[0][8])
+ m.claim(m.teams[1][4])
+ assert(m.counterTime>2,'intercepting a pass triggers a counter-press')
+ m.stop('Touche',0,5,33.6)
+ m.resumePlay()
+ assert.equal(m.counterTime,0)
+}
+console.log('Verified covering runs, regains, outlets, shielding and counter-pressing in both halves.')

@@ -6,6 +6,12 @@ Le jeu est en français. Choisis **Entre amis**, puis **Face-à-face** ou **Ense
 
 Les salons utilisent WebRTC et le service de mise en relation de PeerJS. Garde le code entre amis. Les participants peuvent voir les adresses IP de leurs pairs. Certains réseaux empêchent les connexions directes. Si une personne quitte le match, recréez un salon.
 
+## Pressing et récupération
+
+À la perte du ballon, les joueurs proches tentent de le récupérer pendant quelques secondes. Un joueur attaque le porteur, un autre couvre l’intérieur et un troisième peut couper une ligne de passe. Si tu élimines le premier défenseur, surveille celui qui vient en couverture. Une remise rapide ou un changement d’aile peut libérer un coéquipier.
+
+Dans **Réglages → Difficulté**, choisis **Détente** pour avoir plus de temps sur le ballon, **Standard** pour une pression intermédiaire ou **Intense** pour des interventions plus rapides.
+
 ## Musique de but
 
 Dans [Réglages](https://ivan2000w.github.io/sanserif-fc/#musique), choisis un fichier audio local, règle le début du refrain en secondes, puis clique sur **Écouter** et **Enregistrer**. Pour un morceau nommé « Pilé », le jeu propose 19,5 secondes. Ajuste ce repère selon ta version. Seul l’extrait reste dans ce navigateur. **Retirer** puis **Enregistrer** le supprime.
