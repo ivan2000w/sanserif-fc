@@ -105,3 +105,9 @@ body.celebrate #map,body.celebrate #tips,body.celebrate #control,body.celebrate 
 #saved{font-size:12px;color:#b8c9de;margin-top:6px}
 #model{max-height:calc(93dvh - 244px);min-height:200px}
 @media(max-width:520px){.choiceBar{font-size:12px;gap:5px}.choiceBar button,.choiceBar select{font-size:12px;padding:8px 4px}}
+@media(max-width:520px){
+ .studio:has(:is([data-pose="2"],[data-pose="3"],[data-pose="4"])[aria-pressed=true]) .dragNote{
+  bottom:auto;top:5px;right:6px;padding:5px 8px
+ }
+ .studio:has([data-pose="2"][aria-pressed=true]) .sourcePhoto{width:15%}
+}
