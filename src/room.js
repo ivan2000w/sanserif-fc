@@ -4,7 +4,7 @@ import {sides} from './multiplayer.js'
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const validCode=s=>typeof s==='string'&&s.length===10&&[...s].every(c=>alphabet.includes(c))
 const makeCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>alphabet[n%32]).join('')
-const name=code=>'sanserif-v1-'+code.toLowerCase()
+const name=code=>'sanserif-v2-'+code.toLowerCase()
 export const cleanCode=s=>s.toUpperCase().replace(/[\s-]/g,'')
 export function createRoom({code,coop=false,change,issue,message}){
  const host=!code

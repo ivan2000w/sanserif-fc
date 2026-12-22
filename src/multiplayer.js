@@ -5,9 +5,10 @@ export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
 export const neutral=()=>({move:[0,0],run:false,press:false})
 export const commands=['Space','KeyX','KeyC','KeyV']
 export function input(data){
- if(!Array.isArray(data)||data.length!==5||!data.every(Number.isFinite))return
- const [x,z,r,c,t]=data,d=Math.max(1,Math.hypot(x,z))
- return {move:[x/d,z/d],run:!!r,press:!!c,key:commands[t]}
+ if(!Array.isArray(data)||data.length!==6||!data.every(Number.isFinite))return
+ const [x,z,r,c,t,power]=data,d=Math.max(1,Math.hypot(x,z))
+ if(power<0||power>1||!Number.isInteger(t)||t< -1||t>3)return
+ return {power,move:[x/d,z/d],run:!!r,press:!!c,key:commands[t]}
 }
 
 // Only the host advances physics. Assign each human one distinct player.
@@ -59,19 +60,19 @@ export class SharedMatch extends Match{
   super.claim(p)
   if(this.humans)this.assign()
  }
- fire(kind,target,move,through){
+ fire(kind,target,move,through,power){
   let from=this.own(this.owner)
-  super.fire(kind,target,move,through)
+  super.fire(kind,target,move,through,power)
   if(target&&from&&!this.own(target))from.p=target
   this.assign()
  }
- control(index,k,m){
+ control(index,k,m,power){
   if(this.delay||this.interval||this.over)return
   let h=this.humans[index],p=this.owner,a=h.p
   if(a===p){
    this.wait=false
-   if(k==='KeyX'&&p.slot)this.fire('shot',null,m)
-   else this.fire('pass',this.passTarget(p,m,k==='KeyC'||k==='KeyV'),m,k==='KeyV'?2:k==='KeyC')
+   if(k==='KeyX'&&p.slot)this.fire('shot',null,m,false,power)
+   else this.fire('pass',this.passTarget(p,m,k==='KeyC'||k==='KeyV'),m,k==='KeyV'?2:k==='KeyC',power)
   }else if(k==='Space'){
    const q=this.candidates(h)[0]
    if(q&&a!==this.travel?.target){h.p=q;h.manual=2}

@@ -1,3 +1,5 @@
+import {strength,shotSpeed,passSpeed} from './power.js'
+import {cadence} from './motion.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 export const formation=[[-49,0],[-30,-23],[-34,-8],[-34,8],[-30,23],[-16,-8],[-16,8],[1,-22],[3,0],[1,22],[12,0]]
 export const positions=['GB','DG','DC','DC','DD','MDC','MDC','AG','MOC','AD','BU']
@@ -19,7 +21,7 @@ export class Match{
  for(let p of this.p){let [x,z]=formation[p.slot],dir=this.dir(p.side)
  Object.assign(p,{x:dir*(p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
  if(p.slot===8&&p.side===side){p.x=-5*dir;p.z=3*dir}}
- this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24;this.follow();this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
+ this.teams[1-side][8].z=4;this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24;this.follow();this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
  }
  claim(p){let q=this.owner
  if(this.travel&&this.travel.kind==='pass'&&this.travel.p.side===p.side&&this.travel.p!==p)this.stats[p.side].passes++
@@ -27,7 +29,12 @@ export class Match{
  if(!p.slot)p.ang=this.dir(p.side)*Math.PI/2;this.owner=p;this.last=p;this.time=0;this.travel=null;this.guard=.43;this.manual=0
  if(!p.side)this.active=p;else this.active=nearest(this.teams[0],p)
  }
- follow(){let p=this.owner;Object.assign(this.b,{x:p.x+.68*Math.sin(p.ang),z:p.z+.68*Math.cos(p.ang),y:.205,vx:0,vz:0,vy:0})}
+ follow(){
+ const p=this.owner,rate=p.kick?0:Math.min(1,length(p.vx,p.vz)/7)
+ const touch=Math.sin(p.phase+.87),lead=.55+rate*(.12+.136*Math.sin(p.phase*2-.58))
+ const lateral=.114*touch*rate
+ Object.assign(this.b,{x:p.x+lead*Math.sin(p.ang)+lateral*Math.cos(p.ang),z:p.z+lead*Math.cos(p.ang)-lateral*Math.sin(p.ang),y:.193+rate*.034*touch*touch,vx:0,vz:0,vy:0})
+ }
  passTarget(p,move,through=false){
  let best=-1e8,out,dir=this.dir(p.side),[ux,uz]=move,aim=!!(ux||uz)
  for(let t of this.teams[p.side])if(t!==p){
@@ -41,18 +48,19 @@ export class Match{
  if(score>best){best=score;out=t}
  }return out
  }
- fire(kind,target,move=[0,0],through=false){
+ fire(kind,target,move=[0,0],through=false,power=.55){
+ const q=strength(power)
  const p=this.owner;if(!p)return
  let dir=this.dir(p.side),b=this.b,s=this.stats[p.side],x,z,speed,vy=0
  if(kind==='pass'){
  s.tries++;let dt=Math.min(1,D(p,target)/19)
- x=range(target.x+target.vx*dt*.68+(through?dir*5:0),-50,50);z=range(target.z+target.vz*dt*.65,-32,32)
- speed=range(length(x-b.x,z-b.z)*.55+12,14,31);if(through)vy=3
+ x=range(target.x+target.vx*dt*.68+(through?dir*(2+6*q):0),-50,50);z=range(target.z+target.vz*dt*.65,-32,32)
+ speed=passSpeed(range(length(x-b.x,z-b.z)*.55+12,14,31),q);if(through)vy=1.6+2.6*q
  }else{
  s.shots++;x=dir*52.6;let far=Math.abs(x-b.x)
  z=(Math.abs(move[1])>.29?Math.sign(move[1])*2.82:(p.z>0?-1:1)*(1+Math.random()*1.85))+(Math.random()-.5)*Math.max(.45,(far-13)*.2)
- speed=28+Math.random()*3;let flight=length(x-b.x,z-b.z)/speed
- vy=Math.min(9,4.9*flight+Math.min(5,(.6+Math.random())/flight))
+ speed=shotSpeed(q);let flight=length(x-b.x,z-b.z)/speed
+ vy=Math.min(9,4.9*flight+Math.min(5,(.42+q*1.4+Math.random()*.26)/flight))
  }
  if(through===2){
  x=range(target.x+target.vx*.6,-51,51);z=range(target.z+target.vz*.6,-33,33)
@@ -61,18 +69,21 @@ export class Match{
  p.ang=Math.atan2(dx,dz);p.kick=1;this.follow()
  if(through===2){
  let dist=Math.hypot(x-b.x,z-b.z),t=range(.7+dist*.026,.76,2.15)
- speed=dist*.08/(1-Math.exp(-.08*t));vy=4.905*t
+ const reach=.73+.5*q
+ t*=.84+.30*q
+ speed=dist*reach*.08/(1-Math.exp(-.08*t));vy=4.905*t
+ x=b.x+dx*dist*reach;z=b.z+dz*dist*reach
  }
  b.vx=dx*speed;b.vz=dz*speed;b.vy=vy
  this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,land:through===2?{x,z}:null}
  if(!p.side&&kind==='pass')this.active=target
  }
- action(key,m){
+ action(key,m,power){
  if(this.delay||this.over||this.interval)return
  this.wait=false;let a=this.active,p=this.owner
  if(p&&!p.side){
- if(key==='KeyX'&&p.slot!==0)this.fire('shot',null,m)
- else this.fire('pass',this.passTarget(p,m,key==='KeyC'||key==='KeyV'),m,key==='KeyV'?2:key==='KeyC')
+ if(key==='KeyX'&&p.slot!==0)this.fire('shot',null,m,false,power)
+ else this.fire('pass',this.passTarget(p,m,key==='KeyC'||key==='KeyV'),m,key==='KeyV'?2:key==='KeyC',power)
  }else if(key==='Space'){
  let best=nearest(this.teams[0],this.b)
  this.active=best===a?nearest(this.teams[0],this.b,a):best;this.manual=1.8
@@ -93,13 +104,15 @@ export class Match{
  return}
  p.dive=Math.sign(p.dive||0)*Math.max(0,Math.abs(p.dive||0)-dt*2.4)
  let d=length(dx,dz)||1;speed*=p.block>0?.13:1
- let k=1-Math.exp(-dt*14)
+ let k=1-Math.exp(-dt*(dx||dz?8.4:12))
  p.vx+=(dx/d*speed-p.vx)*k;p.vz+=(dz/d*speed-p.vz)*k
  p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
  let vel=length(p.vx,p.vz)
- if(vel>.6){let a=Math.atan2(p.vx,p.vz)-p.ang;p.ang+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*21)}
- else if(p!==this.owner)p.ang=Math.atan2(this.b.x-p.x,this.b.z-p.z)
- p.phase+=dt*vel*2.05;p.kick=Math.max(0,p.kick-dt*3.7);p.block=Math.max(0,p.block-dt)
+ if(vel>.6||p!==this.owner){
+  let a=(vel>.6?Math.atan2(p.vx,p.vz):Math.atan2(this.b.x-p.x,this.b.z-p.z))-p.ang
+  p.ang+=range(Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*16),-dt*11,dt*11)
+ }
+ p.phase+=dt*cadence(vel);p.kick=Math.max(0,p.kick-dt*2.85);p.block=Math.max(0,p.block-dt)
  }
  walk(p,x,z,speed,dt){this.move(p,x-p.x,z-p.z,Math.min(speed,length(p.x-x,p.z-z)*3.2),dt)}
  bot(p,dt,hunter){
@@ -141,7 +154,7 @@ export class Match{
  }
  ball(dt){
  let b=this.b,o=this.owner,t=this.travel
- if(o){this.follow();if(o.slot){let tap=.106*Math.sin(o.phase)*Math.min(1,Math.hypot(o.vx,o.vz)/6);b.x+=tap*Math.sin(o.ang)-.24*Math.cos(o.ang);b.z+=tap*Math.cos(o.ang)+.24*Math.sin(o.ang)}
+ if(o){this.follow()
  if(this.guard<=0&&o.slot){
  let close=this.teams[1-o.side].find(p=>p.block<=0&&D(o,p)<(p.slot?((this.humans?this.own(p):p===this.active)?1.46:1.09):1.69))
  if(close){this.claim(close);this.follow();return}

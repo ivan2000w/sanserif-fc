@@ -1,3 +1,5 @@
+import {gauge} from './power.js'
+import {showPlayer} from './studio.js'
 import {SharedMatch,neutral} from './multiplayer.js'
 import {lobby} from './lobby.js'
 import {controller as readPad,guideHTML} from './controls.js'
@@ -70,7 +72,7 @@ function fx(type,msg){
 }
 function modal(html,mode){state=mode;$('modal').className=mode;resetKeys();$('cover').hidden=false;$('modal').innerHTML=html;$('modal').scrollTop=0}
 function bind(id,fn){$(id).onclick=fn}
-function home(){$("netRole").hidden=true;crowdLevel(0);state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;summary()}
+function home(){document.body.classList.remove('celebrate');$("netRole").hidden=true;crowdLevel(0);state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;summary()}
 function close(){if(before==='home')home();else pause()}
 function guide(){modal(guideHTML,'guide');bind('back',close)}
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
@@ -97,7 +99,7 @@ function profile(id){
  let left='<div class="listHead"><select aria-label="Trier les joueurs" id="sort">'+options.map(([k,v])=>'<option value="'+k+'" '+(k===orderMode?'selected':'')+'>'+v+'</option>').join('')+'</select><select aria-label="Filtrer par poste" id="filter">'+[['','Tous'],['GB','GB'],['DEF','Déf.'],['MIL','Mil.'],['ATT','Att.']].map(([k,v])=>'<option value="'+k+'" '+(k===filter?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="players">'+ordered.map(row).join('')+'</div>'
  const metrics=[['Sur la feuille',p.sheets],['Titularisations',p.starts],['Buts',p.goals],['Passes décisives',p.assists],['Clean sheets',p.clean],['Homme du match',p.mvp]]
  let mast='<div class="mast"><img src="'+portrait(p)+'" alt="'+p.full+'"><div class="bio"><small>'+roleName[p.role]+'</small><h2>'+p.full+'</h2><div class="number">N° '+num(p)+' &nbsp; · &nbsp; '+p.role+'</div></div></div>'
- let card=mast+'<div class="slot"><span>Jeu &nbsp; · &nbsp; N° '+num(p)+' &nbsp; · &nbsp; '+(index<11?'Titulaire '+positions[index]:'Réserve')+'</span><button id="choose">'+(sel>=0&&sel!==index?'Permuter':index<11?'Changer de poste':'Placer dans le onze')+'</button></div>'
+ let card='<div class="studioMast">'+mast+'<button id="view3d">Voir en 3D ↗</button></div>'+'<div class="slot"><span>Jeu &nbsp; · &nbsp; N° '+num(p)+' &nbsp; · &nbsp; '+(index<11?'Titulaire '+positions[index]:'Réserve')+'</span><button id="choose">'+(sel>=0&&sel!==index?'Permuter':index<11?'Changer de poste':'Placer dans le onze')+'</button></div>'
  card+='<div class="metrics">'+metrics.map(([l,v])=>'<div><strong>'+v+'</strong><br>'+l+'</div>').join('')+'</div>'
  card+='<p class="mini">Cartons jaunes &nbsp; '+p.cards.split('/')[0]+' &nbsp; · &nbsp; Cartons rouges &nbsp; '+p.cards.split('/')[1]+'</p>'
  let note='Les matchs simulés ne modifient pas les statistiques de saison.'
@@ -109,8 +111,18 @@ function profile(id){
  container.scrollTop=Math.max(0,current.offsetTop-container.clientHeight*.45);container.scrollLeft=Math.max(0,current.offsetLeft-container.clientWidth*.35)
  $('filter').onchange=e=>{filter=e.target.value;profile(!filter||groupOf(p)===filter?id:def.find(t=>groupOf(t)===filter).id)}
  $('sort').onchange=e=>{orderMode=e.target.value;profile(id)}
+ bind('view3d',()=>showStudio(id))
  bind('back',backFromCard)
  bind('choose',()=>{if(sel>=0&&sel!==index){swap(index)}else sel=index;board=true;showRoster()})
+}
+function showStudio(id){
+ const player=roster.find(q=>q.id===id)
+ modal('<div class="bar"><div><small>Sanserif FC &nbsp; / &nbsp; N° '+num(player)+' · '+player.role+'</small><h2>'+player.full+'</h2></div><button id="back">Retour</button></div>'+
+ '<div class="preview"><div id="model"></div><img class="sourcePhoto" alt="Portrait du club" src="'+GSphotos[id]+'"><div class="dragNote">↔ &nbsp; Fais glisser pour tourner</div></div>'+
+ '<div class="poseControls"><button id="prev" aria-label="Joueur précédent">←</button><button data-pose="0" aria-pressed="true">Visage</button><button data-pose="1" aria-pressed="false">Maillot</button><button data-pose="2" aria-pressed="false">Course</button><button id="next" aria-label="Joueur suivant">→</button></div>','studio')
+ bind('back',()=>profile(id))
+ bind('prev',()=>showStudio((id+31)%32));bind('next',()=>showStudio((id+1)%32))
+ showPlayer($('model'),player,def,portraits)
 }
 function swap(i){
  if(sel<0)sel=i
@@ -175,15 +187,28 @@ function play(pk=false,teams=null,config=null){
  $('tips').hidden=!!match.pk
  $('pointer').hidden=!!match.pk
  $('kicklog').hidden=!match.pk
- if(!draw){try{draw=view($('field'),match.p,def)}catch(e){console.warn(e);draw=flatView()}}
+ if(!draw){try{draw=view($('field'),match.p,def,portraits)}catch(e){console.warn(e);draw=flatView()}}
  draw.players?.(match.p)
  $('home').hidden=true;$('hud').hidden=false;before='pause';ttl=0;goal=false;resume()
  paint(2);beep(1990,1640,.35,.035)
 }
-function resetKeys(){keys.clear();joy=[0,0];$('nub').style.transform=''}
+const meter=gauge($('power'))
+function resetKeys(){meter.cancel();keys.clear();joy=[0,0];$('nub').style.transform=''}
 const down=(...ks)=>ks.some(k=>keys.has(k))
 let axes=[0,0],was=[],controller=false,playstation=false
- for(let el of document.querySelectorAll('#aim button'))el.onpointerdown=e=>{e.preventDefault();if(match?.pk&&state==='game')pick(match,+el.dataset.dir,el.dataset.high==='1')}
+ for(let el of document.querySelectorAll('#aim button')){
+  const key='target'+el.dataset.dir+el.dataset.high
+  el.onpointerdown=e=>{
+   e.preventDefault()
+   if(!match?.pk||state!=='game'||match.pk.stage!=='aim')return
+   el.setPointerCapture(e.pointerId)
+   const target=[+el.dataset.dir,el.dataset.high==='1']
+   if(match.pk.turn%2)pick(match,...target)
+   else meter.start(key,'Penalty',match,target)
+  }
+  el.onpointerup=()=>release(key)
+  el.onpointercancel=el.onlostpointercapture=()=>meter.abort(key)
+ }
  function pollPad(){
  const pad=readPad(),on=pad.pressed
  axes=pad.axes;controller=!!pad.id;playstation=pad.ps
@@ -195,7 +220,7 @@ let axes=[0,0],was=[],controller=false,playstation=false
  else if(i===0&&state==='netpause'&&online.host)online.continueGame()
  else if(i===0&&state==='online'&&$('startNet')&&!$('startNet').disabled)$('startNet').click()
  else if(i===0&&state==='pause')$('cont').click()
- }else if(!on(i)&&was[i])keys.delete(key)
+ }else if(!on(i)&&was[i]){if(controller)release(key);else{keys.delete(key);meter.abort(key)}}
  was[i]=on(i)
  }
  }
@@ -205,24 +230,43 @@ let axes=[0,0],was=[],controller=false,playstation=false
 }
 function hit(k){keys.add(k)
  if(k==='KeyF'&&state==='game'&&!match.pk){opts.zoom=opts.zoom===2?1:2;ttl=1.5;goal=false;toast=opts.zoom===2?'Caméra terrain · ↑ pour attaquer':match.active.side?'Caméra TV · ← pour attaquer':'Caméra TV · → pour attaquer';return}
- if(online.playing&&state==='game'){
- if(['KeyX','KeyC','KeyV','Space'].includes(k))online.send(k,move(),down('ShiftLeft','ShiftRight'),down('KeyC'))
- return}
- if(state==='game'&&match.pk){
- if(['Space','KeyX','Enter'].includes(k))pick(match,Math.sign(move()[0]),move()[1]<-.3)
- return}
- if(state==='game'&&['KeyX','KeyC','Space','KeyV'].includes(k))match.action(k,move())}
+ if(state!=='game'||match.delay||match.interval||match.over)return
+ if(match.pk){
+  if(match.pk.stage==='aim'&&['Space','KeyX','Enter'].includes(k)){
+   if(match.pk.turn%2)pick(match,Math.sign(move()[0]),move()[1]<-.3)
+   else meter.start(k,'Penalty',match)
+  }
+  return
+ }
+ const label={Space:'Passe',KeyX:match.active.slot?'Frappe':'Relance',KeyC:'Profondeur',KeyV:'Lob'}[k]
+ if(!label)return
+ if(match.owner===match.active)meter.start(k,label,match)
+ else execute(k)
+}
+function execute(k,q){
+ if(online.playing)online.send(k,move(),down('ShiftLeft','ShiftRight'),down('KeyC'),q)
+ else match.action(k,move(),q)
+}
+function release(key){
+ keys.delete(key)
+ if(state!=='game')return
+ const shot=meter.release(key,match)
+ if(!shot)return
+ if(match.pk)pick(match,...(shot.target||[Math.sign(move()[0]),move()[1]<-.3]),shot.q)
+ else execute(key,shot.q)
+}
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
- if(e.code==='Escape'){if(state==='online')return online.leave();if(state==='netpause'){if(online.host)online.continueGame();return}if(state==='profile'){return backFromCard()}if(state==='game')pause();else if(state==='pause'&&!match.interval&&!match.over)resume();else if(state!=='pause'&&state!=='home'){match?.lineup();close()}return}
+ if(e.code==='Escape'){if(state==='studio')return $('back').click();if(state==='online')return online.leave();if(state==='netpause'){if(online.host)online.continueGame();return}if(state==='profile'){return backFromCard()}if(state==='game')pause();else if(state==='pause'&&!match.interval&&!match.over)resume();else if(state!=='pause'&&state!=='home'){match?.lineup();close()}return}
  if(state==='game'){e.preventDefault();hit(e.code)}
 })
-window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('keyup',e=>release(e.code))
 window.addEventListener('blur',()=>{resetKeys();if(state==='game'){if(online.playing)online.send(null,[0,0],false,false);else pause()}})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='game'&&online.playing)online.halt()})
 for(let b of document.querySelectorAll('[data-act]')){
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);hit(b.dataset.act)}
- b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>keys.delete(b.dataset.act)
+ b.onpointerup=()=>release(b.dataset.act)
+ b.onlostpointercapture=b.onpointercancel=()=>{meter.abort(b.dataset.act);keys.delete(b.dataset.act)}
 }
 const stick=$('stick')
 function steer(e){let r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,d=Math.hypot(x,z);joy=d<7?[0,0]:[x/d,z/d];$('nub').style.transform='translate('+joy[0]*34+'px,'+joy[1]*34+'px)'}
@@ -266,7 +310,8 @@ let memo={}
 function put(id,s){if(memo[id]!==s){$(id).innerHTML=s;memo[id]=s}}
 function paint(dt){
  let m=match,a=m.active,[x,y]=draw(m.b,a,dt,opts.zoom,labels,m)
- let ptr=$('pointer');ptr.style.left=x+'px';ptr.style.top=y+'px';ptr.hidden=!!m.delay&&goal
+ document.body.classList.toggle('celebrate',!!draw.celebration)
+ let ptr=$('pointer');ptr.style.left=x+'px';ptr.style.top=y+'px';ptr.hidden=draw.celebration||!!m.delay&&goal
  put('pointer','');
  if(online.playing){
  let r=online.room
@@ -285,14 +330,14 @@ function paint(dt){
  ptr.hidden=true
  put('time','TAB')
  put('kicklog',d.scores.map((row,i)=>'<div>'+(i?'ROU':'SFC')+'  '+row.slice(-8).map(q=>q?'<b>●</b>':'<i>×</i>').join(' ')+Array(Math.max(0,5-row.length)).fill(' ○').join('')+'</div>').join(''))
- put('notice',d.stage==='aim'?'<span>'+(defending?'Gardien · Choisis où plonger':'Tir de '+a.name+' · Choisis ta cible')+'</span>':d.stage==='result'?'<span>'+d.msg+'</span>':'')
+ put('notice',d.stage==='aim'?'<span>'+(defending?'Gardien · Choisis où plonger':'Tir de '+a.name+' · Vise et maintiens pour doser')+'</span>':d.stage==='result'?'<span>'+d.msg+'</span>':'')
  $('aim').hidden=d.stage!=='aim';$('aim').classList.toggle('defend',defending)
  $('notice').className=''
  return}
  let off=(m.owner||m.last)?.side!==a.side
  put('tips',controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint')
  let buttons=$('pad').children;[off?'Tacle':'Tir','Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob'].forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
- let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · '+(controller?(playstation?'✕':'A')+' pour passer':navigator.maxTouchPoints?'Appuie sur Passe':'Espace pour passer'):'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Attaque vers le haut   ↑':'Coup d’envoi   ·   Attaque vers la droite   →'):''
+ let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · '+(controller?(playstation?'✕':'A')+' pour passer':navigator.maxTouchPoints?'Maintiens Passe':'Maintiens Espace puis relâche'):'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Attaque vers le haut   ↑':'Coup d’envoi →   ·   Maintiens puis relâche pour doser'):''
  $('notice').className=goal&&ttl>0?'goal':'';put('notice',txt?'<span>'+txt+'</span>':'');mini()
 }
 const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),getMatch:()=>match,voice:unlock,
@@ -304,9 +349,10 @@ const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),get
 bind('online',()=>online.menu())
 bind('padState',()=>{before='home';guide()})
 if(online.invited)online.menu()
+else if(location.hash==='#joueurs'){fromCard='home';before='home';showStudio(2)}
 function tick(t){
  pollPad()
- if(state==='game'){let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
+ if(state==='game'){meter.update(match);let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
  if(online.playing)online.tick(t,dt,move(),down('ShiftLeft','ShiftRight'),down('KeyC'))
  else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),down('ShiftLeft','ShiftRight'),down('KeyC'))
  paint(dt);if(!online.playing&&(match.interval||match.over))pause()}

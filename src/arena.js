@@ -3,6 +3,21 @@ import * as T from 'three'
 export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun}){
  const pi=Math.PI,night=[],shade=[],stands=[]
  const turf=new T.MeshLambertMaterial({map:grass})
+ // A repeating detail layer keeps the turf sharp up close. Mipmaps filter it in TV view.
+ const blades=tex(512,512,c=>{
+  c.fillStyle='#c5c5c5';c.fillRect(0,0,512,512)
+  for(let i=0;i<43000;i++){
+   const x=rand()*512,y=rand()*512
+   c.strokeStyle=rand()<.5?'#ffffff94':'#24242452'
+   c.beginPath();c.moveTo(x,y);c.lineTo(x+rand()*4-2,y-2-rand()*6);c.stroke()
+  }
+ })
+ blades.wrapS=blades.wrapT=T.RepeatWrapping
+ turf.onBeforeCompile=shader=>{
+  shader.uniforms.blades={value:blades}
+  shader.fragmentShader='uniform sampler2D blades;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+   '#include <map_fragment>\ndiffuseColor.rgb*=0.75+0.5*texture2D(blades,vMapUv*vec2(33.,22.)).r;')
+ }
  const pitch=flat(112,74,0,turf);pitch.receiveShadow=true
  flat(240,200,-.055,lit(0x324344))
  const fieldShade=tex(2048,1360,(c,w,h)=>{
@@ -96,9 +111,10 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  let lines=new T.BufferGeometry();lines.setAttribute('position',new T.BufferAttribute(droplets,3))
  let rain=new T.LineSegments(lines,new T.LineBasicMaterial({color:0xe0f5ff,transparent:true,depthWrite:false,opacity:.41}));scene.add(rain)
  let current=-1
- return (cam,weather,dt,chase,side)=>{
+ return (cam,weather,dt,chase,side,close)=>{
  // Hide the stand between the television camera and the pitch.
  stands[2].visible=chase;stands[1].visible=chase?!!side:cam.position.x<9;stands[3].visible=chase?!side:cam.position.x> -9
+ if(close)stands.forEach(s=>s.visible=true)
  if(current!==weather){
  current=weather;night.forEach(glow=>glow.visible=!!weather);rain.visible=weather===2
  shade.forEach(m=>m.visible=!weather)

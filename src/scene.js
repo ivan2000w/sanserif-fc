@@ -2,14 +2,14 @@ import {stadium} from './arena.js'
 import {buildTeam} from './eleven.js'
 import * as T from 'three'
 const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
-export function view(root,people,roster){
+export function view(root,people,roster,images){
  const ren=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(), cam=new T.PerspectiveCamera(39,1,.15,180)
  root.replaceChildren(ren.domElement);scene.background=new T.Color(0x304961)
  function resize(){ren.setPixelRatio(Math.min(1.55,devicePixelRatio,1800/innerWidth));ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?52:31;cam.updateProjectionMatrix()}
  resize();window.addEventListener('resize',resize)
  let seed=8;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
- const hemi=new T.HemisphereLight(0xfffaff,0xc7dcf9,2.0),sun=new T.DirectionalLight(0xfff3d6,2.15)
+ const hemi=new T.HemisphereLight(0xfffaff,0xb8baac,2.0),sun=new T.DirectionalLight(0xfff3d6,2.15)
  scene.add(hemi,sun,sun.target)
  ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;sun.castShadow=true
  sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-40,right:40,bottom:-40,top:40,near:1,far:175});sun.shadow.bias=-.00024;sun.shadow.normalBias=.025
@@ -21,11 +21,11 @@ export function view(root,people,roster){
  function flat(w,d,y,mat,x=0,z=0){let n=make(new T.PlaneGeometry(w,d),mat,x,y,z);n.rotation.x=-PI/2;return n}
  const grass=tex(3584,2368,(c,w,h)=>{
  c.fillStyle='#56803c';c.fillRect(0,0,w,h)
- for(let j=-2;j<19;j++){c.fillStyle=j%2?'#79a342':'#89b050';c.fillRect(112+j*210,0,211,h)}
+ for(let j=-2;j<19;j++){c.fillStyle=j%2?'#448340':'#529145';c.fillRect(112+j*210,0,211,h)}
  for(let i=0;i<4;i++){
  let k=2**(i+3),q=document.createElement('canvas');q.width=k*2;q.height=k;let t=q.getContext('2d')
- for(let x=0;x<k*2;x++)for(let y=0;y<k;y++){t.fillStyle=rand()<.53?'#1c4624':'#dfe791';t.fillRect(x,y,1,1)}
- c.globalAlpha=.064;c.drawImage(q,0,0,w,h);c.globalAlpha=1}
+ for(let x=0;x<k*2;x++)for(let y=0;y<k;y++){t.fillStyle=rand()<.53?'#1c4624':'#bce397';t.fillRect(x,y,1,1)}
+ c.globalAlpha=.045;c.drawImage(q,0,0,w,h);c.globalAlpha=1}
  for(let n=0;n<60000;n++){let x=rand()*w,y=rand()*h;c.fillStyle=rand()<.5?'#274f2024':'#e4e99e19';c.fillRect(x,y,rand()*2,rand()*7)}
  let a=c.getImageData(0,0,w,h)
  for(let i=0;i<a.data.length;i+=4){let k=(rand()-.5)*52;for(let q=0;q<3;q++)a.data[i+q]+=k}
@@ -51,18 +51,25 @@ export function view(root,people,roster){
  const spot=lit(0x09142e)
  let pt=new T.Vector3(),geo=new T.IcosahedronGeometry(1,0),seen=new Set()
  for(let j=0;j<geo.attributes.position.count;j++){pt.fromBufferAttribute(geo.attributes.position,j);let s=pt.toArray().join();if(!seen.has(s)){seen.add(s);let n=make(new T.CircleGeometry(.057,5),spot,0,0,0,orb);n.position.copy(pt).multiplyScalar(.151);n.lookAt(pt.clone().multiplyScalar(2))}}
- orb.castShadow=true;let shadow=flat(.84,.62,.019,dark)
+ orb.castShadow=true;let shadow=flat(.75,.54,.019,dark)
+ const stitch=new T.MeshStandardMaterial({color:0x475772,roughness:.6})
+ for(const p of orb.children){
+  let rim=new T.Mesh(new T.RingGeometry(.059,.063,5),stitch)
+  p.add(rim);rim.position.z=.0002
+ }
 
- const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
+ const squad=buildTeam({make,scene,tex,flat,dark,people,roster,images})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
  function render(b,active,dt,zoom,labels,m){
  const pk=m.pk,weather=m.opts.weather||0,goal=m.restart?.type==='goal'
  let still=weather!==2&&(m.wait||pk?.stage==='aim')
- let key=still?[people.map(p=>p.id+'-'+p.no).join('/'),m.half,m.elapsed,pk?.turn,weather,zoom].join(','):null
+ let key=still?[Math.floor(performance.now()/90),active.id,m.half,m.elapsed,pk?.turn,weather,zoom].join(','):null
  if(dt<1&&key&&cache===key&&cacheW===innerWidth&&cacheH===innerHeight)return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  cache=key;cacheW=innerWidth;cacheH=innerHeight
- squad(people,pk)
+ const hero=goal&&m.delay<1.93&&(!m.last.side||m.last.club)&&((b.x>0)!==!!m.last.side)?m.last:null
+ const elapsed=1.93-m.delay
+ squad(people,pk,dt,b,m.owner,hero,elapsed)
  let pulse=pk?pk.net||0:goal?2.45-m.delay:0
  let contact=Math.min(1,pulse*9),wobble=pulse?Math.sin((pulse-.06)*14)*Math.exp(-pulse*3.2):0
  for(let [side,v] of nets){
@@ -70,34 +77,44 @@ export function view(root,people,roster){
  let u=v.getX(i),y=v.getY(i)
  v.setZ(i,side===Math.sign(b.x)&&pulse?side*wobble*Math.cos(Math.PI*u/7.32)*Math.cos(Math.PI*y/2.44)*1.25*Math.exp(-((u+b.z)**2)*.4):0)
  }v.needsUpdate=true}
- orb.position.set(b.x+(goal?Math.sign(b.x)*1.73*contact:0),Math.max(.155,b.y-.05-(goal?pulse*pulse*4:0)),b.z);orb.rotation.x+=dt*b.vz*5;orb.rotation.z-=dt*b.vx*5
- shadow.position.set(orb.position.x,.019,b.z);shadow.scale.setScalar(.66)
+ const radius=(zoom===2||pk) ? .115 : .143
+ orb.scale.setScalar(radius/.15)
+ orb.position.set(b.x+(goal?Math.sign(b.x)*1.73*contact:0),Math.max(radius,b.y-.205+radius-(goal?pulse*pulse*4:0)),b.z);orb.rotation.x+=dt*(m.owner?.vz||b.vz)*6.5;orb.rotation.z-=dt*(m.owner?.vx||b.vx)*6.5
+ shadow.position.set(orb.position.x,.019,b.z);shadow.scale.setScalar(.71+Math.min(1,b.y)*.16)
  let land=m.travel?.land;target.visible=!!land&&!m.owner&&!m.delay&&b.vy> -11
  if(land){target.position.set(land.x,.025,land.z);target.scale.setScalar(1+b.y*.28)}
  let mix=dt>1||still?1:1-Math.exp(-5.8*dt)
  let q=zoom*clamp(1.67/cam.aspect,1,1.55),narrow=cam.aspect<1
- if(pk){
- cam.fov=narrow?49:28;cam.position.set(narrow?25:30.2,2.37,0)
- cam.lookAt(52.5,-.04,0);cx=46;cz=0
+ if(hero){
+  const theta=hero.ang-.46+.43*elapsed,r=narrow?3.08:2.65-.21*elapsed
+  cx=hero.x;cz=hero.z
+  cam.fov=narrow?36:32
+  cam.position.set(cx+r*Math.sin(theta),1.21+.09*elapsed,cz+r*Math.cos(theta))
+  cam.lookAt(cx,1.48,cz)
+ }else if(pk){
+ cam.fov=narrow?49:24;cam.position.set(narrow?25:30.9,2.14,-.42)
+ cam.lookAt(52.5,-.26,0);cx=46;cz=0
  }else{
  cx+=(clamp(b.x*.92+active.x*.08+b.vx*.135,-48,48)-cx)*mix
  cz+=(clamp(b.z*.94+active.z*.06+b.vz*.12,-31,31)-cz)*mix
  if(zoom===2){
- cam.fov=narrow?70:57
- let dir=active.side?-1:1;cam.position.set(cx-dir*(narrow?13:9),cx*dir< -37?7:4.4,cz-dir*2.42)
- cam.lookAt(cx+dir*6,1,cz+dir*.8)
+ cam.fov=narrow?64:48
+ let dir=active.side?-1:1;cam.position.set(cx-dir*(narrow?10.5:6.6),cx*dir< -37?5:2.75,cz-dir*1.53)
+ cam.lookAt(cx+dir*5,.94,cz+dir*.53)
  }else{
- cam.fov=narrow?50:31
- cam.position.set(cx*.69,20.7*q,cz*.88+51*q);cam.lookAt(cx,.82,cz-1.25)}
+ cam.fov=narrow?50:27
+ cam.position.set(cx*.69,19.1*q,cz*.88+48*q);cam.lookAt(cx,.82,cz-1.25)}
  }
  cam.updateProjectionMatrix()
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
- lighting(cam,weather,dt,zoom===2&&!pk,active.side);ren.render(scene,cam)
+ lighting(cam,weather,dt,zoom===2&&!pk,active.side,!!hero);ren.render(scene,cam)
+ render.celebration=!!hero
  project.set(active.x,2.13,active.z).project(cam);if(project.z>1)project.y=5
  return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  }
  const marker=new T.Vector3()
  render.project=p=>{
+ if(render.celebration)return
  marker.set(p.x,2.06,p.z).project(cam)
  if(Math.abs(marker.x)>.98||Math.abs(marker.y)>.95||marker.z>1)return
  return [(marker.x+1)*innerWidth/2,(1-marker.y)*innerHeight/2]

@@ -1,0 +1,64 @@
+import * as T from 'three'
+import {buildTeam} from './eleven.js'
+import {cadence} from './motion.js'
+import {looks} from './looks.js'
+
+let studio
+function makeStudio(roster,images){
+ const ren=new T.WebGLRenderer({antialias:true,alpha:true})
+ ren.setClearColor(0,0);ren.setPixelRatio(Math.min(2,devicePixelRatio))
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(29,1,.02,15)
+ const light=(x,y,z,color,power)=>{
+  const l=new T.DirectionalLight(color,power);l.position.set(x,y,z);scene.add(l)
+ }
+ scene.add(new T.HemisphereLight(0xfff5ef,0x91a9bf,1.32))
+ light(-3,4,4,0xfff2d9,1.93);light(3,1,-3,0x98cbff,3.4);light(-3,2,-4,0xffd694,2.5)
+ const make=(g,m)=>{let obj=new T.Mesh(g,m);scene.add(obj);return obj}
+ const tex=(w,h,fn)=>{
+  let cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'))
+  let map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map
+ }
+ const dark=new T.MeshBasicMaterial({visible:false})
+ const p={preview:true,side:0,x:0,z:0,kick:0,dive:0,slide:0,ang:0,phase:0,vx:0,vz:0}
+ const draw=buildTeam({make,tex,dark,people:[p],scene,flat:()=>new T.Object3D(),roster,images})
+ return {ren,cam,draw,scene,p}
+}
+export function showPlayer(el,player,roster,images){
+ try{studio??=makeStudio(roster,images)}catch{
+  el.textContent='Aperçu 3D indisponible. Active WebGL dans ton navigateur.';return
+ }
+ const {ren,cam,draw,scene,p}=studio
+ const canvas=ren.domElement
+ el.append(canvas)
+ const ht=looks[player.id].height
+ Object.assign(p,{id:player.id,no:player.no,slot:player.role==='GB'?0:1,phase:0})
+ let angle=.08,previous,last=0,action=0,elapsed=0
+ function turn(d){angle+=d}
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);previous=e.clientX}
+ el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId)){turn((e.clientX-previous)*.014);previous=e.clientX}}
+ el.closest('.studio').querySelectorAll('[data-pose]').forEach(btn=>btn.onclick=()=>{
+  action=+btn.dataset.pose
+  el.closest('.studio').querySelectorAll('[data-pose]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))
+  angle=action===1?Math.PI:action===2?1.02:.08
+ })
+ function frame(t){
+  if(!el.isConnected)return
+  requestAnimationFrame(frame)
+  if(t-last<32)return
+  let dt=Math.min(.064,(t-last)/1000);last=t;elapsed+=dt
+  const w=el.clientWidth,h=el.clientHeight
+  if(!w||!h)return
+  if(canvas.style.width!==w+'px'||canvas.style.height!==h+'px'){
+   ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()
+  }
+  const running=action===2
+  p.ang=angle+.068*Math.sin(.92*elapsed)
+  const speed=running?7.7:0
+  p.vx=speed*Math.sin(p.ang);p.vz=speed*Math.cos(p.ang);p.phase+=dt*cadence(speed)
+  cam.position.set(0,(running?1.09:1.59)*ht,(running?4.37:Math.max(1.58,1.58/cam.aspect))*ht)
+  cam.lookAt(0,(running?.91:1.456)*ht,0)
+  draw([p],null,dt,{x:Math.sin(p.ang),z:Math.cos(p.ang)},true)
+  ren.render(scene,cam)
+ }
+ requestAnimationFrame(frame)
+}

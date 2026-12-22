@@ -1,3 +1,4 @@
+import {strength} from './power.js'
 // Five rounds, followed by paired sudden death attempts.
 export function setupPK(m){
  m.pk={turn:0,scores:[[],[]],stage:'aim'}
@@ -11,12 +12,14 @@ function place(m){
  Object.assign(d.keeper,{x:52.1,z:0,ang:-Math.PI/2,vx:0,vz:0,lift:0,dive:0,kick:0})
  Object.assign(m.b,{x:41.5,z:0,y:.205,vx:0,vz:0,vy:0})
 }
-export function pick(m,dir,high){
+export function pick(m,dir,high,power){
  let d=m.pk;if(d.stage!=='aim')return
  let ai=Math.floor(Math.random()*3)-1
  d.aim=d.turn%2?ai:dir;d.jump=d.turn%2?dir:ai;d.high=d.turn%2?Math.random()<.45:high
  d.stage='run';d.time=0;d.target=d.aim*(2.35+Math.random()*.84)+(Math.random()-.5)*.36
- d.height=d.high?1.91:.62
+ const q=d.turn%2?.55:strength(power)
+ d.flight=11/(17+17*q)
+ d.height=(d.high?1.66:.4)+.53*q
 }
 export function advancePK(m,dt){
  let d=m.pk,b=m.b,s=d.kicker,k=d.keeper,side=d.turn%2
@@ -24,22 +27,22 @@ export function advancePK(m,dt){
  d.time+=dt
  if(d.stage==='run'){
  let t=Math.min(1,d.time/.62);s.x=38.9+2.07*t;s.z=-.79+.67*t;s.vx=3.4;s.phase+=dt*10;s.ang=1.3+t*.22
- if(t>=1){d.time=0;d.stage='kick';s.vx=0;s.kick=1;b.vx=25;b.vz=d.target/.44;m.fx('shot')}
+ if(t>=1){d.time=0;d.stage='kick';s.vx=0;s.kick=1;b.vx=11/d.flight;b.vz=d.target/d.flight;m.fx('shot')}
  return
  }
  s.kick=Math.max(0,s.kick-2.25*dt)
- let t=Math.min(1,d.time/.44)
- k.dive=-d.jump*Math.sin(t*1.48);k.z=d.jump*t*1.72;k.lift=d.high?Math.abs(k.dive)*.82:0
+ let t=Math.min(1,d.time/d.flight)
+ k.dive=-d.jump*Math.sin(Math.min(1,d.time/.44)*1.48);k.z=d.jump*Math.min(1,d.time/.44)*1.72;k.lift=d.high?Math.abs(k.dive)*.82:0
  if(d.stage==='kick'){
  b.x=41.5+t*11;b.z=t*d.target;b.y=.2+(d.height-.2)*t+.88*t*(1-t)
  if(t<1)return
- let save=d.aim===d.jump&&(!d.aim||Math.abs(d.target)<(d.high?2.84:3.06))
+ let save=d.aim===d.jump&&(!d.aim||Math.abs(d.target)<(d.high?2.84:3.06)+1.75*(d.flight-.44))
  d.win=!save;d.scores[side].push(!save);m.stats[side].shots++
  if(!save)m.stats[side].goals++
  d.stage='result';d.msg=save?'Arrêt !':side?'But des Rouges':'But de '+s.name+' !'
  m.fx(save?'save':'goal')
  }else{
- let u=d.time-.44
+ let u=d.time-d.flight
  if(d.win)d.net=u
  b.x=52.5+(d.win?1.72:-3.5)*Math.min(1,u*6);b.y=Math.max(.2,d.height-4.91*u*u)
  if(u>1.7){

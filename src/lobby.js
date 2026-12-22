@@ -87,7 +87,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
    const m=getMatch(),h=m.humans[i],data=input(obj.v)
    if(!h||!data)return
    Object.assign(h,data,{seen:performance.now()})
-   if(data.key)m.control(i,data.key,data.move)
+   if(data.key)m.control(i,data.key,data.move,data.power)
    return
   }
   if(obj.t==='start'&&(!r.started||getMatch()?.over)){
@@ -122,13 +122,13 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(m.interval)m.second()
   paused=false;clear();refresh(true);frame();room.broadcast({t:'resume'})
  }
- function send(key,move,run,press){
+ function send(key,move,run,press,power=.55){
   if(!room?.started||paused)return
   const m=getMatch()
   if(room.host){
    Object.assign(m.humans[0],{move,run,press})
-   if(key)m.control(0,key,move)
-  }else room.broadcast({t:'input',v:[...move,+run,+press,commands.indexOf(key)]})
+   if(key)m.control(0,key,move,power)
+  }else room.broadcast({t:'input',v:[...move,+run,+press,commands.indexOf(key),power]})
   lastInput=performance.now()
  }
  function tick(t,dt,move,run,press){

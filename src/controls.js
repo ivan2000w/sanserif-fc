@@ -10,7 +10,7 @@ const rows=[
 ]
 export const guideHTML=`
  <div class="bar"><div><small>Sanserif FC</small><h2>Commandes</h2></div><button id="back">Retour</button></div>
- <p>Le triangle doré indique ton joueur. La première action s’applique en attaque, la seconde en défense. Maintiens la touche pour presser ou sprinter.</p>
+ <p>Le triangle doré indique ton joueur. La première action s’applique en attaque, la seconde en défense. Maintiens la touche pour presser ou sprinter.</p><p><b>Puissance</b> · Maintiens puis relâche pour passer ou tirer. La jauge atteint 100 % en 0,85 s. Un appui bref suffit pour une passe courte. Charge davantage pour frapper fort, allonger un lob ou lancer un appel en profondeur. Même principe sur manette, écran tactile et penalty.</p>
  <div class="keyGrid"><strong>Action</strong><strong>Clavier</strong><strong>PS4 / PS5</strong><strong>Xbox</strong>${rows.flatMap(row=>row.map((s,i)=>i?'<kbd>'+s+'</kbd>':'<span>'+s+'</span>')).join('')}</div>
  <div class="pairbox"><small id="padInfo">Manette · en attente</small><p>Branche la manette en USB ou associe-la en Bluetooth dans les réglages de ton appareil. Sur PS4, manette éteinte, maintiens SHARE + PS jusqu’au clignotement puis sélectionne Wireless Controller. Reviens ici et appuie sur une touche pour tester.</p>
  <div id="testpad" aria-live="polite"></div></div>
