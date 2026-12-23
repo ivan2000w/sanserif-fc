@@ -110,7 +110,7 @@ function guide(){modal(guideHTML,'guide');bind('back',close)}
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
  for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['sound','Son du match',{1:'Activé',0:'Coupé'}]]){
  html+='<label class="line">'+name+'<select id="'+id+'">'+Object.entries(choices).map(([v,l])=>'<option value="'+v+'" '+(+v===opts[id]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'}
- modal(html+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div>','setup')
+ modal(html+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div><small class="credit">Tête d’Ivan Weiss d’après un modèle créé avec Meshy, CC BY 4.0</small>','setup')
  bind('chooseSong',()=>$('songFile').click())
  const commitMusic=anthem.configure($('modal'),()=>{unlock();return sound})
  bind('keep',async()=>{
