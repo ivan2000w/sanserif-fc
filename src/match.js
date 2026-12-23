@@ -8,9 +8,8 @@ import {setCorner,holdCorner,cornerTarget} from './corner.js'
 import {rebound,parry,firstTime,finish} from './rebound.js'
 import {rivals} from './cup.js'
 import {tales} from './tales.js'
+import {formations,readTactic} from './formations.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
-export const formation=[[-49,0],[-30,-23],[-34,-8],[-34,8],[-30,23],[-16,-8],[-16,8],[1,-22],[3,0],[1,22],[12,0]]
-export const positions=['GB','DG','DC','DC','DD','MDC','MDC','AG','MOC','AD','BU']
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&D(p,q)<best){best=D(p,q);out=q}return out}
 export class Match{
@@ -18,21 +17,31 @@ export class Match{
  this.rival=opts.rival||rivals.rouges;this.marks=new Map();this.celebrations=choices;this.opts=opts;this.fx=fx;this.squad=squad
  this.p=[];this.b={x:0,y:.2,z:0,vx:0,vz:0,vy:0};this.half=1;this.elapsed=0;this.stats=[0,1].map(()=>({goals:0,passes:0,tries:0,shots:0,steals:0,time:0}));this.log=[]
  for(let i=0;i<22;i++){let slot=i%11,side=+(i>10),q={slot,side,slide:0,dive:0,phase:i,ang:0,kick:0,tired:0,block:0}
- if(side)Object.assign(q,{tale:tales[slot],name:tales[slot].name,no:tales[slot].no,id:i+6})
  this.p.push(q)}
+ const [blue,red]=[0,1].map(i=>readTactic(opts.tactics?.[i]))
+ this.shapes=[];this.shape(0,blue.formation);this.shape(1,red.formation)
+ // Any fairy-tale character can play in any position.
+ this.cast=red.cast;red.cast.forEach((n,slot)=>Object.assign(this.p[11+slot],{cast:n,tale:tales[n],name:tales[n].name,no:tales[n].no,id:n+17}))
  this.lineup();this.teams=[this.p.slice(0,11),this.p.slice(11)];this.start(0)
  }
  lineup(){this.squad.slice(0,11).forEach((o,j)=>Object.assign(this.p[j],{id:o.id,no:o.no,name:o.name}))}
+ // The post says where a player belongs. It can change during a match.
+ shape(side,key){
+ this.shapes[side]=key
+ formations[key].spots.forEach((post,slot)=>this.p[side*11+slot].post=post)
+ }
  dir(side){return (side?-1:1)*(this.half===2?-1:1)}
  attackingSide(x){return Math.sign(x)===this.dir(0)?0:1}
  start(side){
  this.support=null;this.corner=null;this.setup=null
  resetPress(this)
  this.throwIn=null;this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
- for(let p of this.p){delete p.throwPhase;delete p.volley;let [x,z]=formation[p.slot],dir=this.dir(p.side)
+ for(let p of this.p){delete p.throwPhase;delete p.volley;let {x,z}=p.post,dir=this.dir(p.side)
  Object.assign(p,{x:dir*(!p.slot?-50.5:p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
- if(p.slot===8&&p.side===side){p.x=-5*dir;p.z=3*dir}}
- this.teams[1-side][8].z=4*this.dir(side);this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24*this.dir(side);this.follow();this.b.x=this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
+ if(p.side===side&&p.slot===formations[this.shapes[side]].second){p.x=-5*dir;p.z=(z<0?-3:3)*dir}
+ // Leave the centre circle open in front of the kick-off.
+ if(p.side!==side&&p.slot&&p.post.line===3&&Math.abs(z)<4&&p.slot!==10)p.z=-4*dir}
+ this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24*this.dir(side);this.follow();this.b.x=this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
  }
  // Per-player events for the man of the match. Substitutes keep their own.
  mark(p,key){
@@ -215,21 +224,20 @@ export class Match{
  this.walk(p,land?land.x:b.x+b.vx*.18,land?land.z:b.z+b.vz*.18,8.1*g,dt);return}
  if(!attack){
  // Collapse towards the ball and keep a central route to goal covered.
- const depth=dir*b.x,back=p.slot<5,mid=p.slot===5||p.slot===6
+ const depth=dir*b.x,back=p.post.line===1
  const line=range(depth-15,-46.5,-3)
  const width=back ? .76 : .73
- const offset=back?(p.slot===1||p.slot===4?2:0):mid?9:p.slot===10?25:18
- const x=dir*range(line+offset,-47,45)
- const z=range(formation[p.slot][1]*dir*width+b.z*(back ? .33 : .48),-31,31)
+ const x=dir*range(line+p.post.drop,-47,45)
+ const z=range(p.post.z*dir*width+b.z*(back ? .33 : .48),-31,31)
  const recover=dir*(p.x-b.x)>0
  this.walk(p,x,z,(recover?8.24:6.67)+(g-1)*3.7,dt)
  return
  }
  if(supportRun(this,p,dt))return
- let [,z]=formation[p.slot],depth=b.x*dir,anchor=[0,-23,-30,-30,-23,-7,-7,8,9,8,18][p.slot]
- let tx=anchor+depth*(p.slot<5?.53:.77)
- if(p.slot>6)tx=Math.max(tx,depth+5+(p.slot===10?7:0))
- if(depth>30&&p.slot>6)z*=.57
+ let {z,anchor,push,line}=p.post,depth=b.x*dir
+ let tx=anchor+depth*(line===1?.53:.77)
+ if(push!==undefined)tx=Math.max(tx,depth+push)
+ if(depth>30&&push!==undefined)z*=.57
  this.walk(p,dir*range(tx,-48,47),range(z*dir+b.z*.24,-30,30),6.6*g,dt)
  }
  stop(msg,side,x,z,type='restart'){

@@ -9,7 +9,8 @@ import {controller as readPad,guideHTML} from './controls.js'
 import ROSTERS from './roster.json'
 const GSphotos=ROSTERS.map(p=>'portraits/'+p.id+'.webp')
 import {setupPK,pick,advancePK} from './penalties.js'
-import{Match,positions}from'./match.js'
+import{Match}from'./match.js'
+import {formations,standard,spotsOf,refit,readTactic} from './formations.js'
 import{view}from'./scene.js'
 import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance} from './cup.js'
 import {Replay} from './replay.js'
@@ -18,6 +19,10 @@ import {tales} from './tales.js'
 import {atmosphere} from './atmosphere.js'
 const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:1,zoom:1,weather:0,sound:1,voice:1,replay:1}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
+// Two sides can be set up: the club squad, and the fairy-tale eleven for
+// whoever captains it online.
+const tactic={formation:standard}
+let reds=readTactic()
 const storageId='sfc-online-1',cupId='sfc-cup-1'
 const replay=new Replay()
 let cup=readCup(null),cupMatch=false
@@ -36,9 +41,10 @@ try{
  for(let p of def)if(!valid.has(p.id))group.push({...p,no:null})
  for(let p of group)if(!p.no){let n=def[p.id].no;if(used.has(n)){n=1;while(used.has(n))n++}p.no=n;used.add(n)}
  roster=group
+ tactic.formation=readTactic(old).formation;reds=readTactic(old.reds)
  }
 }catch{}
-function save(){try{localStorage.setItem(storageId,JSON.stringify({opts,pics,numbers:roster.map(({id,no})=>({id,no}))}))}catch{}summary()}
+function save(){try{localStorage.setItem(storageId,JSON.stringify({opts,pics,numbers:roster.map(({id,no})=>({id,no})),formation:tactic.formation,reds}))}catch{}summary()}
 const talePhoto=t=>'portraits/'+t.key+'.webp'
 function portrait(p){return pics[p.id]||GSphotos[p.id]}
 // Warm the portrait cache before kick-off so a player switch doesn't show an empty badge.
@@ -58,14 +64,14 @@ function badgePhoto(p,[x,y,width]){
 const taleFace=t=>'<img class="headshot" src="'+talePhoto(t)+'" alt="" style="--left:50%;--width:100%;--up:0%">'
 function updatePanel(a){
  if(a.tale){
-  $('control').innerHTML='<div class="badge">'+taleFace(a.tale)+'</div><div><strong><b>'+a.no+'</b>'+a.name+'</strong><div class="under">'+positions[a.slot]+' · '+match.rival.name.toUpperCase()+'</div></div>'
+  $('control').innerHTML='<div class="badge">'+taleFace(a.tale)+'</div><div><strong><b>'+a.no+'</b>'+a.name+'</strong><div class="under">'+a.post.pos+' · '+match.rival.name.toUpperCase()+'</div></div>'
   return
  }
  const p=def[a.id],weiss=p.id===13
  // Crop the original club portrait around the face, including off-centre profiles.
  const crop=badgeCrops[p.id]
  const icon=crop&&!pics[p.id]?badgePhoto(p,crop):face(p)
- $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+positions[a.slot]+' · '+label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD</div></div>'}
+ $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+a.post.pos+' · '+label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD</div></div>'}
 function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" style="--left:'+(p.id===26?'54':'50')+'%;--width:'+(p.id===26?210:p.id===30?132:142)+'%;--up:'+(p.id===30?-14:p.id===6?-7:p.id===19?-12:p.id===14?-6:p.id===11?-8:-2)+'%">'}
 
 const levels={.84:'Détente',1:'Standard',1.16:'Intense'}
@@ -121,7 +127,7 @@ function profile(id){
  let left='<div class="listHead"><select aria-label="Trier les joueurs" id="sort">'+options.map(([k,v])=>'<option value="'+k+'" '+(k===orderMode?'selected':'')+'>'+v+'</option>').join('')+'</select><select aria-label="Filtrer par poste" id="filter">'+[['','Tous'],['GB','GB'],['DEF','Déf.'],['MIL','Mil.'],['ATT','Att.']].map(([k,v])=>'<option value="'+k+'" '+(k===filter?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="players">'+ordered.map(row).join('')+'</div>'
  const metrics=[['Sur la feuille',p.sheets],['Titularisations',p.starts],['Buts',p.goals],['Passes décisives',p.assists],['Clean sheets',p.clean],['Homme du match',p.mvp]]
  let mast='<div class="mast"><img src="'+portrait(p)+'" alt="'+p.full+'"><div class="bio"><small>'+roleName[p.role]+'</small><h2>'+p.full+'</h2><div class="number">N° '+num(p)+' &nbsp; · &nbsp; '+p.role+'</div></div></div>'
- let card='<div class="studioMast">'+mast+'<button id="view3d">Voir en 3D ↗</button></div>'+'<div class="slot"><span>Jeu &nbsp; · &nbsp; N° '+num(p)+' &nbsp; · &nbsp; '+(index<11?'Titulaire '+positions[index]:'Réserve')+'</span><button id="choose">'+(sel>=0&&sel!==index?'Permuter':index<11?'Changer de poste':'Placer dans le onze')+'</button></div>'
+ let card='<div class="studioMast">'+mast+'<button id="view3d">Voir en 3D ↗</button></div>'+'<div class="slot"><span>Jeu &nbsp; · &nbsp; N° '+num(p)+' &nbsp; · &nbsp; '+(index<11?'Titulaire '+spotsOf(tactic.formation)[index].pos:'Réserve')+'</span><button id="choose">'+(sel>=0&&sel!==index?'Permuter':index<11?'Changer de poste':'Placer dans le onze')+'</button></div>'
  card+='<div class="metrics">'+metrics.map(([l,v])=>'<div><strong>'+v+'</strong><br>'+l+'</div>').join('')+'</div>'
  card+='<p class="mini">Cartons jaunes &nbsp; '+p.cards.split('/')[0]+' &nbsp; · &nbsp; Cartons rouges &nbsp; '+p.cards.split('/')[1]+'</p>'
  let note='Les matchs simulés ne modifient pas les statistiques de saison.'
@@ -156,26 +162,81 @@ function showStudio(id){
  bind('prev',()=>changePlayer(-1));bind('next',()=>changePlayer(1))
  showPlayer($('model'),player,def)
 }
+// `prep` is set when a match comes next.
+let prep=null,base=null
+const squadSide=()=>!prep?.side
+const shapeOf=()=>squadSide()?tactic.formation:reds.formation
+const starters=()=>squadSide()?roster.slice(0,11).map(p=>p.id):reds.cast
+function setStarters(ids){
+ if(!squadSide()){reds.cast=[...ids];return}
+ const old=roster.slice(0,11)
+ roster.splice(0,11,...ids.map(id=>old.find(p=>p.id===id)))
+}
+function lineupChanged(){
+ save();prep?.changed?.()
+ if(match&&!online.playing){match.shape(0,tactic.formation);match.lineup();lastPlayer=-1}
+}
+// Browsing formations always starts from the last eleven chosen by hand, so
+// coming back to a formation brings back the same places.
+function setFormation(key){
+ base??={formation:shapeOf(),ids:starters().slice()}
+ setStarters(refit(base.formation,key).map(slot=>base.ids[slot]))
+ if(squadSide())tactic.formation=key;else reds.formation=key
+ sel=-1;lineupChanged()
+}
 function swap(i){
  if(sel<0)sel=i
- else{[roster[i],roster[sel]]=[roster[sel],roster[i]];sel=-1;save();match?.lineup()}
+ else if(sel===i)sel=-1
+ else{
+  const list=squadSide()?roster:reds.cast
+  ;[list[i],list[sel]]=[list[sel],list[i]];sel=-1;base=null;lineupChanged()
+ }
+}
+function prepare(next){prep=next;sel=-1;base=null;board=true;filter='';showRoster()}
+// Before a solo or cup match. The last choice is kept, so one press starts.
+function beforeMatch(inCup=false){
+ prepare({side:0,title:inCup?'Coupe &nbsp; / &nbsp; '+rounds[cup.round].name+' contre '+rivals[rounds[cup.round].rival].name:'Avant le match',cta:'Coup d’envoi',
+  go:()=>play(false,null,null,inCup),back:inCup?showCup:home})
+}
+function dots(key){
+ return '<svg viewBox="0 0 40 44" aria-hidden="true">'+spotsOf(key).map(({board:[x,y]})=>'<circle cx="'+(3+x*.34)+'" cy="'+(1+y*.43)+'" r="2.5"/>').join('')+'</svg>'
 }
 function showRoster(){
- if(state==='roster'){tabScroll=$('reserve').scrollTop;scrollTop=$('modal').scrollTop}
+ if(state==='roster'){tabScroll=$('reserve')?.scrollTop||0;scrollTop=$('modal').scrollTop}
  if(!['roster','profile'].includes(state)){tabScroll=0;scrollTop=0}
- const fieldXY=[[50,90],[13,71],[37,71],[63,71],[87,71],[33,52],[67,52],[14,32],[50,32],[86,32],[50,11]]
+ const ours=squadSide(),key=shapeOf(),spots=spotsOf(key),focus=document.activeElement?.dataset
  function row(p,i){
- return '<div class="poolrow '+(sel===i?'chosen':'')+'"><button class="inspect" aria-label="Fiche de '+p.full+'" data-profile="'+i+'">'+avatar(p)+'</button><button class="select" data-s="'+i+'"><div><strong>'+p.full+'</strong><small>'+(positions[i]||p.role)+' · '+statsLabel(p)+'</small></div><b>'+num(p)+'</b></button>'+(board?'<button title="Fiche de saison" data-profile="'+i+'">›</button>':'<input aria-label="Numéro de '+p.name+'" maxlength="2" inputmode="numeric" value="'+p.no+'" data-n="'+i+'"><button data-photo="'+i+'" title="Personnaliser la photo">+</button>')+'</div>'
+ return '<div class="poolrow '+(sel===i?'chosen':'')+'"><button class="inspect" aria-label="Fiche de '+p.full+'" data-profile="'+i+'">'+avatar(p)+'</button><button class="select" data-s="'+i+'"><div><strong>'+p.full+'</strong><small>'+(spots[i]?.pos||p.role)+' · '+statsLabel(p)+'</small></div><b>'+num(p)+'</b></button>'+(board?'<button title="Fiche de saison" data-profile="'+i+'">›</button>':'<input aria-label="Numéro de '+p.name+'" maxlength="2" inputmode="numeric" value="'+p.no+'" data-n="'+i+'"><button data-photo="'+i+'" title="Personnaliser la photo">+</button>')+'</div>'
  }
- let rows=roster.map(row)
- let field='<div class="formation"><svg viewBox="0 0 400 440" preserveAspectRatio="none"><g fill="none" stroke="white" opacity=".5" stroke-width="1.4"><path d="M1 1H399V439H1ZM1 220H399M95 1V72H305V1M95 439V368H305V439M152 1V27H248V1M152 439V413H248V439"/><circle cx="200" cy="220" r="48"/></g></svg>'+roster.slice(0,11).map((p,i)=>'<button class="guy '+(sel===i?'on':'')+'" title="'+p.full+' · '+positions[i]+'" style="left:'+fieldXY[i][0]+'%;top:'+fieldXY[i][1]+'%" data-s="'+i+'">'+avatar(p)+'<span>'+p.name+'</span></button>').join('')+'</div>'
- const curr=roster[sel]
- let prompt=curr?curr.full+' · Sélectionne le joueur à échanger.':'Sélectionne deux noms pour les permuter. Ouvre une fiche avec le portrait de la liste.'
- modal('<div class="bar"><div><small>4-2-3-1 &nbsp; / &nbsp; 32 joueurs</small><h2>Effectif</h2></div><button id="back">Terminé</button></div><div class="toolbar"><button id="toggle">'+(board?'Numéros et photos':'Voir le 4-2-3-1')+'</button><button id="openCard">Fiche '+(curr?'· '+curr.name:'de saison')+'</button><button id="reset">Compo initiale</button></div><p id="prompt">'+prompt+'</p><div class="rostergrid"><div>'+(board?field:'<div class="pool">'+rows.slice(0,11).join('')+'</div>')+'</div><div><small>Réserve &nbsp; / &nbsp; 21 joueurs</small><div class="pool" id="reserve">'+rows.slice(11).join('')+'</div></div></div><p class="mini">'+(board?'Les postes du onze correspondent à la composition. Les fiches indiquent le poste habituel et les chiffres de la saison.':'Numéros provisoires en jaune. Tous les numéros sont modifiables. Le bouton + remplace le portrait sur cet appareil.')+'</p><input type="file" id="photo" accept="image/*" hidden>','roster')
- $('reserve').scrollTop=tabScroll;$('modal').scrollTop=scrollTop
+ const people=ours?roster.slice(0,11).map(p=>({name:p.name,full:p.full,face:avatar(p)})):reds.cast.map(n=>({name:tales[n].short||tales[n].name,full:tales[n].name,face:'<div class="avatar">'+taleFace(tales[n])+'</div>'}))
+ let field='<div class="formation"><svg viewBox="0 0 400 440" preserveAspectRatio="none"><g fill="none" stroke="white" opacity=".5" stroke-width="1.4"><path d="M1 1H399V439H1ZM1 220H399M95 1V72H305V1M95 439V368H305V439M152 1V27H248V1M152 439V413H248V439"/><circle cx="200" cy="220" r="48"/></g></svg>'+people.map((p,i)=>'<button class="guy '+(sel===i?'on':'')+'" aria-pressed="'+(sel===i)+'" aria-label="'+p.full+', '+spots[i].pos+'" style="left:'+spots[i].board[0]+'%;top:'+spots[i].board[1]+'%" data-s="'+i+'">'+p.face+'<em>'+spots[i].pos+'</em><span>'+p.name+'</span></button>').join('')+'</div>'
+ const curr=sel<0?null:ours?roster[sel]:tales[reds.cast[sel]]
+ const prompt=curr?(curr.full||curr.name)+' · '+(ours?'Touche le joueur à échanger, sur le terrain ou en réserve.':'Touche le joueur à échanger.'):
+  ours?'Touche deux joueurs pour les échanger, titulaires ou en réserve.':'Touche deux personnages pour échanger leurs places.'
+ const chips='<div class="shapes" role="group" aria-label="Formation">'+Object.keys(formations).map(k=>'<button data-shape="'+k+'" aria-pressed="'+(k===key)+'">'+dots(k)+k+'</button>').join('')+'</div><div class="shapeNote"><p>'+formations[key].note+'</p>'+(prep?'<button id="reset">Compo initiale</button>':'')+'</div>'
+ const tools=ours&&!prep?'<div class="toolbar"><button id="toggle">'+(board?'Numéros et photos':'Voir le terrain')+'</button><button id="openCard">Fiche '+(curr?'· '+curr.name:'de saison')+'</button><button id="reset">Compo initiale</button></div>':''
+ const rows=ours?roster.map(row):[]
+ const pool=ours?'<div><small>Réserve &nbsp; / &nbsp; 21 joueurs</small><div class="pool" id="reserve">'+rows.slice(11).join('')+'</div></div>':''
+ const note=prep?'':'<p class="mini">'+(board?'Les postes du onze correspondent à la composition. Les fiches indiquent le poste habituel et les chiffres de la saison.':'Numéros provisoires en jaune. Tous les numéros sont modifiables. Le bouton + remplace le portrait sur cet appareil.')+'</p>'
+ modal('<div class="bar"><div><small>'+(prep?prep.title:key+' &nbsp; / &nbsp; 32 joueurs')+'</small><h2>'+(prep?'Compo':'Effectif')+'</h2></div><div class="barButtons"><button id="back">'+(prep?'Retour':'Terminé')+'</button>'+(prep?'<button id="contTop" class="go">'+prep.cta+'</button>':'')+'</div></div>'+chips+tools+'<p id="prompt" role="status">'+prompt+'</p><div class="rostergrid '+(ours?'':'alone')+'"><div>'+(board||!ours?field:'<div class="pool">'+rows.slice(0,11).join('')+'</div>')+'</div>'+pool+'</div>'+note+(prep?'<div class="actions"><button id="cont" class="go">'+prep.cta+' <i>→</i></button></div>':'')+'<input type="file" id="photo" accept="image/*" hidden>','roster')
+ if(ours)$('reserve').scrollTop=tabScroll
+ $('modal').scrollTop=scrollTop
+ const strip=document.querySelector('.shapes'),chip=strip.querySelector('[aria-pressed=true]')
+ strip.scrollLeft=chip.offsetLeft-(strip.clientWidth-chip.offsetWidth)/2
+ // Each change redraws the screen. Keyboard focus stays on the same item.
+ const again=focus?.s!==undefined?'.rostergrid [data-s="'+focus.s+'"]':focus?.shape?'[data-shape="'+focus.shape+'"]':prep?'#cont':''
+ if(again)document.querySelector(again)?.focus({preventScroll:true})
  let open=i=>{tabScroll=$('reserve').scrollTop;scrollTop=$('modal').scrollTop;fromCard='roster';filter='';profile(roster[i].id)}
- bind('back',restore);bind('toggle',()=>{board=!board;showRoster()});bind('openCard',()=>open(sel>=0?sel:10))
- bind('reset',()=>{roster.splice(0,roster.length,...structuredClone(def));sel=-1;save();match?.lineup();showRoster()})
+ bind('back',prep?prep.back:restore)
+ $('modal').classList.toggle('prep',!!prep)
+ if(prep){bind('cont',prep.go);bind('contTop',prep.go)}
+ if($('toggle'))bind('toggle',()=>{board=!board;showRoster()})
+ if($('openCard'))bind('openCard',()=>open(sel>=0?sel:10))
+ bind('reset',()=>{
+  if(ours){roster.splice(0,roster.length,...structuredClone(def));tactic.formation=standard}else reds=readTactic()
+  sel=-1;base=null;lineupChanged();showRoster()
+ })
+ document.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>{setFormation(b.dataset.shape);showRoster()})
  document.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>open(+b.dataset.profile))
  document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{swap(+b.dataset.s);showRoster()})
  document.querySelectorAll('[data-n]').forEach(el=>{const p=roster[+el.dataset.n];if(!known(p))el.className='temp';el.onchange=()=>{let no=+el.value
@@ -190,7 +251,7 @@ function showRoster(){
 function fullTime(){
  const score=finalScore(match),[a,b]=score.goals,draw=!score.pens&&a===b
  const wasCup=cupMatch,round=cup.round
- let note='',next='Rejouer',go=()=>play(!!match.pk&&!match.regular)
+ let note='',next='Rejouer',go=match.pk&&!match.regular?()=>play(true):()=>beforeMatch()
  if(wasCup){
   if(draw){note='Match nul. La place se joue aux tirs au but.';next='Tirs au but';go=shootout}
   else{
@@ -202,7 +263,7 @@ function fullTime(){
    note={out:'Éliminé en '+rounds[match.round].name.toLowerCase()+'. La coupe recommence au premier tour.',
     through:'Qualifié ! Prochain tour : '+rounds[cup.round].name.toLowerCase()+' contre '+rivals[rounds[cup.round].rival].name+'.',
     champion:'Sanserif FC remporte la coupe !'}[state]
-   next=state==='through'?'Tour suivant':'Voir la coupe';go=state==='through'?()=>play(false,null,null,true):showCup
+   next=state==='through'?'Tour suivant':'Voir la coupe';go=state==='through'?()=>beforeMatch(true):showCup
   }
  }
  const verdict=draw?'Match nul':(score.pens?score.pens[0]>score.pens[1]:a>b)?'Victoire !':'Défaite'
@@ -232,6 +293,7 @@ function shootout(){
 }
 function showCup(){
  before='home';if(match)home()
+ prep=null
  const row=(r,i)=>{
   const done=cup.results[i],now=i===cup.round
   return '<div class="round '+(now?'now':done?'done':'')+'"><i style="background:#'+rivals[r.rival].shirt.toString(16).padStart(6,'0')+'"></i><div><small>'+r.name+'</small><strong>'+rivals[r.rival].name+'</strong></div><b>'+(done?scoreText(done):now?'À jouer':'—')+'</b></div>'
@@ -239,7 +301,7 @@ function showCup(){
  modal('<div class="bar"><div><small>Trois tours &nbsp; / &nbsp; Match nul : tirs au but</small><h2>Coupe</h2></div><button id="back">Retour</button></div>'+rounds.map(row).join('')+
   '<p class="mini">La difficulté monte à chaque tour, à partir de celle de tes réglages. Une défaite et la coupe recommence.'+(cup.titles?' &nbsp; ★ '+label(cup.titles,'coupe gagnée','coupes gagnées'):'')+'</p>'+
   '<div class="actions"><button id="cont" class="go">Jouer : '+rounds[cup.round].name.toLowerCase()+' <i>→</i></button></div>','cup')
- bind('back',home);bind('cont',()=>play(false,null,null,true))
+ bind('back',home);bind('cont',()=>beforeMatch(true))
 }
 function pause(){if(online.playing){online.halt();return}hush()
  if(!match)return
@@ -255,7 +317,7 @@ function pause(){if(online.playing){online.halt();return}hush()
  if(match.interval)msg+='<p class="ends">Changement de côté &nbsp; · &nbsp; ← Sanserif FC &nbsp; &nbsp; '+match.rival.name+' →</p>'
  msg+=goalLines()
  modal(msg+'<div class="actions"><button id="cont" class="go">'+(match.interval?'Deuxième mi-temps':'Reprendre')+'</button>'+(match.pk?'':'<button id="sub">Effectif</button><button id="look">Fiches 26–27</button><button id="help">Commandes</button>')+'<button id="talk">'+talkLabel()+'</button><button id="quit">Accueil</button></div>','pause')
- if(!match.pk){bind('look',()=>{fromCard='pause';profile(match.active.id)});bind('sub',()=>{sel=-1;showRoster()});bind('help',guide)}
+ if(!match.pk){bind('look',()=>{fromCard='pause';profile(match.active.id)});bind('sub',()=>{prep=null;base=null;sel=-1;showRoster()});bind('help',guide)}
  bind('talk',()=>{opts.voice=+!opts.voice;save();if(!opts.voice)stadium.mute();$('talk').textContent=talkLabel()})
  bind('quit',home);bind('cont',()=>{if(match.interval){match.second();fx('start',opts.zoom===2?'2ᵉ mi-temps · Changement de côté · Attaque ↑':'2ᵉ mi-temps · Sanserif attaque vers la gauche ←')}resume()})
 }
@@ -270,12 +332,14 @@ function duelLayout(){
  $('kicklog').hidden=!match.pk
  if(match.pk)$('netRole').hidden=true
 }
-function play(pk=false,teams=null,config=null,inCup=false){
- cupMatch=inCup;replay.clear()
+function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
+ prep=null;cupMatch=inCup;replay.clear()
  try{sound??=new AudioContext();sound.resume().catch(()=>{})}catch{}
  const selection=config?config.ids.map(([id,no])=>({...def[id],no})):roster
- const settings=config?{...opts,weather:config.weather,seconds:config.seconds}:opts
- match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,inCup?cupSettings(cup,opts):opts,fx)
+ // Online, the host sends both formations with the kick-off.
+ const tactics=config?config.tactics:[{...tactic},rivalTactic]
+ const settings=config?{...opts,weather:config.weather,seconds:config.seconds,tactics}:{...opts,tactics}
+ match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,inCup?cupSettings(cup,settings):settings,fx)
  $('rival').textContent=match.rival.short
  if(config)match.celebrations=config.celebrations
  if(teams)match.active=match.humans[online.room.seat].p
@@ -313,10 +377,10 @@ let axes=[0,0],was=[],controller=false,playstation=false
  if(on(i)&&!was[i]){
  if(key==='Escape'){if(state==='netpause'&&online.host)online.continueGame();else if(state==='game')pause();else if(state==='pause'&&!match.over&&!match.interval)resume()}
  else if(state==='game')hit(key)
- else if(i===0&&state==='home')play()
+ else if(i===0&&state==='home')$('play').click()
  else if(i===0&&state==='netpause'&&online.host)online.continueGame()
  else if(i===0&&state==='online'&&$('startNet')&&!$('startNet').disabled)$('startNet').click()
- else if(i===0&&(state==='pause'||state==='cup'))$('cont').click()
+ else if(i===0&&(state==='pause'||state==='cup'||state==='roster'&&prep))$('cont').click()
  }else if(!on(i)&&was[i]){if(controller)release(key);else{keys.delete(key);meter.abort(key)}}
  was[i]=on(i)
  }
@@ -360,7 +424,7 @@ function release(key){
 }
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
- if(e.code==='Escape'){if(state==='studio')return $('back').click();if(state==='online')return online.leave();if(state==='netpause'){if(online.host)online.continueGame();return}if(state==='profile'){return backFromCard()}if(state==='game'){if(replay.playing)replay.stop();else pause()}else if(state==='pause'&&!match.interval&&!match.over)resume();else if(state!=='pause'&&state!=='home'){match?.lineup();close()}return}
+ if(e.code==='Escape'){if(state==='studio')return $('back').click();if(state==='online')return online.leave();if(state==='netpause'){if(online.host)online.continueGame();return}if(state==='profile'){return backFromCard()}if(state==='roster'&&prep)return prep.back();if(state==='game'){if(replay.playing)replay.stop();else pause()}else if(state==='pause'&&!match.interval&&!match.over)resume();else if(state!=='pause'&&state!=='home'){match?.lineup();close()}return}
  if(state==='game'){e.preventDefault();hit(e.code)}
 })
 window.addEventListener('keyup',e=>release(e.code))
@@ -401,7 +465,7 @@ if(document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches){
  $('full').hidden=false
  $('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'});p?.catch?.(()=>{})}
 }
-bind('play',()=>play());bind('cup',showCup);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
+bind('play',()=>{before='home';beforeMatch()});bind('cup',showCup);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';prep=null;base=null;sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
 function flatView(){
  let cv=document.createElement('canvas'),c=cv.getContext('2d');$('field').replaceChildren(cv)
  function render(b,a,dt,zoom){
@@ -468,7 +532,7 @@ function paint(dt){
   if(pos){el.style.transform='translate('+pos[0]+'px,'+pos[1]+'px) translate(-50%,-100%)';el.textContent='J'+(i+1);el.style.background=h.side?'#a12035':'#1b4567'}
  })
  }
- if(lastPlayer!==a.id||lastNo!==a.no||lastPos!==a.slot){lastPlayer=a.id;lastNo=a.no;lastPos=a.slot;updatePanel(a)}
+ if(lastPlayer!==a.id||lastNo!==a.no||lastPos!==a.post){lastPlayer=a.id;lastNo=a.no;lastPos=a.post;updatePanel(a)}
  let sec=Math.floor((m.half-1)*2700+2700*m.elapsed/m.opts.seconds)
  put('time',String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0'));put('tally',m.stats[0].goals+' − '+m.stats[1].goals)
  if(m.pk){
@@ -495,7 +559,9 @@ function paint(dt){
  }
  $('notice').className=goal&&ttl>0?'goal':'';put('notice',txt?'<span>'+txt+'</span>':'');mini()
 }
-const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),getMatch:()=>match,voice:unlock,
+const online=lobby({modal,home,play:(teams,config,rivalTactic)=>play(false,teams,config,false,rivalTactic),
+ tactic:side=>side?reds:tactic,
+ compose:(side,changed,done)=>prepare({side,title:side?'Les Rouges &nbsp; / &nbsp; En ligne':'Sanserif FC &nbsp; / &nbsp; En ligne',cta:'C’est prêt',changed,go:done,back:done}),getMatch:()=>match,voice:unlock,
  refresh:cont=>{if(cont)resume()},
  stop:()=>{stadium.tick(0);hush();paint(0);online.showPause()},
  progress:(kind,cue)=>fx(kind,({goal:'But !',throw:'Touche',restart:'Remise en jeu',post:'Sur le montant !',save:'Arrêt du gardien',clear:'Six mètres'})[kind],cue),
