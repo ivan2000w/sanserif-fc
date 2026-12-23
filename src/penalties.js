@@ -10,6 +10,7 @@ export function setupPK(m){
 }
 function place(m){
  let d=m.pk,side=d.turn%2
+ for(const p of m.p)delete p.skill
  d.stage='aim';d.net=0;d.time=0;d.kicker=m.teams[side][10-Math.floor(d.turn/2)%11];d.keeper=m.teams[1-side][0]
  m.active=side?d.keeper:d.kicker;m.owner=null;m.last=d.kicker;m.wait=false
  Object.assign(d.kicker,{x:38.9,z:-.79,ang:1.30,vx:0,vz:0,kick:0,dive:0})
