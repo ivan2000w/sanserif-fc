@@ -1,44 +1,54 @@
 import * as T from 'three'
 
-// Sanserif-Corps.blend. Joint anchors and skin weights come from the same
-// Blender armature in both the dressing room and the match renderer.
+// Body and kit from tools/body. The bare anatomy is the MakeHuman base mesh
+// (CC0); the shirt and shorts were settled on it with a cloth simulation.
+// Records carry four bone weights and the normals of the full-resolution
+// folds, so a light mesh keeps the shading of the heavy one.
 export function readRig(bytes){
  const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
  const n=data.getUint32(4,true),count=data.getUint32(8,true),nb=data.getUint32(12,true)
- if(data.getUint32(0,false)!==0x53464342||nb!==17||16+8*nb+n*16+count*2!==bytes.length)throw Error('Corps 3D incomplet')
+ if(data.getUint32(0,false)!==0x53464332||nb!==17||20+8*nb+n*24+count*2!==bytes.length)throw Error('Corps 3D incomplet')
+ // The mesh was made with the arms held out by this angle. See createBody.
+ const spread=data.getUint32(16,true)*.0001
  const joints=[],surface=new Uint8Array(n),shade=new Float32Array(n)
- let k=16
+ let k=20
  for(let i=0;i<nb;i++,k+=8){
   const [x,y,z,parent]=[0,2,4,6].map(j=>data.getInt16(k+j,true))
   joints.push({parent,position:new T.Vector3(x*.001,y*.001,z*.001)})
  }
- const position=new Float32Array(3*n),uv=new Float32Array(2*n)
- const index=new Uint16Array(n*4),weight=new Float32Array(n*4)
- for(let i=0;i<n;i++,k+=16){
-  for(let j=0;j<3;j++)position[3*i+j]=data.getInt16(k+j*2,true)*.0001
-  surface[i]=bytes[k+13];shade[i]=bytes[k+14]/160
-  // The unprinted parts use the neutral white corner of the cloth atlas.
-  uv[2*i]=surface[i]?.008:data.getUint16(k+6,true)/65535
-  uv[2*i+1]=surface[i]?.986:data.getUint16(k+8,true)/65535
-  index[i*4]=bytes[k+10];index[i*4+1]=bytes[k+11]
-  weight[i*4]=bytes[k+12]/255;weight[i*4+1]=1-weight[i*4]
+ const position=new Float32Array(3*n),normal=new Float32Array(3*n),uv=new Float32Array(2*n)
+ const index=new Uint8Array(n*4),weight=new Float32Array(n*4)
+ for(let i=0;i<n;i++,k+=24){
+  for(let j=0;j<3;j++){
+   position[3*i+j]=data.getInt16(k+j*2,true)*.0001
+   normal[3*i+j]=data.getInt8(k+10+j)/127
+  }
+  uv[2*i]=data.getUint16(k+6,true)/65535;uv[2*i+1]=data.getUint16(k+8,true)/65535
+  surface[i]=bytes[k+13]
+  for(let j=0;j<4;j++){index[i*4+j]=bytes[k+14+j];weight[i*4+j]=bytes[k+18+j]/255}
+  shade[i]=bytes[k+22]/160
  }
  const geometry=new T.BufferGeometry()
- for(const [name,values,size] of [['position',position,3],['uv',uv,2],['skinIndex',index,4],['skinWeight',weight,4]]){
+ for(const [name,values,size] of [['position',position,3],['normal',normal,3],['uv',uv,2],['skinIndex',index,4],['skinWeight',weight,4]]){
   geometry.setAttribute(name,new T.BufferAttribute(values,size))
  }
- geometry.setIndex(new T.BufferAttribute(new Uint16Array(bytes.buffer,k+bytes.byteOffset,count),1))
- geometry.computeVertexNormals()
- return {geometry,joints,shade,surface}
+ geometry.setIndex(new T.BufferAttribute(Uint16Array.from({length:count},(_,i)=>data.getUint16(k+2*i,true)),1))
+ return {geometry,joints,shade,surface,spread}
 }
 
-export function createBody(rig,map){
- const {geometry,joints,shade,surface}=rig
+// Each player owns its colours. The rest of the mesh is shared by the team.
+function skin({geometry,shade,surface}){
  const g=new T.BufferGeometry()
  for(const key in geometry.attributes)g.setAttribute(key,geometry.attributes[key])
  g.setIndex(geometry.index)
  const color=new T.BufferAttribute(new Float32Array(surface.length*3),3)
  g.setAttribute('color',color)
+ return {g,color,geometry,shade,surface}
+}
+// far is an optional light mesh on the same bones, for pitch-wide cameras.
+export function createBody(rig,map,far){
+ const {joints,spread}=rig,near=skin(rig),distant=far?skin(far):near
+ const g=near.g
  const material=new T.MeshStandardMaterial({map,roughness:.83,vertexColors:true,side:T.DoubleSide})
  const body=new T.SkinnedMesh(g,material),bones=[]
  for(const {parent,position} of joints){
@@ -48,23 +58,31 @@ export function createBody(rig,map){
   ;(parent<0?body:bones[parent]).add(b)
   bones.push(b)
  }
+ // Bind with the arms out as modelled, then let them hang. Shoulders bend
+ // half as far to reach overhead, which keeps their volume.
+ bones[5].rotation.z=-spread;bones[11].rotation.z=spread
+ body.updateMatrixWorld(true)
  body.bind(new T.Skeleton(bones))
+ bones[5].rotation.z=bones[11].rotation.z=0
  body.castShadow=true
  // Fixed conservative bounds avoid CPU skinning for visibility checks.
  body.boundingSphere=new T.Sphere(new T.Vector3(0,0,0),1.65)
  function paint(colors,shadeNeck=false){
   const palette=colors.map(c=>new T.Color(c))
-  surface.forEach((slot,i)=>{
-   const c=palette[slot]
-   let q=shade[i]
-   if(shadeNeck&&slot===1){
-    // Soft occlusion where the neck meets the underside of the jaw.
-    const y=geometry.attributes.position.getY(i)
-    q*=1-.56*T.MathUtils.smoothstep(y,.541,.62)
-   }
-   color.setXYZ(i,q*c.r,q*c.g,q*c.b)
-  })
-  color.needsUpdate=true
+  for(const {color,geometry,shade,surface} of new Set([near,distant])){
+   surface.forEach((slot,i)=>{
+    const c=palette[slot]
+    let q=shade[i]
+    if(shadeNeck&&slot===1){
+     // Soft occlusion where the neck meets the underside of the jaw.
+     const y=geometry.attributes.position.getY(i)
+     if(Math.abs(geometry.attributes.position.getX(i))<.12)q*=1-.56*T.MathUtils.smoothstep(y,.541,.62)
+    }
+    color.setXYZ(i,q*c.r,q*c.g,q*c.b)
+   })
+   color.needsUpdate=true
+  }
  }
- return {body,bones,paint}
+ const detail=wide=>{body.geometry=wide?distant.g:near.g}
+ return {body,bones,paint,detail}
 }
