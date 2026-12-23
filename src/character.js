@@ -1,9 +1,11 @@
+import {startSkill} from './skills.js'
 // How each fairy-tale opponent plays. Only computer players of the visiting
 // side use this: when a friend controls that side everyone runs the same.
 // pace     running speed, 1 is a Sanserif player
 // tackle   extra reach of a standing challenge, metres
 // shield   how much closer an opponent must come to take the ball, metres
 // dribble  chance to try a feint when a defender closes in
+// trick    the move it uses, see skills.js
 // hold     patience on the ball
 // range    longest shot, metres from the goal line
 // through, cross, chip   chance to look for that pass when it is on
@@ -16,10 +18,10 @@ export const traits={
  humpty:{tackle:.1,falls:true,note:'Tombe quand il rate son tacle. Provoque-le.'},
  pig:{pace:.96,shield:.3,note:'Solide. Il faut le serrer de près pour lui prendre le ballon.'},
  wolf:{hunt:1.1,tackle:.15,note:'Chasse le porteur du ballon. Passe avant qu’il arrive.'},
- gingerbread:{pace:1.05,dribble:.7,hold:1.9,through:.5,note:'Court, court, et garde le ballon. Attends sa feinte.'},
+ gingerbread:{pace:1.05,dribble:.7,trick:'roulette',hold:1.9,through:.5,note:'Court, court, et garde le ballon. Attends sa feinte.'},
  cat:{pace:1.05,dribble:.9,hold:1.8,cross:.9,note:'Dribble sur l’aile, puis centre.'},
  frog:{leap:2.05,through:.9,chip:.8,note:'Saute sur les ballons hauts et lobe la défense.'},
- rooster:{pace:1.03,dribble:.4,hold:1.4,range:24,note:'Frappe de loin. Ne lui laisse pas d’espace.'},
+ rooster:{pace:1.03,dribble:.4,trick:'stepover',hold:1.4,range:24,note:'Frappe de loin. Ne lui laisse pas d’espace.'},
  santa:{pace:.95,shield:.15,range:16,leap:1.7,note:'Attend les centres dans la surface. Reste près de lui.'}
 }
 const full=Object.fromEntries(Object.entries(traits).map(([k,t])=>[k,{...plain,...t}]))
@@ -53,14 +55,6 @@ export function fallen(m,p,dt){
  return true
 }
 
-function feint(m,p,enemy,dt){
- const dir=m.dir(p.side),f=p.feint
- if(!f||f.until<m.elapsed)return false
- // Sell one side for a moment, then burst past on the other.
- const early=m.elapsed<f.turn,z=(early?-.75:1)*f.side
- m.move(p,dir*(early?.75:1),z,early?6:9.6,dt)
- return true
-}
 // A trick, a cross, a ball in behind or a shot. Returns true once it has
 // acted. Otherwise the player goes on with the usual pass.
 export function express(m,p,dt){
@@ -68,7 +62,6 @@ export function express(m,p,dt){
  const rim=52.5-p.x*dir,wide=Math.abs(p.z)
  let enemy,pressure=Infinity
  for(const q of foes)if(q.slot&&!(q.block>.24)&&dist(q,p)<pressure){pressure=dist(q,p);enemy=q}
- if(feint(m,p,enemy,dt))return true
  // One look at each option per touch, so chances do not add up every frame.
  if(p.look?.owner!==m.touch)p.look={owner:m.touch,through:dares(m,t.through),cross:dares(m,t.cross),
   chip:dares(m,t.chip),dribble:dares(m,t.dribble),shot:1.1+Math.random()*.5,power:.5+Math.random()*.25}
@@ -108,11 +101,9 @@ export function express(m,p,dt){
  }
  if(look.dribble&&ahead&&pressure<3.1&&rim>9&&m.time>.2){
   const side=wide>27?-Math.sign(p.z):p.z>=enemy.z?1:-1
-  p.feint={side,turn:m.elapsed+.16,until:m.elapsed+.62}
-  // The first challenge goes for the wrong side.
-  m.guard=Math.max(m.guard,.42)
   look.dribble=false
-  return feint(m,p,enemy,dt)
+  // Across the defender for the winger, a turn or a step-over for the others.
+  if(startSkill(m,p,t.trick==='stepover'?[0,0]:[0,side],t.trick==='roulette'))return true
  }
  // Carry the ball for longer than a team-mate would.
  const patience=(pressure<3.25?.5:pressure<6.3?.95:2.6)*t.hold/(m.opts.skill||1)

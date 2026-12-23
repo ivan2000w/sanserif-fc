@@ -51,7 +51,7 @@ assert(sprint('hare')<sprint('pig')&&sprint('pig')<sprint('tortoise'))
    if(m.interval)m.second()
    m.wait=false;m.update(dt,[0,0])
    for(const p of m.p){
-    if(p.feint&&!feints.has(p.feint)){feints.add(p.feint);seen.feint++}
+    if(p.side&&p.skill&&!feints.has(p.skill)){feints.add(p.skill);seen.feint++}
     assert([p.x,p.z,p.vx,p.vz].every(Number.isFinite))
    }
    const h=of(m,'humpty');if(h.fall>fall)seen.fall++;fall=h.fall||0

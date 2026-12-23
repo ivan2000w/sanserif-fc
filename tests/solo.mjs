@@ -146,9 +146,28 @@ seeded(()=>{
  m.delay=.05
  assert(r.ready(m));r.start(m)
  const state=()=>JSON.stringify([m.p.map(p=>[p.x,p.z,p.ang,p.phase,p.kick]),m.b,m.delay,m.elapsed])
- const before=state();let frames=0,moved=new Set()
- while(r.playing&&frames++<2000){r.step(m,1/60,(scene,who)=>{moved.add(m.b.x.toFixed(1));assert.equal(who,m.p[10]);assert.equal(scene.wait,false)});assert.equal(state(),before)}
- assert(frames>60&&frames<480&&moved.size>4);assert(!r.ready(m))
+ const before=state();let frames=0,moved=new Set(),views=new Set()
+ while(r.playing&&frames++<2000){r.step(m,1/60,(scene,who)=>{views.add(scene.shot.view);moved.add(m.b.x.toFixed(1));assert.equal(who,m.p[10]);assert.equal(scene.wait,false)});assert.equal(state(),before)}
+ assert(frames>60&&frames<900&&moved.size>4);assert(!r.ready(m))
+ assert.deepEqual([...views],['behind','net'])
+}
+// The camera starts from the strike, not from the pass before it, and a goal
+// against gets one pass. Online the replay fits inside the celebration.
+{
+ for(const online of [false,true]){
+  const m=solo(),r=new Replay();m.wait=false;m.owner=null;m.last=m.p[21];m.travel={kind:'shot',p:m.last,age:1}
+  for(let i=0;i<150;i++){
+   const k=i-90
+   Object.assign(m.b,i<90?{x:-30,z:-20+i*.3}:{x:-30-k*.375,z:7-k*.1});m.elapsed+=1/60;r.record(m,online?1000+i/60:undefined)
+  }
+  Object.assign(m.b,{x:-52.7,y:1,z:1});m.elapsed+=1/60
+  m.stop('But',0,0,0,'goal');m.delay=online?3:.05
+  assert(r.ready(m,online));r.start(m,online)
+  assert(Math.abs(r.from.x+30)<1&&Math.abs(r.from.z-7)<1)
+  let time=0
+  while(r.playing&&time<20){r.step(m,1/60,scene=>assert.equal(scene.shot.end,-1));time+=1/60}
+  assert(time>1.5&&time<(online?3.4:5),String(time))
+ }
 }
 // The opposing eleven: same cast for every rival and on every device.
 {

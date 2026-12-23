@@ -15,11 +15,14 @@ const fields=['x','z','ang','phase','vx','vz','kick','slide','dive']
 const ballFields=['x','y','z']
 const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k
 const capture=(m,t=m.elapsed)=>({t,half:m.half,owner:m.owner,
- p:m.p.map(p=>fields.map(k=>p[k])),b:ballFields.map(k=>m.b[k])})
+ p:m.p.map(p=>fields.map(k=>p[k])),b:ballFields.map(k=>m.b[k]),s:m.p.map(p=>p.skill&&{...p.skill})})
 function show(m,a,b,k){
- m.p.forEach((p,i)=>fields.forEach((f,j)=>{
+ m.p.forEach((p,i)=>{
+  fields.forEach((f,j)=>{
   p[f]=f==='ang'?turn(a.p[i][j],b.p[i][j],k):a.p[i][j]+(b.p[i][j]-a.p[i][j])*k
- }))
+ })
+  if(a.s[i])p.skill=a.s[i];else delete p.skill
+ })
  ballFields.forEach((f,j)=>m.b[f]=a.b[j]+(b.b[j]-a.b[j])*k)
 }
 // Where the ball started its last straight line: the strike that scored.

@@ -235,6 +235,63 @@ body{-webkit-touch-callout:none;overscroll-behavior:none;-webkit-text-size-adjus
 .touchGrid span{font-size:14px;line-height:1.4;color:#d3def3}
 @media(pointer:coarse) and (max-height:600px){#control{bottom:calc(max(7%,calc(var(--b) + 12px)) + 126px)}}
 .touchGrid span{display:block}.touchGrid{line-height:1.4}
+
+/* Variations around a held button, and the name of the dribble. */
+#petals{position:absolute;width:0;height:0;pointer-events:none;z-index:3}
+#touch>#petals{pointer-events:none}
+#petals span{position:absolute;white-space:nowrap;background:#071629ee;border:1px solid #ffffff59;border-radius:14px;padding:6px 10px;font:700 12px Arial}
+#petals span.on{background:var(--g);color:#08152c;border-color:var(--g)}
+#petals .up{bottom:var(--gap);transform:translateX(-50%)}
+#petals .down{top:var(--gap);transform:translateX(-50%)}
+#petals .left{right:var(--gap);transform:translateY(-50%)}
+#petals .right{left:var(--gap);transform:translateY(-50%)}
+#trick{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);background:#071629d9;color:var(--g);padding:7px 13px;border-radius:4px;font:700 14px Arial;pointer-events:none}
+body.celebrate #trick,body.replay #trick,.pk #trick{display:none}
+.guide h3{font:900 17px var(--face);color:#fff;margin:22px 0 6px;letter-spacing:-.4px}
+.guide .mini b,.guide p b{color:#fff}
+#power strong,#power b{white-space:nowrap}
+#power strong{overflow:hidden;text-overflow:ellipsis;margin-right:6px}
+@media(pointer:coarse){#power strong{font-size:11px;letter-spacing:-.2px}#petals span{background:#071629}}
+/* Formation and line-up */
+.shapes{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;padding:2px 2px 4px}
+.shapes::-webkit-scrollbar{display:none}
+.roster .shapes button{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;padding:6px 12px;font-size:15px;white-space:nowrap;border:1px solid #ffffff1c}
+.shapes button:hover,.shapes button:focus-visible{transform:none}
+.shapes svg{width:31px;height:34px;flex:none;border-radius:3px;background:#2a7550}
+.shapes circle{fill:#fff}
+.shapes [aria-pressed=true]{background:var(--g);color:#0b152c}
+.roster .shapeNote{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0}
+.roster .shapeNote p{font-size:14px;color:#e2eaf8;margin:4px 0}
+.roster .shapeNote button{flex:none;font-size:13px;padding:8px 12px}
+.barButtons{display:flex;gap:8px}#contTop{display:none}
+#modal.roster.prep{--ht:clamp(400px,calc(95vh - 345px),565px)}
+#modal.prep .bar{margin-bottom:10px;padding-bottom:8px}
+.formation .guy em{font:700 10px Arial;letter-spacing:.5px;color:#fff;background:#07152ab8;border-radius:3px;padding:1px 5px;margin-top:-9px;position:relative}
+.formation .guy.on em{background:var(--g);color:#091631}
+.rostergrid.alone{grid-template-columns:minmax(0,560px);justify-content:center}
+.rostergrid.alone .guy span{white-space:nowrap}
+#modal.roster .actions{position:sticky;bottom:calc(-1*clamp(15px,2.1vw,28px));z-index:4;margin:10px 0 0;padding:10px 0 14px;background:#0d1930}
+#modal.roster .actions .go{width:100%}
+#compo{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;border:1px solid #8baddc44;text-align:left}
+#compo b{white-space:nowrap;color:var(--g);margin-left:6px}#compo em{font-style:normal;font-weight:400;font-size:13px;color:#d3def3}
+@media(max-width:680px){
+ .shapes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+ .roster .shapes button{min-height:46px;padding:4px 6px;font-size:14px;gap:7px}
+ .shapes svg{width:28px;height:31px}
+ #modal.roster .actions{bottom:-12px}
+ .formation .guy em{font-size:9px}
+}
+@media(pointer:coarse){.roster .shapeNote button{min-height:44px}}
+/* No room for a button bar on a phone held sideways. */
+@media(max-height:620px){
+ #modal.prep #contTop{display:block;font-size:15px;padding:10px 16px}
+ #modal.roster.prep .actions{display:none}
+ #modal.prep .bar h2{display:none}
+ #modal.prep .shapes button{min-height:44px;padding:3px 10px}
+}
+#modal.prep .formation .avatar{width:clamp(41px,5.6vh,60px);height:clamp(41px,5.6vh,60px)}
+/* A tap leaves a hover behind, which would look like a selected player. */
+@media(hover:none){.guy:not(.on):hover span{background:#07152ae8;color:#fff}.poolrow button:hover{color:inherit}}
 /* On a phone held sideways, messages sit below the benches instead of over them. */
 @media(pointer:coarse) and (orientation:landscape){#hud #notice:not(.goal){top:26%}}
 
