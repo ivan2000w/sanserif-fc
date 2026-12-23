@@ -440,9 +440,9 @@ function paint(dt){
  }
  if(online.playing){
  let r=online.room
- put('netRole','J'+(r.seat+1)+' · '+(a.side?'Rouges':'Bleus')+' '+(opts.zoom===2?'↑':m.dir(a.side)<0?'←':'→'))
+ put('netRole','J'+(r.seat+1)+' · '+(a.side?'Rouges':'Bleus')+' '+(opts.zoom===2?'↑':m.dir(a.side)<0?'←':'→')+(r.rtt?' · '+r.rtt+' ms':''))
  labels.forEach((el,i)=>{
-  let h=m.humans[i],pos=h&&i!==r.seat&&draw.project?.(h.p)
+  let h=m.humans[i],pos=h&&!h.away&&i!==r.seat&&draw.project?.(h.p)
   el.hidden=!pos
   if(pos){el.style.transform='translate('+pos[0]+'px,'+pos[1]+'px) translate(-50%,-100%)';el.textContent='J'+(i+1);el.style.background=h.side?'#a12035':'#1b4567'}
  })
@@ -478,14 +478,17 @@ const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),get
  refresh:cont=>{if(cont)resume()},
  stop:()=>{crowdLevel(0);paint(0);online.showPause()},
  progress:(kind,cue)=>fx(kind,({goal:'But !',throw:'Touche',restart:'Remise en jeu',post:'Sur le montant !',save:'Arrêt du gardien',clear:'Six mètres'})[kind],cue),
+ notify:msg=>{toast=msg;ttl=2.6;goal=false},
  clear:()=>{resetKeys();match?.humans?.forEach(h=>Object.assign(h,neutral()))}
 })
 bind('online',()=>online.menu())
 bind('padState',()=>{before='home';guide()})
 window.addEventListener('hashchange',()=>{
- if(!online.room&&online.invited&&(state==='home'||state==='online'))online.menu()
+ if(!online.room&&online.invited&&(state==='home'||state==='online'))online.arrive()
 })
-if(online.invited)online.menu()
+// A friend's link starts connecting at once. Sound needs one tap or key first.
+for(const type of ['pointerdown','keydown'])window.addEventListener(type,()=>{if(online.room)unlock()},{capture:true,passive:true})
+if(online.invited)online.arrive()
 else if(location.hash==='#musique'){before='home';setup()}
 else if(location.hash==='#joueurs'||/^#visage-\d+$/.test(location.hash)){
  fromCard='home';before='home'

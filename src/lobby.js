@@ -1,4 +1,5 @@
 import {validStyle,defaultStyle} from './celebrations.js'
+import {participant} from './relay.js'
 import {cleanCode,validCode,createRoom} from './room.js'
 import {GuestMotion} from './guest.js'
 import {commands,input,packet,packPlayers,neutral} from './multiplayer.js'
@@ -9,16 +10,32 @@ const invite=()=>cleanCode(location.hash.slice(1))
 const display=code=>code.match(/.{5}/g).join('-')
 const link=code=>{
  const url=new URL(location.href)
- if(url.protocol==='https:')url.search='?net=4.2'
+ if(url.protocol==='https:')url.search='?net=5.0'
  url.hash=code
  return url.href
 }
 const oldInvite=()=>/^[A-HJ-NP-Z2-9]{10}$/.test(invite())
+// Kept for this tab, so a reload or a lost connection gets the same seat back.
+function seatToken(code){
+ const key='sfc-seat-'+code
+ try{
+  let token=sessionStorage.getItem(key)
+  if(!token)sessionStorage.setItem(key,token=participant())
+  return token
+ }catch{return participant()}
+}
 const ids=['J1','J2','J3','J4']
 
-export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progress,clear}){
- let room=null,lastInput=0,lastFrame=0,serial=0,paused=false,guest,previous
+export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progress,clear,notify=()=>{}}){
+ let room=null,lastInput=0,lastFrame=0,serial=0,paused=false,guest,previous,lastSent=0,lastSeen=0,epoch=0,again=null,lock=null
+ // Keep phones awake during a match. Browsers release the lock when hidden.
+ async function awake(){
+  if(!room?.started||document.hidden||lock&&!lock.released)return
+  try{lock=await navigator.wakeLock?.request('screen')}catch{}
+ }
+ document.addEventListener('visibilitychange',awake)
  function leave(){
+  again=null;lock?.release?.().catch(()=>{});lock=null
   room?.close();room=null;paused=false;serial++
   if(validCode(invite())||oldInvite())history.replaceState(null,'',location.href.split('#')[0])
   home()
@@ -47,17 +64,30 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
    open(false,code)
   }
  }
+ function arrive(){
+  const code=invite()
+  if(validCode(code))open(false,code);else menu()
+ }
  function open(coop,code){
   const current=++serial
   if(code&&invite()!==code)history.replaceState(null,'','#'+code)
   voice()
-  modal(title('Connexion…')+'<p id="netStatus" role="status">'+(code?'Recherche de l’hôte en direct…':'Ouverture du salon…')+'</p>','online')
+  modal(title(again?'Reconnexion…':'Connexion…')+'<p id="netStatus" role="status">'+(again?'Connexion perdue. Ta place est gardée, l’IA joue pour toi.':code?'Recherche de l’hôte en direct…':'Ouverture du salon…')+'</p>','online')
   $('leave').onclick=leave
   try{
-   room=createRoom({code,coop,change:ready,status:msg=>{
+   room=createRoom({code,coop,token:code?seatToken(code):'',change:ready,away:seat=>presence(seat,true),back:seat=>presence(seat,false),status:msg=>{
     if(current===serial&&$('netStatus'))$('netStatus').textContent=msg
-   },issue:msg=>{
+   },issue:(msg,lost)=>{
     if(current!==serial)return
+    if(code&&lost&&!again)again={until:Date.now()+90000}
+    if(code&&again&&Date.now()<again.until){
+     room=null;paused=false;const turn=++serial
+     modal(title('Reconnexion…')+'<p id="netStatus" role="status">Connexion perdue. Ta place est gardée, l’IA joue pour toi.</p>','online')
+     $('leave').onclick=leave
+     setTimeout(()=>{if(turn===serial)open(false,code)},lost?300:1500)
+     return
+    }
+    again=null
     const retry=code&&!room?.started
     room?.close();room=null;paused=false;serial++
     if(!retry&&(validCode(invite())||oldInvite()))history.replaceState(null,'',location.href.split('#')[0])
@@ -67,28 +97,47 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
  }
  function ready(){
   const r=room
-  if(!r||r.started)return
+  if(!r||r.started||again)return
   modal(title(mode(r.coop))+`
     <div class="invitation"><small>Code du salon · ${r.relayed?'Relais chiffré':r.teams.length>1?'Direct':'En attente'}</small><strong id="code">${display(r.code)}</strong>
-    <div class="joinRow"><input id="inviteUrl" aria-label="Lien du salon" readonly><button id="copy">Copier le lien</button></div></div>
+    <div class="joinRow"><input id="inviteUrl" aria-label="Lien du salon" readonly><button id="copy">Copier le lien</button></div>${r.host&&navigator.share?'<button id="share" class="go">Inviter un ami <i>→</i></button>':''}</div>
     <div class="seats">${ids.map((id,i)=>'<div class="seat '+(r.seat===i?'mine':'')+'"><b>'+id+'</b>'+(i<r.teams.length?'<span>'+(r.teams[i]?'Rouges ←':'Bleus →')+'</span><em>'+(i===r.seat?'Toi':'Connecté')+(i===0?' · Hôte':'')+'</em>':'<em>Place libre</em>')+'</div>').join('')}</div>
-    <p id="netStatus" role="status">${r.host?(r.teams.length>1?'Prêt à jouer. Tu peux aussi attendre d’autres amis.':'Envoie le lien à un ami puis attends sa connexion.'):'Connecté. L’hôte lance la partie.'}</p>
+    <p id="netStatus" role="status">${r.host?(r.teams.length>1?'Prêt à jouer. Tu peux aussi attendre d’autres amis.':'Envoie le lien à un ami. Il l’ouvre et rejoint le salon tout seul.'):'Connecté. L’hôte lance la partie.'}</p>
     ${r.host?'<button class="go" id="startNet" '+(r.teams.length<2?'disabled':'')+'>Lancer le match →</button>':''}`,'online')
   $('inviteUrl').value=link(r.code)
   $('leave').onclick=leave
+  if($('share'))$('share').onclick=()=>navigator.share({title:'Sanserif FC',text:'Rejoins-moi pour un match sur Sanserif FC !',url:link(r.code)}).catch(()=>{})
   $('copy').onclick=async()=>{
    try{await navigator.clipboard.writeText(link(r.code));if($('copy'))$('copy').textContent='Lien copié ✓'}
    catch{$('inviteUrl')?.select();if($('netStatus'))$('netStatus').textContent='Copie le lien sélectionné.'}
   }
   if(r.host)$('startNet').onclick=()=>start()
  }
+ function kickoff(m){
+  return {t:'start',n:lastSent,g:epoch,celebrations:m.celebrations,seconds:m.opts.seconds,weather:m.opts.weather,ids:m.squad.map(q=>[q.id,q.no])}
+ }
+ function presence(seat,gone){
+  const m=getMatch()
+  if(!room?.host||!room.started||!m?.humans?.[seat])return
+  m.setAway(seat,gone)
+  notify(gone?ids[seat]+' est déconnecté · L’IA prend le relais':ids[seat]+' est de retour')
+  if(!gone){
+   m.humans[seat].g=++epoch
+   room.sendTo(seat,kickoff(m));frame(true)
+   if(paused)room.sendTo(seat,{t:'pause'})
+  }
+  room.broadcast({t:'away',v:m.humans.map(h=>+!!h.away)})
+ }
  function start(){
   const r=room
   if(!r.host||r.teams.length<2)return
   r.started=true;paused=false
+  const gone=getMatch()?.humans?.map(h=>!!h.away)||[]
   play(r.teams)
-  const m=getMatch()
-  r.broadcast({t:'start',celebrations:m.celebrations,seconds:m.opts.seconds,weather:m.opts.weather,ids:m.squad.map(q=>[q.id,q.no])})
+  const m=getMatch();epoch++
+  m.humans.forEach((h,i)=>{h.g=epoch;if(r.replayed&&gone[i])m.setAway(i,true)})
+  r.replayed=true
+  r.broadcast(kickoff(m));awake()
   frame()
  }
  function frame(final=false){
@@ -96,6 +145,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   const data=packet(m),now=performance.now()
   data.ack=m.humans.map(h=>h.seq?[h.seq,Math.max(0,Math.round(now-h.seen))]:null)
   data.auto=m.humans.map(h=>+(!!h.p.block||m.travel?.target===h.p))
+  data.n=++lastSent
   if(final)data.final=true
   else if(room.compact)data.p=packPlayers(data.p)
   room.broadcast(data,final)
@@ -108,8 +158,10 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
    if(r.started&&!paused&&obj.t==='requestPause')return halt()
    if(!r.started||paused||obj.t!=='input')return
    const m=getMatch(),h=m.humans[i],data=input(obj.v)
-   if(!h||!data)return
-   Object.assign(h,data,{seen:performance.now(),seq:Number.isSafeInteger(obj.seq)?obj.seq:0})
+   if(!h||!data||obj.g!==undefined&&obj.g!==h.g)return
+   // An older position may arrive last. Its button press still counts.
+   const seq=Number.isSafeInteger(obj.seq)?obj.seq:0
+   if(!seq||seq>(h.seq||0))Object.assign(h,data,{seen:performance.now(),seq})
    if(data.key)m.control(i,data.key,data.move,data.power)
    return
   }
@@ -119,7 +171,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
      !Array.isArray(obj.ids)||obj.ids.length!==32||
      !obj.ids.every(pair=>Array.isArray(pair)&&pair.length===2&&Number.isInteger(pair[0])&&pair[0]>=0&&pair[0]<32&&Number.isInteger(pair[1])&&pair[1]>0&&pair[1]<=99)||
      new Set(obj.ids.map(q=>q[0])).size!==32)return
-   r.started=true;paused=false
+   r.started=true;paused=false;again=null;epoch=obj.g;lastSeen=Number.isSafeInteger(obj.n)?obj.n:0;awake()
    guest=new GuestMotion();previous=null
    obj.celebrations=obj.celebrations.map((id,i)=>validStyle(id)?id:defaultStyle(i))
    play(r.teams,obj)
@@ -128,6 +180,11 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   }
   if(!r.started)return
   const m=getMatch()
+  if(obj.t==='away'&&Array.isArray(obj.v))m.humans.forEach((h,i)=>{
+   if(!!h.away!==!!obj.v[i]&&i!==r.seat)notify(ids[i]+(obj.v[i]?' est déconnecté · L’IA prend le relais':' est de retour'))
+   h.away=!!obj.v[i]
+  })
+  if(obj.t==='frame'&&obj.n!==undefined){if(!(obj.n>lastSeen))return;lastSeen=obj.n}
   if(obj.t==='frame'&&guest.snapshot(m,obj,r.seat,performance.now())){lastFrame=performance.now();refresh()}
   if(obj.t==='event'&&['pass','shot','tackle','save','post','goal','throw','restart','clear','start','end'].includes(obj.kind))progress(obj.kind,obj.kind==='goal'&&Number.isFinite(obj.cue)&&obj.cue>0?obj.cue:0)
   if(obj.t==='pause'&&!paused){paused=true;stop()}
@@ -156,7 +213,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   }else{
    const seq=guest.record(performance.now(),move,run,press)
    previous={move,run,press}
-   room.broadcast({t:'input',seq,v:[...move,+run,+press,commands.indexOf(key),power]},!!key||!move[0]&&!move[1])
+   room.broadcast({t:'input',seq,g:epoch,v:[...move,+run,+press,commands.indexOf(key),power]},!!key||!move[0]&&!move[1])
   }
   lastInput=performance.now()
  }
@@ -168,7 +225,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
    const changed=!previous||run!==previous.run||press!==previous.press||
     Math.hypot(move[0]-previous.move[0],move[1]-previous.move[1])>.025
    const edge=!previous||!move[0]&&!move[1]||!previous.move[0]&&!previous.move[1]
-   if(now-lastInput>=100||changed&&(edge||now-lastInput>=25))
+   if(now-lastInput>=(room.fast?48:100)||changed&&(edge||now-lastInput>=25))
     send(null,move,run,press)
    guest.advance(m,now,move,run,press)
    return
@@ -178,7 +235,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   const n=Math.ceil(dt*90)
   for(let j=0;j<n;j++)m.onlineUpdate(dt/n)
   if(m.interval||m.over)return halt()
-  if(now-lastFrame>=39)frame()
+  if(now-lastFrame>=(room.relayed?39:30))frame()
  }
  function showPause(){
   const m=getMatch()
@@ -191,7 +248,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   $('leave').textContent='Quitter le salon';$('leave').onclick=leave
   if(room.host)$('cont').onclick=continueGame
  }
- return {menu,leave,tick,send,halt,showPause,continueGame,get room(){return room},
+ return {menu,arrive,leave,tick,send,halt,showPause,continueGame,get room(){return room},
   get playing(){return !!room?.started},
   get host(){return !!room?.host},get invited(){return validCode(invite())||oldInvite()},
   effect(kind,cue){if(room?.host&&room.started)room.broadcast({t:'event',kind,cue})}}

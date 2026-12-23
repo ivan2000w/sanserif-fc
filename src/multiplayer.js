@@ -32,24 +32,34 @@ export class SharedMatch extends Match{
  start(side){
   super.start(side)
   if(!this.humans)return
-  this.wait=this.humans.some(h=>h.side===side)
+  this.wait=this.humans.some(h=>h.side===side&&!h.away)
   for(let h of this.humans)h.manual=0
   this.assign()
  }
  resumePlay(){
   super.resumePlay()
-  this.wait=!!this.throwIn||this.humans.some(h=>h.side===this.owner.side)
+  this.wait=!!this.throwIn||this.humans.some(h=>h.side===this.owner.side&&!h.away)
   this.assign()
  }
  get local(){return this.humans[0].p}
- own(p){return this.humans.find(h=>h.p===p)}
+ own(p){return this.humans.find(h=>h.p===p&&!h.away)}
+ // The game plays for someone who drops out, until they are back.
+ setAway(index,gone){
+  const h=this.humans[index]
+  if(!h||!!h.away===gone)return
+  Object.assign(h,neutral(),{manual:0,seq:0})
+  if(!gone&&(this.own(h.p)||!h.p.slot))h.p=this.candidates(h)[0]
+  h.away=gone
+  if(this.wait&&!this.throwIn&&!this.humans.some(q=>!q.away&&q.side===this.owner?.side))this.wait=false
+  this.assign()
+ }
  candidates(h){
   return this.teams[h.side].filter(q=>q.slot&&!this.own(q)).sort((a,b)=>dist(a,this.b)-dist(b,this.b))
  }
  assign(){
   let target=this.owner||this.travel?.target
   if(target&&!this.own(target)){
-   const eligible=this.humans.filter(h=>h.side===target.side)
+   const eligible=this.humans.filter(h=>h.side===target.side&&!h.away)
    let best=eligible.find(h=>h.p===this.last)||eligible.sort((a,b)=>dist(a.p,target)-dist(b.p,target))[0]
    if(best){best.p=target;best.manual=0}
   }
@@ -102,7 +112,7 @@ export class SharedMatch extends Match{
   if(this.throwIn){super.update(dt,[0,0],false,false);this.active=this.local;return}
   if(this.wait&&!this.corner&&this.owner?.slot&&this.own(this.owner)?.move.some(Boolean))this.wait=false
   for(let side of [0,1]){
-   let team=this.humans.filter(h=>h.side===side)
+   let team=this.humans.filter(h=>h.side===side&&!h.away)
    for(let h of team)h.manual-=dt
    if(team.length===1&&team[0].manual<=0&&this.owner&&this.owner.side!==side){
     let h=team[0],q=this.candidates(h)[0]

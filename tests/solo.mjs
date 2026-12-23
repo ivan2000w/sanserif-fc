@@ -86,6 +86,23 @@ seeded(()=>{
  host.control(0,'KeyV',[0,0],.5);assert(host.travel.land&&!host.wait)
 }
 
+// A match finishes while the game plays for an absent friend, who can return.
+seeded(()=>{
+ for(const coop of [false,true])for(const n of [2,4]){
+  const m=new SharedMatch(squad,{seconds:45,skill:1},()=>{},sides(coop,n))
+  m.setAway(1,true)
+  let touches=0
+  for(let i=0;i<30000&&!m.over;i++){
+   if(m.interval)m.second()
+   if(i===5000){m.setAway(1,false);assert.equal(new Set(m.humans.map(h=>h.p)).size,n);assert(m.humans[1].p.slot)}
+   if(i===5200)m.setAway(1,true)
+   for(const [j,h] of m.humans.entries())if(!h.away&&m.wait&&m.owner===h.p)m.control(j,'Space',[0,0],.5)
+   m.onlineUpdate(dt);if(m.owner?.side===m.humans[1].side)touches++
+  }
+  assert(m.over&&touches>200)
+ }
+})
+
 // Assists, scorer and man of the match.
 {
  const m=solo(),[a,b]=[m.p[8],m.p[10]]
