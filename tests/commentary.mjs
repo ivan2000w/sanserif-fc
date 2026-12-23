@@ -68,7 +68,7 @@ for(let n=0;n<14;n++){
    const {keys,p}=b.said.at(-1)
    assert(b.said.length>before&&p===level.goal,'a goal is always called')
    if(m.last.side!==side)assert(side?keys[0].startsWith('own'):!keys.some(k=>/^g\d/.test(k)))
-   else assert(side?keys[0]==='tg'+m.last.slot:keys[1]==='g'+m.last.id,'the right scorer')
+   else assert(side?keys[0]==='tg'+m.last.cast:keys[1]==='g'+m.last.id,'the right scorer')
    assert(b.cues.includes(side?'groan':'roar'))
   }
   last=now
