@@ -166,3 +166,5 @@ body.replay #map,body.replay #tips,body.replay #control,body.replay #touch,body.
  .round{padding:8px 12px;margin-top:6px}
  .pause .line{padding:5px 0}.star{padding:7px 12px;margin:8px 0 4px}.star .avatar{width:42px;height:42px}
 }
+#share{margin-top:12px;width:100%}
+@media(max-height:620px){#startNet{position:sticky;bottom:calc(-1*clamp(14px,2.4vw,36px));margin-top:8px}}

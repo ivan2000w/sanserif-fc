@@ -77,7 +77,26 @@ try{
   }
   assert.deepEqual(events.filter(e=>e[0]===0),[[0,'input',3]])
   assert.deepEqual(errors,[])
-  host.close()
+  // A seat is kept for a player who drops out, and the others keep theirs.
+  const lost=[],returned=[]
+  const h=createRoom({coop,change(){},issue:m=>errors.push(m),message:(obj,seat)=>events.push([0,obj.t,seat]),
+   away:s=>lost.push(s),back:s=>returned.push(s)})
+  rooms.push(h);await until(()=>h.ready)
+  const enter=token=>{const r=createRoom({code:h.code,token,change(){},issue(){},message(){}});rooms.push(r);return r}
+  const first=enter('one');await until(()=>first.ready)
+  const second=enter('two');await until(()=>second.ready)
+  h.started=true;first.close()
+  await until(()=>lost.length===1);assert.deepEqual(lost,[1])
+  events.length=0;second.broadcast({t:'input',v:[1,0,1,0,-1,.55]})
+  await until(()=>events.length===1);assert.equal(events[0][2],2)
+  const again=enter('one');await until(()=>again.ready&&returned.length===1)
+  assert.equal(again.seat,1);assert.deepEqual(returned,[1]);assert.equal(again.teams.length,3)
+  events.length=0;again.broadcast({t:'input',v:[0,1,1,0,-1,.55]})
+  await until(()=>events.length===1);assert.equal(events[0][2],1)
+  // A reload can arrive before the host notices the old connection died.
+  const reload=enter('two');await until(()=>reload.ready&&returned.length===2)
+  assert.equal(reload.seat,2);assert.equal(h.peers.length,2)
+  h.close();host.close()
   await until(()=>sockets.size===0)
  }
 }finally{
