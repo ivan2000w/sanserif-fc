@@ -15,7 +15,8 @@ import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance} from './
 import {Replay} from './replay.js'
 import {best} from './report.js'
 import {tales} from './tales.js'
-const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:1,zoom:1,weather:0,sound:1,replay:1}
+import {atmosphere} from './atmosphere.js'
+const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:1,zoom:1,weather:0,sound:1,voice:1,replay:1}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
 const storageId='sfc-online-1',cupId='sfc-cup-1'
 const replay=new Replay()
@@ -72,43 +73,26 @@ function summary(){$('setting').textContent='2 × '+opts.seconds+' s  ·  '+leve
 summary()
 
 const anthem=goalMusic()
-let bed
- function crowdLevel(gain){
- if(!gain)anthem.stop()
- if(!sound)return
- if(!bed){
- let y=sound.createBuffer(2,sound.sampleRate*5,sound.sampleRate)
- for(let i=0;i<2;i++){
- let a=y.getChannelData(i),b=0
- for(let j=0;j<a.length;j++){b=b*.88+(Math.random()-.5)*.24;a[j]=b*(.82+Math.sin(j*6.283/a.length*4+i)*.18)}
- }
- let loop=sound.createBufferSource(),filter=sound.createBiquadFilter()
- loop.buffer=y;loop.loop=true;filter.type='bandpass';filter.frequency.value=630;filter.Q.value=.66
- bed=sound.createGain();bed.gain.value=0;loop.connect(filter);filter.connect(bed);bed.connect(sound.destination);loop.start()
- }
- bed.gain.cancelScheduledValues(sound.currentTime);bed.gain.setTargetAtTime(opts.sound?gain:0,sound.currentTime,.12)
- }
+const stadium=atmosphere(()=>sound,opts,name=>$('app')?.dataset[name]||name+'.bin')
  function beep(f,to,t,gain){if(!sound||!opts.sound)return
  let osc=sound.createOscillator(),g=sound.createGain(),s=sound.currentTime;osc.frequency.value=f;osc.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.value=gain;g.gain.exponentialRampToValueAtTime(.0001,s+t);osc.connect(g);g.connect(sound.destination);osc.start(s);osc.stop(s+t)}
 function fx(type,msg,cue=type==='goal'?goalCue(match):0){
  online.effect(type,cue)
  if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'">'+msg;ttl=goal?(match.delay||goalDelay):1.65}
+ stadium.effect(type)
  if(!opts.sound)return
- if(['shot','save','post','goal'].includes(type)){
- crowdLevel(type==='goal'?.29:.128);if(bed)bed.gain.setTargetAtTime(.039,sound.currentTime+.42,.6)
- }
- if(type==='goal'&&cue){anthem.play(sound,cue);crowdLevel(.29);if(bed)bed.gain.setTargetAtTime(.039,sound.currentTime+.8,.75)}
+ if(type==='goal'&&cue)anthem.play(sound,cue)
  else if(type==='post')beep(620,410,.32,.2)
  else if(type==='shot'||type==='pass'||type==='tackle')beep(198,48,.14,type==='shot'?.32:.18)
  else {beep(3090,2770,.33,.032);beep(3160,2850,.35,.024)}
 }
 function modal(html,mode){state=mode;$('modal').className=mode;resetKeys();$('cover').hidden=false;$('modal').innerHTML=html;$('modal').scrollTop=0}
 function bind(id,fn){$(id).onclick=fn}
-function home(){document.body.classList.remove('celebrate','replay');replay.clear();$("netRole").hidden=true;crowdLevel(0);state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;summary()}
+function home(){document.body.classList.remove('celebrate','replay');replay.clear();$("netRole").hidden=true;anthem.stop();stadium.leave();state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;summary()}
 function close(){if(before==='home')home();else pause()}
 function guide(){modal(guideHTML,'guide');bind('back',close)}
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
- for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['sound','Son du match',{1:'Activé',0:'Coupé'}]]){
+ for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['sound','Son du match',{1:'Activé',0:'Coupé'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}]]){
  html+='<label class="line">'+name+'<select id="'+id+'">'+Object.entries(choices).map(([v,l])=>'<option value="'+v+'" '+(+v===opts[id]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'}
  modal(html+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div>','setup')
  bind('chooseSong',()=>$('songFile').click())
@@ -242,8 +226,9 @@ function statLines(){
 function goalLines(){
  return match.log.length?'<p class="mini">'+match.log.map(([s,m,n,h])=>m+'′ '+n+(s?' ('+match.rival.name.slice(4)+')':h?' (passe de '+h+')':'')).join(' &nbsp; · &nbsp; ')+'</p>':''
 }
+const talkLabel=()=>'Commentaires : '+(opts.voice?'oui':'non')
 function shootout(){
- unlock();setupPK(match);duelLayout();$('home').hidden=true;$('hud').hidden=false;ttl=0;goal=false;resume();paint(2)
+ unlock();setupPK(match);duelLayout();$('home').hidden=true;$('hud').hidden=false;ttl=0;goal=false;resume();stadium.begin(match);paint(2)
 }
 function showCup(){
  before='home';if(match)home()
@@ -256,7 +241,7 @@ function showCup(){
   '<div class="actions"><button id="cont" class="go">Jouer : '+rounds[cup.round].name.toLowerCase()+' <i>→</i></button></div>','cup')
  bind('back',home);bind('cont',()=>play(false,null,null,true))
 }
-function pause(){if(online.playing){online.halt();return}crowdLevel(0);
+function pause(){if(online.playing){online.halt();return}hush()
  if(!match)return
  sel=-1;before='pause'
  if(match.over)return fullTime()
@@ -269,11 +254,14 @@ function pause(){if(online.playing){online.halt();return}crowdLevel(0);
  }else msg+=statLines()
  if(match.interval)msg+='<p class="ends">Changement de côté &nbsp; · &nbsp; ← Sanserif FC &nbsp; &nbsp; '+match.rival.name+' →</p>'
  msg+=goalLines()
- modal(msg+'<div class="actions"><button id="cont" class="go">'+(match.interval?'Deuxième mi-temps':'Reprendre')+'</button>'+(match.pk?'':'<button id="sub">Effectif</button><button id="look">Fiches 26–27</button><button id="help">Commandes</button>')+'<button id="quit">Accueil</button></div>','pause')
+ modal(msg+'<div class="actions"><button id="cont" class="go">'+(match.interval?'Deuxième mi-temps':'Reprendre')+'</button>'+(match.pk?'':'<button id="sub">Effectif</button><button id="look">Fiches 26–27</button><button id="help">Commandes</button>')+'<button id="talk">'+talkLabel()+'</button><button id="quit">Accueil</button></div>','pause')
  if(!match.pk){bind('look',()=>{fromCard='pause';profile(match.active.id)});bind('sub',()=>{sel=-1;showRoster()});bind('help',guide)}
+ bind('talk',()=>{opts.voice=+!opts.voice;save();if(!opts.voice)stadium.mute();$('talk').textContent=talkLabel()})
  bind('quit',home);bind('cont',()=>{if(match.interval){match.second();fx('start',opts.zoom===2?'2ᵉ mi-temps · Changement de côté · Attaque ↑':'2ᵉ mi-temps · Sanserif attaque vers la gauche ←')}resume()})
 }
-function resume(){crowdLevel(.039);lastPlayer=-1;resetKeys();state='game';$('cover').hidden=true;last=performance.now();document.activeElement.blur()}
+// The last words and the applause go on over the half-time and full-time screens.
+function hush(){anthem.stop();stadium.pause(!!match&&(match.interval||match.over))}
+function resume(){stadium.resume();lastPlayer=-1;resetKeys();state='game';$('cover').hidden=true;last=performance.now();document.activeElement.blur()}
 function unlock(){try{sound??=new AudioContext();sound.resume().catch(()=>{})}catch{}}
 function duelLayout(){
  document.body.classList.toggle('pk',!!match.pk)
@@ -298,6 +286,7 @@ function play(pk=false,teams=null,config=null,inCup=false){
  if(!draw){try{draw=view($('field'),match.p,def)}catch(e){console.warn(e);draw=flatView()}}
  draw.players?.(match.p)
  $('home').hidden=true;$('hud').hidden=false;before='pause';ttl=0;goal=false;resume()
+ stadium.begin(match,{round:inCup?cup.round:null})
  paint(2);beep(1990,1640,.35,.035)
 }
 const meter=gauge($('power'))
@@ -508,7 +497,7 @@ function paint(dt){
 }
 const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),getMatch:()=>match,voice:unlock,
  refresh:cont=>{if(cont)resume()},
- stop:()=>{crowdLevel(0);paint(0);online.showPause()},
+ stop:()=>{stadium.tick(0);hush();paint(0);online.showPause()},
  progress:(kind,cue)=>fx(kind,({goal:'But !',throw:'Touche',restart:'Remise en jeu',post:'Sur le montant !',save:'Arrêt du gardien',clear:'Six mètres'})[kind],cue),
  notify:msg=>{toast=msg;ttl=2.6;goal=false},
  clear:()=>{resetKeys();match?.humans?.forEach(h=>Object.assign(h,neutral()))}
@@ -531,13 +520,13 @@ function tick(t){
  pollPad()
  if(state==='game'){meter.update(match);let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
  if(!online.playing&&!match.pk){
-  if(opts.replay&&replay.ready(match)){replay.start(match);ttl=0;goal=false}
-  if(replay.playing){paintReplay(dt);requestAnimationFrame(tick);return}
+  if(opts.replay&&replay.ready(match)){replay.start(match);stadium.replay();ttl=0;goal=false}
+  if(replay.playing){stadium.tick(dt);paintReplay(dt);requestAnimationFrame(tick);return}
  }
  if(online.playing)online.tick(t,dt,move(),sprinting(),down('KeyC'))
  else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),sprinting(),down('KeyC'))
  if(opts.replay&&!online.playing&&!match.pk)replay.record(match)
- paint(dt);if(!online.playing&&(match.interval||match.over))pause()}
+ stadium.tick(dt);paint(dt);if(!online.playing&&(match.interval||match.over))pause()}
  requestAnimationFrame(tick)}
 requestAnimationFrame(tick)
 

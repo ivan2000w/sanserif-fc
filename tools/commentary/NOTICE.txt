@@ -1,0 +1,4 @@
+Sound
+Commentary voice generated with Qwen3-TTS (Alibaba Qwen team), Apache License 2.0. It does not imitate a real person.
+Crowd recordings from Freesound, all CC0 1.0 (public domain): _vk, blaukreuz, cgoulao, huubjeroen, FoolBoyMedia, djnicke, benfree, cognito perceptu, HowardV.
+Details: https://github.com/ivan2000w/sanserif-fc/tree/main/tools/commentary
