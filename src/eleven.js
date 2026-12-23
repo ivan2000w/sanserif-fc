@@ -12,6 +12,7 @@ import {coast,embrace} from './group.js'
 import {pose,stride} from './motion.js'
 import {printKit} from './kit.js'
 import {rivals} from './cup.js'
+import {taleHead} from './taleHeads.js'
 import * as T from 'three'
 
 const rig=readRig(bodyData),details=readDetails(outfield,weiss),distant=readDetails(distance)
@@ -70,19 +71,17 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   body.visible=v.shadow.visible=show
   if(!show)return
   const player=track||(afterGoal&&p.slot?coast(p,afterGoal):p)
-  const {ang,x,z,side,id,no}=player,club=!side||!!p.club
-  // Keep the detailed club players off the generic opposition.
-  const k=club?id:15+(i%11)
-  const look=looks[k],{skin,height:ht,width}=look
+  const {ang,x,z,side,id:k,no,tale}=player
+  const look=tale||looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:0x142442
-  const identity=[k,club,no,shirt,!!crest?.naturalWidth].join('-')
+  const identity=[k,tale?.key,no,shirt,!!crest?.naturalWidth].join('-')
   // Use the same full sculpt in close-ups, with hysteresis near the switch.
   const wide=!!camera&&Math.hypot(camera.x-x,camera.y-1.6,camera.z-z)>(v.wide?12:15)
   const build=.96+(width-1)*.8
   if(v.key!==identity||v.wide!==wide){
    v.wide=wide
    if(v.head)bones[4].remove(v.head)
-   v.head=newHead(look,wide);bones[4].add(v.head)
+   v.head=tale?taleHead(tale,wide):newHead(look,wide);bones[4].add(v.head)
    v.head.position.set(0,.086,.005)
    v.head.scale.set(.99/build,.993,.99)
   }
@@ -91,8 +90,8 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    body.scale.set(build,ht,.986+.61*(width-1))
    const trim=side?0xfff3d6:0xf2f4f8
    v.paint([0xffffff,skin,shirt,p.slot&&side?colours.shorts:shirt,p.slot&&side?colours.socks:shirt,
-    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],details.has(k))
-   printKit(v.map.image.getContext('2d'),shirt,club&&roster[k],no,crest,colours)
+    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],!!tale||details.has(k))
+   printKit(v.map.image.getContext('2d'),shirt,!tale&&roster[k],no,crest,colours,tale)
    v.map.needsUpdate=true
   }
   const m=pose(player,v,dt,clock,ball,p===owner,p)

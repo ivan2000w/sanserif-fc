@@ -7,6 +7,7 @@ import {cadence} from './motion.js'
 import {setCorner,holdCorner,cornerTarget} from './corner.js'
 import {rebound,parry,firstTime,finish} from './rebound.js'
 import {rivals} from './cup.js'
+import {tales} from './tales.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 export const formation=[[-49,0],[-30,-23],[-34,-8],[-34,8],[-30,23],[-16,-8],[-16,8],[1,-22],[3,0],[1,22],[12,0]]
 export const positions=['GB','DG','DC','DC','DD','MDC','MDC','AG','MOC','AD','BU']
@@ -17,7 +18,7 @@ export class Match{
  this.rival=opts.rival||rivals.rouges;this.marks=new Map();this.celebrations=choices;this.opts=opts;this.fx=fx;this.squad=squad
  this.p=[];this.b={x:0,y:.2,z:0,vx:0,vz:0,vy:0};this.half=1;this.elapsed=0;this.stats=[0,1].map(()=>({goals:0,passes:0,tries:0,shots:0,steals:0,time:0}));this.log=[]
  for(let i=0;i<22;i++){let slot=i%11,side=+(i>10),q={slot,side,slide:0,dive:0,phase:i,ang:0,kick:0,tired:0,block:0}
- if(side)Object.assign(q,{name:this.rival.name.slice(4),id:i+6,no:[1,2,3,4,5,6,8,11,10,7,9][slot]})
+ if(side)Object.assign(q,{tale:tales[slot],name:tales[slot].name,no:tales[slot].no,id:i+6})
  this.p.push(q)}
  this.lineup();this.teams=[this.p.slice(0,11),this.p.slice(11)];this.start(0)
  }
@@ -233,7 +234,7 @@ export class Match{
  }
  stop(msg,side,x,z,type='restart'){
  clearCalls(this)
- const group=type==='goal'&&this.last.side!==side&&(!this.last.side||this.last.club)
+ const group=type==='goal'&&this.last.side!==side&&(!this.last.side||this.last.cheers)
  this.delay=type==='goal'?(group?goalDelay:3.25):1.04;this.restart={side,x,z,type};this.fx(type,msg)
  }
  resumePlay(){
@@ -301,7 +302,7 @@ export class Match{
  const helper=!own&&this.setup?.to===this.last?this.setup.from:null
  if(!own)this.mark(this.last,'goals')
  if(helper)this.mark(helper,'assists')
- this.stats[side].goals++;this.log.push([side,this.minute(),who,helper?.name]);this.stop((side?'But des '+this.rival.name.slice(4):'BUT !  '+who),1-side,0,0,'goal')
+ this.stats[side].goals++;this.log.push([side,this.minute(),who,helper?.name]);this.stop((side?'But des '+this.rival.name.slice(4)+(own?'':' · '+who):'BUT !  '+who),1-side,0,0,'goal')
  }else if(this.last.side===side)this.stop('Six mètres',1-side,Math.sign(b.x)*47,0,'clear')
  else this.stop('Corner',side,Math.sign(exit.x)*51.85,(Math.sign(exit.z)||Math.sign(this.travel?.p.z)||1)*33.65)
  return true

@@ -18,13 +18,8 @@ export function input(data){
 export class SharedMatch extends Match{
  constructor(squad,opts,fx,teams){
   super(squad,opts,fx)
-  const reserves=squad.slice(11)
-  for(const p of this.teams[1]){
-   const group=['G','D','D','D','D','M','M','A','M','A','A'][p.slot]
-   const pick=reserves.findIndex(q=>q.role[0]===group)
-   const q=reserves.splice(pick<0?0:pick,1)[0]
-   Object.assign(p,{id:q.id,no:q.no,name:q.name,club:true})
-  }
+  // Friends can play for either side, so both teams celebrate their goals.
+  for(const p of this.teams[1])p.cheers=true
   let slots=[[10,8,9,7],[10,8,9,7]]
   this.humans=teams.map(side=>({side,p:this.teams[side][slots[side].shift()],manual:0,...neutral()}))
   this.start(0)

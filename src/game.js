@@ -14,6 +14,7 @@ import{view}from'./scene.js'
 import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance} from './cup.js'
 import {Replay} from './replay.js'
 import {best} from './report.js'
+import {tales} from './tales.js'
 const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:1,zoom:1,weather:0,sound:1,replay:1}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
 const storageId='sfc-online-1',cupId='sfc-cup-1'
@@ -37,11 +38,12 @@ try{
  }
 }catch{}
 function save(){try{localStorage.setItem(storageId,JSON.stringify({opts,pics,numbers:roster.map(({id,no})=>({id,no}))}))}catch{}summary()}
+const talePhoto=t=>'portraits/'+t.key+'.webp'
 function portrait(p){return pics[p.id]||GSphotos[p.id]}
 // Warm the portrait cache before kick-off so a player switch doesn't show an empty badge.
-const portraits=def.map(p=>{
+const portraits=[...def.map(portrait),...tales.map(talePhoto)].map(src=>{
  const img=new Image()
- img.fetchPriority='low';img.src=portrait(p)
+ img.fetchPriority='low';img.src=src
  return img
 })
 let lastPlayer=-1,lastNo,lastPos,fromCard='home',filter='',orderMode='goals',tabScroll=0,scrollTop=0
@@ -52,7 +54,12 @@ const badgeCrops={1:[228,99,213],2:[185,109,206],3:[177,129,203],4:[206,103,177]
 function badgePhoto(p,[x,y,width]){
  return '<img class="headshot" alt="" src="'+GSphotos[p.id]+'" style="--left:'+(50+(192-x)*100/width)+'%;--width:'+38400/width+'%;--up:'+(48-y*100/width)+'%">'
 }
+const taleFace=t=>'<img class="headshot" src="'+talePhoto(t)+'" alt="" style="--left:50%;--width:100%;--up:0%">'
 function updatePanel(a){
+ if(a.tale){
+  $('control').innerHTML='<div class="badge">'+taleFace(a.tale)+'</div><div><strong><b>'+a.no+'</b>'+a.name+'</strong><div class="under">'+positions[a.slot]+' · '+match.rival.name.toUpperCase()+'</div></div>'
+  return
+ }
  const p=def[a.id],weiss=p.id===13
  // Crop the original club portrait around the face, including off-centre profiles.
  const crop=badgeCrops[p.id]
@@ -85,7 +92,7 @@ let bed
  let osc=sound.createOscillator(),g=sound.createGain(),s=sound.currentTime;osc.frequency.value=f;osc.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.value=gain;g.gain.exponentialRampToValueAtTime(.0001,s+t);osc.connect(g);g.connect(sound.destination);osc.start(s);osc.stop(s+t)}
 function fx(type,msg,cue=type==='goal'?goalCue(match):0){
  online.effect(type,cue)
- if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'};ttl=goal?(match.delay||goalDelay):1.65}
+ if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'">'+msg;ttl=goal?(match.delay||goalDelay):1.65}
  if(!opts.sound)return
  if(['shot','save','post','goal'].includes(type)){
  crowdLevel(type==='goal'?.29:.128);if(bed)bed.gain.setTargetAtTime(.039,sound.currentTime+.42,.6)
@@ -233,7 +240,7 @@ function statLines(){
   .map(([u,t,v])=>'<div class="line"><b>'+u+'</b><span>'+t+'</span><b>'+v+'</b></div>').join('')
 }
 function goalLines(){
- return match.log.length?'<p class="mini">'+match.log.map(([s,m,n,h])=>m+'′ '+(s?match.rival.name.slice(4):n+(h?' (passe de '+h+')':''))).join(' &nbsp; · &nbsp; ')+'</p>':''
+ return match.log.length?'<p class="mini">'+match.log.map(([s,m,n,h])=>m+'′ '+n+(s?' ('+match.rival.name.slice(4)+')':h?' (passe de '+h+')':'')).join(' &nbsp; · &nbsp; ')+'</p>':''
 }
 function shootout(){
  unlock();setupPK(match);duelLayout();$('home').hidden=true;$('hud').hidden=false;ttl=0;goal=false;resume();paint(2)
