@@ -10,6 +10,16 @@ const rows=[
 ]
 export const guideHTML=`
  <div class="bar"><div><small>Sanserif FC</small><h2>Commandes</h2></div><button id="back">Retour</button></div>
+ <div class="touchGuide"><p>Le triangle doré indique ton joueur. Les boutons changent selon que ton équipe attaque ou défend.</p>
+ <div class="touchGrid">
+ <div><strong>Pouce gauche</strong><span>Pose-le n’importe où à gauche pour te déplacer et viser. Pousse jusqu’au bord du cercle pour sprinter.</span></div>
+ <div><strong>Passe · Changer</strong><span>Maintiens puis relâche pour doser la passe. En défense, change de joueur.</span></div>
+ <div><strong>Tir · Tacle</strong><span>Maintiens plus longtemps pour frapper fort. Appuie avant l’arrivée du ballon pour reprendre de volée ou de la tête.</span></div>
+ <div><strong>Lob · Glissé</strong><span>Ballon par-dessus la défense, ou centre au corner. En défense, tacle glissé.</span></div>
+ <div><strong>Appel · Presse</strong><span>Passe en profondeur vers un coureur. En défense, maintiens pour presser.</span></div>
+ <div><strong>Touche</strong><span>Vise, puis choisis Courte ou Longue.</span></div>
+ </div><p class="mini">Le jeu marche dans les deux sens. Le mode paysage montre plus de terrain. Pour jouer en plein écran sur iPhone, ouvre le menu Partager de Safari puis « Sur l’écran d’accueil ».</p></div>
+ <div class="keyGuide">
  <p>Le triangle doré indique ton joueur. La première action s’applique en attaque, la seconde en défense. Maintiens la touche pour presser ou sprinter.</p><p><b>Puissance</b> · Maintiens puis relâche pour passer ou tirer. La jauge atteint 100 % en 0,85 s. Un appui bref suffit pour une passe courte. Charge davantage pour frapper fort, allonger un lob ou lancer un appel en profondeur. Même principe sur manette, écran tactile et penalty.</p>
  <p><b>Touche</b> · Vise avec les flèches ou le stick. Maintiens puis relâche la passe (Espace, ✕ ou A) pour servir le joueur proche. Au-delà de 73 %, la touche devient longue. Utilise le lob (V, □ ou X) pour jouer long. Sur mobile, utilise Courte ou Longue.</p>
  <p><b>Appels de balle</b> · Repère la main levée et le cercle vert sur le radar. Sans viser, joue court (Espace, ✕ ou A) ou en profondeur (C, △ ou Y) pour servir le coéquipier qui fait cet appel. Pour choisir un autre joueur, vise dans sa direction.</p>
@@ -19,7 +29,7 @@ export const guideHTML=`
  <div id="testpad" aria-live="polite"></div></div>
  <p class="mini">Sur écran tactile, joue en paysage avec le joystick et les boutons. En vue TV, les bleus attaquent à droite en première mi-temps, puis à gauche après la pause. Les rouges font l’inverse. En vue terrain, attaque vers le haut. Pour viser un tir, oriente ton déplacement vers le côté choisi.</p>
  <p class="mini">Tirs au but en solo · Sélectionne une cible à l’écran ou vise et valide avec Espace, ✕ ou A. Sans direction, tu vises le centre. Le gardien choisit gauche, centre ou droite.</p>
- <p class="mini">En ligne · Le numéro J1, J2, J3 ou J4 indique qui contrôle chaque joueur. Quand ton coéquipier a le ballon, démarque-toi. Espace change de joueur sans prendre celui d’un ami. Les gardiens se placent automatiquement. Règles simplifiées sans fautes ni hors-jeu.</p>`
+ <p class="mini">En ligne · Le numéro J1, J2, J3 ou J4 indique qui contrôle chaque joueur. Quand ton coéquipier a le ballon, démarque-toi. Espace change de joueur sans prendre celui d’un ami. Les gardiens se placent automatiquement. Règles simplifiées sans fautes ni hors-jeu.</p></div>`
 
 export function controller(){
  let pad
@@ -34,6 +44,7 @@ export function controller(){
  let held=[0,1,2,3,5,7,9].map((key,i)=>pressed(key)?actions[i]:'').filter(Boolean)
  if(x||z)held.push([x<0?'←':x>0?'→':'',z<0?'↑':z>0?'↓':''].join(''))
  const set=(el,s)=>{const t=document.getElementById(el);if(t&&t.textContent!==s)t.textContent=s}
+ document.getElementById('padState')?.classList.toggle('on',!!id)
  set('padState',id?id+' connectée':'Connecter une manette')
  set('padInfo',id?id+' connectée':'Manette · en attente')
  set('testpad',held.length?'Entrée détectée   '+held.join('  +  '):id?'Prête · essaie le stick ou un bouton':'Compatible avec les manettes standard reconnues par ton navigateur.')

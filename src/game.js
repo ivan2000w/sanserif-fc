@@ -294,7 +294,7 @@ function play(pk=false,teams=null,config=null,inCup=false){
  paint(2);beep(1990,1640,.35,.035)
 }
 const meter=gauge($('power'))
-function resetKeys(){meter.cancel();keys.clear();joy=[0,0];$('nub').style.transform=''}
+function resetKeys(){meter.cancel();keys.clear();letGo()}
 const down=(...ks)=>ks.some(k=>keys.has(k))
 let axes=[0,0],was=[],controller=false,playstation=false
  for(let el of document.querySelectorAll('#aim button')){
@@ -351,7 +351,7 @@ function hit(k){
  else execute(k)
 }
 function execute(k,q){
- if(online.playing)online.send(k,move(),down('ShiftLeft','ShiftRight'),down('KeyC'),q)
+ if(online.playing)online.send(k,move(),sprinting(),down('KeyC'),q)
  else match.action(k,move(),q)
 }
 function release(key){
@@ -369,17 +369,42 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>release(e.code))
 window.addEventListener('blur',()=>{resetKeys();if(state==='game'){if(online.playing)online.send(null,[0,0],false,false);else pause()}})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='game'&&online.playing)online.halt()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='game'){if(online.playing)online.halt();else pause()}})
 for(let b of document.querySelectorAll('[data-act]')){
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);hit(b.dataset.act)}
  b.onpointerup=()=>release(b.dataset.act)
  b.onlostpointercapture=b.onpointercancel=()=>{meter.abort(b.dataset.act);keys.delete(b.dataset.act)}
 }
-const stick=$('stick')
-function steer(e){let r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,d=Math.hypot(x,z);joy=d<7?[0,0]:[x/d,z/d];$('nub').style.transform='translate('+joy[0]*34+'px,'+joy[1]*34+'px)'}
-stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);steer(e)}
-stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))steer(e)}
-stick.onlostpointercapture=()=>{joy=[0,0];$('nub').style.transform=''}
+// The stick appears under the thumb, anywhere on the left of the screen.
+// Reaching its edge sprints, so the other thumb stays free to pass and shoot.
+const stick=$('stick'),zone=$('stickZone')
+let origin=null,edge=false
+function steer(e){
+ const x=e.clientX-origin[0],z=e.clientY-origin[1],d=Math.hypot(x,z),reach=origin[2]
+ joy=d<9?[0,0]:[x/d,z/d]
+ edge=d>reach*(edge?.72:.86)
+ stick.classList.toggle('sprint',edge)
+ const k=Math.min(1,d/reach)*34/(d||1)
+ $('nub').style.transform='translate('+x*k+'px,'+z*k+'px)'
+}
+function letGo(){joy=[0,0];edge=false;origin=null;stick.classList.remove('sprint');stick.style.translate='';$('nub').style.transform=''}
+zone.onpointerdown=e=>{
+ if(replay.playing){replay.stop();return}
+ if(origin)return
+ e.preventDefault();zone.setPointerCapture(e.pointerId)
+ const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,half=r.width/2
+ // Keep the whole ring on screen when the thumb lands near an edge.
+ const x=Math.max(half+4,Math.min(innerWidth-half-4,e.clientX)),y=Math.max(half+4,Math.min(innerHeight-half-4,e.clientY))
+ stick.style.translate=(x-cx)+'px '+(y-cy)+'px'
+ origin=[x,y,half];steer(e)
+}
+zone.onpointermove=e=>{if(origin&&zone.hasPointerCapture(e.pointerId))steer(e)}
+zone.onlostpointercapture=letGo
+const sprinting=()=>edge||down('ShiftLeft','ShiftRight')
+if(document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches){
+ $('full').hidden=false
+ $('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'});p?.catch?.(()=>{})}
+}
 bind('play',()=>play());bind('cup',showCup);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
 function flatView(){
  let cv=document.createElement('canvas'),c=cv.getContext('2d');$('field').replaceChildren(cv)
@@ -487,7 +512,7 @@ window.addEventListener('hashchange',()=>{
  if(!online.room&&online.invited&&(state==='home'||state==='online'))online.arrive()
 })
 // A friend's link starts connecting at once. Sound needs one tap or key first.
-for(const type of ['pointerdown','keydown'])window.addEventListener(type,()=>{if(online.room)unlock()},{capture:true,passive:true})
+for(const type of ['pointerdown','keydown'])window.addEventListener(type,()=>{if(online.room||sound&&sound.state!=='running')unlock()},{capture:true,passive:true})
 if(online.invited)online.arrive()
 else if(location.hash==='#musique'){before='home';setup()}
 else if(location.hash==='#joueurs'||/^#visage-\d+$/.test(location.hash)){
@@ -502,8 +527,8 @@ function tick(t){
   if(opts.replay&&replay.ready(match)){replay.start(match);ttl=0;goal=false}
   if(replay.playing){paintReplay(dt);requestAnimationFrame(tick);return}
  }
- if(online.playing)online.tick(t,dt,move(),down('ShiftLeft','ShiftRight'),down('KeyC'))
- else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),down('ShiftLeft','ShiftRight'),down('KeyC'))
+ if(online.playing)online.tick(t,dt,move(),sprinting(),down('KeyC'))
+ else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),sprinting(),down('KeyC'))
  if(opts.replay&&!online.playing&&!match.pk)replay.record(match)
  paint(dt);if(!online.playing&&(match.interval||match.over))pause()}
  requestAnimationFrame(tick)}

@@ -65,7 +65,7 @@ Avec le ballon, maintiens puis relâche pour doser. La puissance augmente jusqu�
 | Caméra | F | R1 | RB |
 | Pause | Échap | Options | Menu |
 
-Connecte une manette compatible en USB ou en Bluetooth, ouvre **Commandes** et teste les boutons. Sur mobile, préfère le mode paysage. Le match solo et les tirs au but se jouent sans salon.
+Connecte une manette compatible en USB ou en Bluetooth, ouvre **Commandes** et teste les boutons. Sur mobile, pose le pouce gauche n’importe où à gauche pour te déplacer, et pousse jusqu’au bord du cercle pour sprinter. Le jeu marche dans les deux sens, et le mode paysage montre plus de terrain. Sur iPhone, **Partager → Sur l’écran d’accueil** ouvre le jeu en plein écran. Le match solo et les tirs au but se jouent sans salon.
 
 ## Mise à jour
 
