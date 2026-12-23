@@ -133,7 +133,7 @@ export function view(root,people,roster){
  cam.fov=narrow?50:27
  // Close enough to know the players. Move in further as play nears a goal.
  near+=(smooth((Math.abs(b.x)-26)/17)-near)*(mix===1?1:1-Math.exp(-1.6*dt))
- const k=q*(small?.75:.84)*(1-.14*near)
+ const k=q*(small?.7:.77)*(1-.14*near)
  cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-1.25)}
  }
  squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival)
