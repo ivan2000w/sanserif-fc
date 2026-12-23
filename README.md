@@ -25,6 +25,14 @@ Les coéquipiers contrôlés par le jeu proposent une solution courte, cherchent
 
 Relâche la touche sans direction pour servir le joueur qui fait l’appel correspondant. Pour choisir une autre solution, vise avec le stick ou les touches de direction. Dose la passe selon la distance. Un adversaire peut encore couper la trajectoire.
 
+## Coupe, corners et ralenti
+
+**Coupe** enchaîne un quart de finale, une demi-finale et une finale en solo, contre Les Blancs, Les Orange puis Les Rouges. La difficulté monte à chaque tour à partir de celle des réglages. Un match nul se décide aux tirs au but. Une défaite ramène au premier tour. La progression reste dans ce navigateur.
+
+Le gardien peut repousser une frappe puissante et le ballon peut toucher les montants. Au corner, le lob envoie un centre dans la surface. Appuie sur la touche de tir avant l’arrivée du ballon pour reprendre de la tête ou de volée.
+
+En solo, les buts de Sanserif sont revus au ralenti après la célébration. Une touche passe le ralenti, et **Réglages → Ralenti des buts** le désactive.
+
 ## Musique de but
 
 Dans [Réglages](https://ivan2000w.github.io/sanserif-fc/#musique), choisis un fichier audio local, règle le début du refrain en secondes, puis clique sur **Écouter** et **Enregistrer**. Pour un morceau nommé « Pilé », le jeu propose 19,5 secondes. Ajuste ce repère selon ta version. Seul l’extrait reste dans ce navigateur. **Retirer** puis **Enregistrer** le supprime.

@@ -1,5 +1,6 @@
 import {beginThrow} from './throwin.js'
 import {Match} from './match.js'
+import {firstTime} from './rebound.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
@@ -74,10 +75,12 @@ export class SharedMatch extends Match{
   if(a===p){
    this.wait=false
    if(k==='KeyX'&&p.slot)this.fire('shot',null,m,false,power)
-   else this.fire('pass',this.passTarget(p,m,k==='KeyC'||k==='KeyV'),m,k==='KeyV'?2:k==='KeyC',power)
+   else this.fire('pass',this.passTarget(p,m,k==='KeyV'?2:k==='KeyC'),m,k==='KeyV'?2:k==='KeyC',power)
   }else if(k==='Space'){
    const q=this.candidates(h)[0]
    if(q&&a!==this.travel?.target){h.p=q;h.manual=2}
+  }else if(!this.wait&&k==='KeyX'&&firstTime(this,a,m)){
+   // The strike happens when the ball arrives.
   }else if(!this.wait&&p?.side!==h.side&&a.block<=0&&(k==='KeyX'||k==='KeyV')){
    let [x,z]=k==='KeyV'&&(m[0]||m[1])?m:[this.b.x-a.x,this.b.z-a.z],d=Math.hypot(x,z)||1
    a.vx=x*11/d;a.vz=z*11/d;a.ang=Math.atan2(x,z)
@@ -97,7 +100,7 @@ export class SharedMatch extends Match{
  }
  onlineUpdate(dt){
   if(this.throwIn){super.update(dt,[0,0],false,false);this.active=this.local;return}
-  if(this.wait&&this.owner?.slot&&this.own(this.owner)?.move.some(Boolean))this.wait=false
+  if(this.wait&&!this.corner&&this.owner?.slot&&this.own(this.owner)?.move.some(Boolean))this.wait=false
   for(let side of [0,1]){
    let team=this.humans.filter(h=>h.side===side)
    for(let h of team)h.manual-=dt

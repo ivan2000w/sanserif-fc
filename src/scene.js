@@ -125,7 +125,7 @@ export function view(root,people,roster){
  cam.fov=narrow?50:27
  cam.position.set(cx*.69,19.1*q,cz*.88+48*q);cam.lookAt(cx,.82,cz-1.25)}
  }
- squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position)
+ squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival)
  cam.updateProjectionMatrix()
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
  lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero,m,goal);ren.render(scene,cam)

@@ -134,3 +134,35 @@ body.celebrate #map,body.celebrate #tips,body.celebrate #control,body.celebrate 
 }
 
 @media (max-width:620px){#joinForm .joinRow{flex-direction:column}#roomCode{font-size:clamp(13px,3.7vw,16px);letter-spacing:0}}
+
+/* Loading: the menu is readable at once, its buttons work when the game is in. */
+#loading{display:none;align-items:center;gap:10px;margin-top:16px;font-size:14px;font-weight:700;color:var(--g)}
+#loading i{width:16px;height:16px;border:3px solid #ffffff38;border-top-color:var(--g);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.loading #loading{display:flex}
+.loading #home button{pointer-events:none;opacity:.55}
+
+#modal.cup{width:min(96vw,620px)}
+.round{display:flex;align-items:center;gap:14px;padding:13px 14px;margin-top:8px;border-radius:8px;background:#20314b;opacity:.62}
+.round.now{opacity:1;box-shadow:inset 3px 0 var(--g);background:#2d4060}
+.round.done{opacity:.9}
+.round i{width:26px;height:26px;border-radius:50%;border:2px solid #ffffffb0;flex:none}
+.round strong{display:block;font-size:17px;margin-top:4px}
+.round>b{margin-left:auto;color:var(--g);text-align:right}
+.final{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;margin:6px 0 10px}
+.final span{flex:1}.final span:last-child{text-align:right}
+.final b{font:900 clamp(30px,6vw,46px)/1 var(--face);color:var(--g);white-space:nowrap}
+.pens,.note{text-align:center;margin:8px 0}.note{color:var(--g);font-weight:700}
+.star{display:flex;align-items:center;gap:13px;background:#07162acc;border-radius:10px;padding:11px 14px;margin:12px 0 6px}
+.star .avatar{width:54px;height:54px}.star strong{display:block;margin:3px 0;font-size:17px}
+.star span{font-size:13px;color:#c9d5e8}
+
+body.replay #map,body.replay #tips,body.replay #control,body.replay #touch,body.replay #netRole,body.replay .mate{display:none}
+@media(max-width:660px){#home .modes{grid-template-columns:repeat(3,1fr)}#home .modes button:not(.go){font-size:13px;padding:13px 4px}}
+/* The next step stays in reach when the screen is short. */
+@media(max-height:620px){
+ #modal.pause .actions,#modal.cup .actions{position:sticky;bottom:calc(-1*clamp(14px,2.4vw,36px));margin:8px 0 0;padding:9px 0 12px;background:#0d1930}
+ #modal.pause .actions button,#modal.cup .actions button{padding:10px 16px;font-size:14px}
+ .round{padding:8px 12px;margin-top:6px}
+ .pause .line{padding:5px 0}.star{padding:7px 12px;margin:8px 0 4px}.star .avatar{width:42px;height:42px}
+}
