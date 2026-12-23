@@ -7,6 +7,8 @@ import {rebound,parry} from '../src/rebound.js'
 import {rounds,rivals,readCup,cupSettings,finalScore,won,advance} from '../src/cup.js'
 import {Replay} from '../src/replay.js'
 import {best} from '../src/report.js'
+import {tales} from '../src/tales.js'
+import {taleGeometry} from '../src/taleHeads.js'
 const squad=JSON.parse(readFileSync('./src/roster.json'))
 const solo=(opts={},fx=()=>{})=>new Match(squad,{seconds:90,skill:1,...opts},fx)
 const dt=1/90
@@ -148,4 +150,30 @@ seeded(()=>{
  while(r.playing&&frames++<2000){r.step(m,1/60,(scene,who)=>{moved.add(m.b.x.toFixed(1));assert.equal(who,m.p[10]);assert.equal(scene.wait,false)});assert.equal(state(),before)}
  assert(frames>60&&frames<480&&moved.size>4);assert(!r.ready(m))
 }
-console.log('Woodwork, parries, corners, first-time finishes, cup, shoot-out scores and goal replay passed.')
+// The opposing eleven: same cast for every rival and on every device.
+{
+ assert.deepEqual(tales.map(t=>t.no),[1,2,3,4,5,6,8,11,10,7,9])
+ const coop=[0,1].map(()=>new SharedMatch(squad,{seconds:45,skill:1},()=>{},sides(true,2)))
+ const versus=new SharedMatch(squad,{seconds:45,skill:1},()=>{},sides(false,2))
+ for(const m of [solo(),solo({rival:rivals.blancs}),...coop,versus]){
+  assert(m.teams[0].every(p=>!p.tale))
+  m.teams[1].forEach((p,i)=>{assert.equal(p.tale,tales[i]);assert.equal(p.name,tales[i].name);assert.equal(p.no,tales[i].no)})
+ }
+ // Their goals are announced by name and own goals are not.
+ for(const [last,text] of [[21,'But des Rouges · Père Noël'],[3,'But des Rouges']]){
+  let said
+  const m=solo({},(kind,msg)=>{if(kind==='goal')said=msg})
+  m.owner=null;m.last=m.p[last];m.travel={kind:'shot',p:m.last,age:1}
+  Object.assign(m.b,{x:-52.7,z:0,y:1,vx:-20,vz:0,vy:0})
+  assert(m.outOfPlay(-52.3,0));assert.equal(said,text)
+ }
+ for(const tale of tales)for(const wide of [false,true]){
+  const g=taleGeometry(tale,wide),{position,color,normal}=g.attributes
+  for(const a of [position,color,normal])assert(a.array.every(Number.isFinite),tale.key)
+  g.computeBoundingBox()
+  const {min,max}=g.boundingBox
+  assert(max.x<.24&&min.x>-.24&&max.y<.42&&min.y>-.18&&max.z<.24&&min.z>-.24,tale.key)
+  assert(g.index.count/3<(wide?6000:42000),tale.key)
+ }
+}
+console.log('Woodwork, parries, corners, first-time finishes, cup, shoot-out scores and goal replay and the fairy-tale eleven passed.')

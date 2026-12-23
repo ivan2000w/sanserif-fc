@@ -81,7 +81,7 @@ export function view(root,people,roster){
  let key=still?[Math.floor(performance.now()/90),active.id,m.half,m.elapsed,pk?.turn,weather,zoom].join(','):null
  if(dt<1&&key&&cache===key&&cacheW===innerWidth&&cacheH===innerHeight)return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  cache=key;cacheW=innerWidth;cacheH=innerHeight
- const scorer=goal&&(!m.last.side||m.last.club)&&m.attackingSide(b.x)===m.last.side?m.last:null
+ const scorer=goal&&(!m.last.side||m.last.cheers)&&m.attackingSide(b.x)===m.last.side?m.last:null
  const time=goal?(scorer?goalDelay:3.25)-m.delay:0,elapsed=time-soloLead
  const hero=elapsed>=0?scorer:null
  const group=scorer?goalGroup(people,scorer,time,m.celebrations[scorer.id]):null

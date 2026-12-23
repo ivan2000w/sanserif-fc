@@ -28,7 +28,7 @@ export function grip(t){
   z:-.085-.158*pull+.597*push+.183*down}
 }
 function hold(m,p){
- const point=grip(p.throwPhase),look=looks[p.id]
+ const point=grip(p.throwPhase),look=p.tale||looks[p.id]
  const z=point.z*(.986+.61*(look.width-1))
  Object.assign(m.b,{x:p.x+Math.sin(p.ang)*z,z:p.z+Math.cos(p.ang)*z,y:point.y*look.height,vx:0,vy:0,vz:0})
 }

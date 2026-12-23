@@ -33,6 +33,10 @@ Le gardien peut repousser une frappe puissante et le ballon peut toucher les mon
 
 En solo, les buts de Sanserif sont revus au ralenti après la célébration. Une touche passe le ralenti, et **Réglages → Ralenti des buts** le désactive.
 
+## Le onze des contes
+
+L’équipe adverse aligne toujours Papa Ours, Le Lièvre, La Tortue, Humpty Dumpty, Petit Cochon, Grand Méchant Loup, Pain d’Épice, Chat Botté, Prince Grenouille, Chantecler et Père Noël, en solo, en coupe et en ligne. Les noms et numéros sont dans `src/tales.js`, les têtes dans `src/taleHeads.js`.
+
 ## Musique de but
 
 Dans [Réglages](https://ivan2000w.github.io/sanserif-fc/#musique), choisis un fichier audio local, règle le début du refrain en secondes, puis clique sur **Écouter** et **Enregistrer**. Pour un morceau nommé « Pilé », le jeu propose 19,5 secondes. Ajuste ce repère selon ta version. Seul l’extrait reste dans ce navigateur. **Retirer** puis **Enregistrer** le supprime.

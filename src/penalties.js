@@ -43,7 +43,7 @@ export function advancePK(m,dt){
  let save=d.aim===d.jump&&(!d.aim||Math.abs(d.target)<(d.high?2.84:3.06)+1.75*(d.flight-.44))
  d.win=!save;d.scores[side].push(!save);m.stats[side].shots++
  if(!save)m.stats[side].goals++
- d.stage='result';d.msg=save?'Arrêt !':side?'But des '+m.rival.name.slice(4):'But de '+s.name+' !'
+ d.stage='result';d.msg=save?'Arrêt !':side?'But des '+m.rival.name.slice(4)+' · '+s.name:'But de '+s.name+' !'
  m.fx(save?'save':'goal')
  }else{
  let u=d.time-d.flight
