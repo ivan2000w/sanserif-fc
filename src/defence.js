@@ -56,7 +56,7 @@ function choose(m,old){
   best=17
   for(const p of team){
    if(p===first||p===second||!available(m,p))continue
-   const cost=distance(p,outlet)+(p.slot<5&&dir*(p.x-outlet.x)>9?6:0)
+   const cost=distance(p,outlet)+(p.post.line===1&&dir*(p.x-outlet.x)>9?6:0)
    if(cost<best){best=cost;screen=p}
   }
  }

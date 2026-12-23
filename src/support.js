@@ -58,15 +58,15 @@ function plan(m,o,old){
     -Math.max(0,3-space)*4+(role===1&&runs[0]&&runs[0].side!==side?4:0)
    for(const p of team){
     if(p===o||!eligible(m,p)||runs.some(r=>r.p===p))continue
-    const centreBack=p.slot===2||p.slot===3
-    if(centreBack&&(role!==0||dir*x>1)||deep&&p.slot<5)continue
+    const {line,push}=p.post,centreBack=p.post.pos==='DC'
+    if(centreBack&&(role!==0||dir*x>1)||deep&&line===1)continue
     const cost=dist(p,spot)
-    const range=deep?23:coop&&(p.slot===5||p.slot===6)?26:19
+    const range=deep?23:coop&&line===2&&push===undefined?26:19
     if(cost>range)continue
     const continuity=p===last?.p?5-Math.min(4,dist(last,spot)*.45):0
     const crowded=team.some(q=>q!==p&&q!==o&&dist(q,spot)<4)
     const score=value-cost*.92+continuity-(crowded?6:0)
-     -(p.slot<5?3:0)+(deep&&p.slot>=7?3:0)
+     -(line===1?3:0)+(deep&&push!==undefined?3:0)
     if(score>best){
      best=score
      choice={p,x,z,role,side,speed:deep?8.73:pressed||passing?8.38:7.32}
@@ -95,7 +95,7 @@ function signal(m,o){
   const progress=(p.x-o.x)*dir
   const value=Math.min(lane,3)*1.3+Math.min(space,6)-Math.abs(d-10)*.48
    +(run?1.4:0)+clamp(progress*.36,-3.4,4.8)
-  if(progress>3&&p.slot>=5&&(run?.role===2||p.vx*dir>2||progress>9)){
+  if(progress>3&&p.post.line>1&&(run?.role===2||p.vx*dir>2||progress>9)){
    const lead={x:to.x+dir*5,z:to.z}
    const open=room(foes,m.b,lead)
    const score=value+progress*.42+(p.call===2?3:0)

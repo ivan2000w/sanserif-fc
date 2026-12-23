@@ -33,6 +33,14 @@ Le gardien peut repousser une frappe puissante et le ballon peut toucher les mon
 
 En solo, les buts de Sanserif sont revus au ralenti après la célébration. Une touche passe le ralenti, et **Réglages → Ralenti des buts** le désactive.
 
+## Formation et composition
+
+Avant chaque match solo ou de coupe, l’écran **Compo** propose six formations : 4-2-3-1, 4-3-3, 4-4-2, 3-5-2, 3-4-3 et 5-3-2. Touche deux joueurs pour les échanger, sur le terrain ou avec la réserve. Les 32 joueurs peuvent jouer à tous les postes. Le choix reste enregistré, donc **Coup d’envoi** suffit pour rejouer. Pendant un match solo, **Pause → Effectif** permet aussi de changer de formation et de joueurs.
+
+En ligne, l’hôte compose Sanserif et le premier joueur rouge compose le onze des contes, dans le salon ou avant la revanche.
+
+La formation change les places sans ballon, les appels, les couvertures, les corners et l’engagement. Les réglages de chaque poste sont dans `src/formations.js`. L’IA joue en 4-2-3-1.
+
 ## Le onze des contes
 
 L’équipe adverse aligne toujours Papa Ours, Le Lièvre, La Tortue, Humpty Dumpty, Petit Cochon, Grand Méchant Loup, Pain d’Épice, Chat Botté, Prince Grenouille, Chantecler et Père Noël, en solo, en coupe et en ligne. Les noms et numéros sont dans `src/tales.js`, les têtes dans `src/taleHeads.js`.

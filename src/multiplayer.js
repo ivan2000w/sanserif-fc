@@ -2,6 +2,7 @@ import {beginThrow} from './throwin.js'
 import {Match} from './match.js'
 import {validMod} from './moves.js'
 import {skills,SHIELD,shieldStep,contain} from './skills.js'
+import {formations} from './formations.js'
 import {firstTime} from './rebound.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -23,7 +24,7 @@ export class SharedMatch extends Match{
   super(squad,opts,fx)
   // Friends can play for either side, so both teams celebrate their goals.
   for(const p of this.teams[1])p.cheers=true
-  let slots=[[10,8,9,7],[10,8,9,7]]
+  let slots=this.shapes.map(key=>[...formations[key].lead])
   this.humans=teams.map(side=>({side,p:this.teams[side][slots[side].shift()],manual:0,...neutral()}))
   this.start(0)
  }
