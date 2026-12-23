@@ -37,6 +37,10 @@ En solo, les buts de Sanserif sont revus au ralenti après la célébration. Une
 
 L’équipe adverse aligne toujours Papa Ours, Le Lièvre, La Tortue, Humpty Dumpty, Petit Cochon, Grand Méchant Loup, Pain d’Épice, Chat Botté, Prince Grenouille, Chantecler et Père Noël, en solo, en coupe et en ligne. Les noms et numéros sont dans `src/tales.js`, les têtes dans `src/taleHeads.js`.
 
+## Le coach et le banc
+
+Adonis dirige l’équipe depuis la ligne de touche, en pull noir avec son brassard orange. Il suit le ballon, donne des consignes et fête les buts. Les autres joueurs de Sanserif qui ne sont pas dans le onze sont assis sur les deux bancs, avec leur visage. Ils se lèvent et sortent du banc quand Sanserif marque. Un changement dans **Effectif** se voit aussi sur le banc. Si tu places Adonis dans le onze, il joue et quitte la ligne de touche. Le code est dans `src/bench.js`.
+
 ## Commentaires et ambiance
 
 Un commentateur suit le match en français : occasions, arrêts, buts, séances de tirs au but et fins de match serrées. Il connaît les 32 joueurs et le onze des contes. Le public monte quand Sanserif approche du but, gronde, applaudit, tape des mains au corner et chante quand le jeu se calme. Après un but de Sanserif, le speaker lance le prénom du buteur et la tribune le reprend trois fois.
