@@ -10,56 +10,18 @@ import {celebrate,choices} from './celebrations.js'
 import {looks} from './looks.js'
 import {heads,readDetails} from './head.js'
 import {coast,embrace} from './group.js'
-import {pose,stride} from './motion.js'
+import {pose,animate} from './motion.js'
 import {printKit} from './kit.js'
 import {rivals} from './cup.js'
 import {taleHead} from './taleHeads.js'
 import * as T from 'three'
 
-const rig=readRig(bodyData),farRig=readRig(farBody),details=readDetails(outfield,weiss),distant=readDetails(distance)
-const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62]
-function animate(b,m){
- const {a,gait,lean,twist,bank,run,slide,dive,impact,ready,gaze}=m
- const cycle=Math.sin(a+.21)*gait
- const pelvis=cycle*(.034+.032*run),tilt=.031*Math.cos(a)*gait
- const breath=m.breath*.007
- // Pelvis counter-rotates under the ribcage. Share flexion over the spine
- // instead of tilting the torso as one rigid shell around the belt.
- b[0].rotation.set(0,pelvis,tilt,'ZXY')
- b[1].rotation.set(lean*.61,(twist-pelvis)*.47,bank*.58-tilt*.7,'ZXY')
- b[2].rotation.set(lean*.53+breath,(twist-pelvis)*.53,bank*.54-tilt*.3,'ZXY')
- b[3].rotation.set(-lean*.4+.03,gaze*.43-twist*.31,-bank*.27,'YXZ')
- b[4].rotation.set(-lean*.48+.015+(m.headTilt||0),gaze*.57-twist*.34,-bank*.32,'YXZ')
- for(const side of [-1,1]){
-  const j=side<0?5:11
-  const {upper,lower,boot,wave}=stride(m,side)
-  const plant=(.038+.092*ready)*(1-gait)+.012*gait
-  const cross=side*((m.feet?.(side).out||0)+plant+.14*slide-.064*gait*(1-slide))-tilt
-  b[j+3].rotation.set(upper,-pelvis*.74+side*(.07+.1*ready),cross,'YZX')
-  b[j+4].rotation.set(lower-upper,0,-cross*.24)
-  b[j+5].rotation.set(boot-lower,side*.036,-cross*.76,'XZY')
-  // Relax wrists and tuck the elbows when sprinting. The kicking arm
-  // moves back while the opposite arm opens to balance the strike.
-  let swing=.14+wave*(.31+.42*run)-.024*m.sprint+side*impact*.46-.47*ready
-  let spread=side*(.179+.085*run+impact*.67+m.windup*.49+Math.abs(dive)*1.94+ready*.41+slide*.84)-bank*.68
-  let bend=-.22-run*1.13-.35*ready+.085*wave
-  let inward=-side*(.075+run*.19)
-  if(m.signal&&side===1){
-   spread+=(1.35+.10*Math.sin(m.wave)-spread)*m.signal
-   swing+=(-.45-swing)*m.signal
-   bend+=(-1.44+.15*Math.sin(m.wave)-bend)*m.signal
-   inward+=(-.12-inward)*m.signal
-  }
-  if(m.arm)[spread,swing,bend,inward]=m.arm(side)
-  if(m.hug)[spread,swing,bend,inward]=m.hug(side,[spread,swing,bend,inward])
-  b[j].rotation.set(swing,-side*(.04+.13*run),spread,'ZXY')
-  b[j+1].rotation.set(bend,0,inward,'XYZ')
-  b[j+2].rotation.set(-.025+wave*.039,side*(-.18-.24*run),side*.04,'YXZ')
- }
-}
-
+export const rig=readRig(bodyData),farRig=readRig(farBody)
+const details=readDetails(outfield,weiss),distant=readDetails(distance)
+export const newHead=heads(meshes,details,distant),detailed=id=>details.has(id)
+export const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62]
 export function buildTeam({scene,tex,flat,dark,people,roster}){
- const crest=document.querySelector('img.crest'),newHead=heads(meshes,details,distant)
+ const crest=document.querySelector('img.crest')
  const vs=people.map(()=>{
   const map=tex(1024,512,()=>{})
   const model=createBody(rig,map,farRig)
@@ -91,7 +53,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    body.scale.set(build,ht,.986+.61*(width-1))
    const trim=side?0xfff3d6:0xf2f4f8
    v.paint([0xffffff,skin,shirt,p.slot&&side?colours.shorts:shirt,p.slot&&side?colours.socks:shirt,
-    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],!!tale||details.has(k))
+    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],!!tale||detailed(k))
    printKit(v.map.image.getContext('2d'),shirt,!tale&&roster[k],no,crest,colours,tale)
    v.map.needsUpdate=true
   }

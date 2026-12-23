@@ -71,3 +71,43 @@ export function stride(m,side){
  const bend=acos(len/.86),angle=atan2(-x,h)
  return {upper:angle-bend,lower:angle+bend,boot:lerp(roll*gait,-.36,foot)-.25*slide,wave:-sin(a+.25)*side*gait}
 }
+// Set the 17 bones from a pose.
+export function animate(b,m){
+ const {a,gait,lean,twist,bank,run,slide,dive,impact,ready,gaze}=m
+ const cycle=Math.sin(a+.21)*gait
+ const pelvis=cycle*(.034+.032*run),tilt=.031*Math.cos(a)*gait
+ const breath=m.breath*.007
+ // Pelvis counter-rotates under the ribcage. Share flexion over the spine
+ // instead of tilting the torso as one rigid shell around the belt.
+ b[0].rotation.set(0,pelvis,tilt,'ZXY')
+ b[1].rotation.set(lean*.61,(twist-pelvis)*.47,bank*.58-tilt*.7,'ZXY')
+ b[2].rotation.set(lean*.53+breath,(twist-pelvis)*.53,bank*.54-tilt*.3,'ZXY')
+ b[3].rotation.set(-lean*.4+.03,gaze*.43-twist*.31,-bank*.27,'YXZ')
+ b[4].rotation.set(-lean*.48+.015+(m.headTilt||0),gaze*.57-twist*.34,-bank*.32,'YXZ')
+ for(const side of [-1,1]){
+  const j=side<0?5:11
+  const {upper,lower,boot,wave}=stride(m,side)
+  const plant=(.038+.092*ready)*(1-gait)+.012*gait
+  const cross=side*((m.feet?.(side).out||0)+plant+.14*slide-.064*gait*(1-slide))-tilt
+  b[j+3].rotation.set(upper,-pelvis*.74+side*(.07+.1*ready),cross,'YZX')
+  b[j+4].rotation.set(lower-upper,0,-cross*.24)
+  b[j+5].rotation.set(boot-lower,side*.036,-cross*.76,'XZY')
+  // Relax wrists and tuck the elbows when sprinting. The kicking arm
+  // moves back while the opposite arm opens to balance the strike.
+  let swing=.14+wave*(.31+.42*run)-.024*m.sprint+side*impact*.46-.47*ready
+  let spread=side*(.179+.085*run+impact*.67+m.windup*.49+Math.abs(dive)*1.94+ready*.41+slide*.84)-bank*.68
+  let bend=-.22-run*1.13-.35*ready+.085*wave
+  let inward=-side*(.075+run*.19)
+  if(m.signal&&side===1){
+   spread+=(1.35+.10*Math.sin(m.wave)-spread)*m.signal
+   swing+=(-.45-swing)*m.signal
+   bend+=(-1.44+.15*Math.sin(m.wave)-bend)*m.signal
+   inward+=(-.12-inward)*m.signal
+  }
+  if(m.arm)[spread,swing,bend,inward]=m.arm(side)
+  if(m.hug)[spread,swing,bend,inward]=m.hug(side,[spread,swing,bend,inward])
+  b[j].rotation.set(swing,-side*(.04+.13*run),spread,'ZXY')
+  b[j+1].rotation.set(bend,0,inward,'XYZ')
+  b[j+2].rotation.set(-.025+wave*.039,side*(-.18-.24*run),side*.04,'YXZ')
+ }
+}

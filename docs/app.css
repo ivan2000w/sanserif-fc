@@ -252,3 +252,5 @@ body.celebrate #trick,body.replay #trick,.pk #trick{display:none}
 #power strong,#power b{white-space:nowrap}
 #power strong{overflow:hidden;text-overflow:ellipsis;margin-right:6px}
 @media(pointer:coarse){#power strong{font-size:11px;letter-spacing:-.2px}#petals span{background:#071629}}
+/* On a phone held sideways, messages sit below the benches instead of over them. */
+@media(pointer:coarse) and (orientation:landscape){#hud #notice:not(.goal){top:26%}}

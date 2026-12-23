@@ -67,11 +67,13 @@ export function createBody(rig,map,far){
  body.castShadow=true
  // Fixed conservative bounds avoid CPU skinning for visibility checks.
  body.boundingSphere=new T.Sphere(new T.Vector3(0,0,0),1.65)
- function paint(colors,shadeNeck=false){
+ // `clothe` can give a vertex another colour slot, for long sleeves and trousers.
+ function paint(colors,shadeNeck=false,clothe=null){
   const palette=colors.map(c=>new T.Color(c))
   for(const {color,geometry,shade,surface} of new Set([near,distant])){
    surface.forEach((slot,i)=>{
-    const c=palette[slot]
+    const at=geometry.attributes.position
+    const c=palette[clothe?clothe(slot,at.getX(i),at.getY(i)):slot]
     let q=shade[i]
     if(shadeNeck&&slot===1){
      // Soft occlusion where the neck meets the underside of the jaw.
