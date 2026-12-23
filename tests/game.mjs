@@ -576,3 +576,28 @@ for(const side of [0,1]){
  assert.equal(m.restart.side,1)
 }
 console.log('Sidelines, both halves, solo, AI, guest throw-ins, receiving and direct-goal exclusions passed.')
+
+// Everyone in the squad is somewhere: on the pitch, on the bench, or coaching.
+{
+ const {staff,seats,COACH,trousers,thin}=await import('../src/bench.js')
+ assert.equal(squad[COACH].full,'Adonis Karpowicz')
+ const match=new Match(squad,{seconds:45,skill:1},()=>{}),ids=()=>match.p.filter(p=>!p.side).map(p=>p.id)
+ let crew=staff(ids(),squad)
+ assert(crew.coach);assert.equal(crew.bench.length,20)
+ assert.equal(new Set([...ids(),...crew.bench,COACH]).size,32)
+ // Picked for the eleven, he plays and nobody is on the touchline twice.
+ const swapped=[...squad];[swapped[8],swapped[COACH]]=[swapped[COACH],swapped[8]]
+ match.squad=swapped;match.lineup()
+ crew=staff(ids(),squad)
+ assert(!crew.coach&&!crew.bench.includes(COACH)&&crew.bench.includes(8))
+ assert.equal(crew.bench.length,21);assert(seats.length>=21)
+ for(const mesh of [rig,farRig]){
+  const cut=trousers(mesh)
+  assert.notEqual(cut.geometry,mesh.geometry)
+  assert(cut.geometry.attributes.position.array.every(Number.isFinite))
+ }
+ const light=thin(farRig.geometry,.045,farRig.surface),full=farRig.geometry.index
+ assert(light.count<full.count*.6&&light.count>1000)
+ assert(light.array.every(i=>i<farRig.surface.length))
+ console.log('Coach on the touchline, twenty on the bench, and both swap correctly.')
+}

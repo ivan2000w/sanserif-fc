@@ -1,6 +1,7 @@
 import {scoreboards,flags} from './stands.js'
 import {supporters} from './crowd.js'
 import {bowl,FRONT,CORNER} from './bowl.js'
+import {seats,SEAT} from './bench.js'
 import * as T from 'three'
 export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun}){
  const night=[],shade=[],stands=[]
@@ -64,12 +65,14 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
   const props=s.body(),NAVY=0x142a55,GOLD=0xe2b85f,DARK=0x2b323b,WHITE=0xeceff0
   banners.add(g,s,props)
   if(!r)for(const k of [-1,1]){
-   // Dugouts: a clear canopy over two rows of padded seats.
+   // Dugouts: a clear canopy over a row of padded seats.
    const x=k*11
-   props.box(x,.08,1.25,9.6,.16,1.9,0x8a9096);props.box(x,1.05,.4,9.6,2,.08,DARK)
+   props.box(x,.08,1.25,9.6,.16,1.9,0x8a9096);props.box(x,1.05,.4,9.6,2,.08,0xb9c4d0)
    for(let i=0;i<5;i++)props.box(x,2.02+.13*Math.sin(i*.75),0.5+i*.36,9.6,.05,.4,0xa9c3d4,0,{glow:.25})
    for(const e of [-4.8,4.8])props.box(x+e,1.05,1.15,.07,2,1.6,0x9fb8c8,0,{glow:.2})
-   for(let i=-5;i<=5;i++){props.box(x+i*.82,.62,.88,.66,.14,.6,i%3?NAVY:GOLD);props.box(x+i*.82,1.02,.58,.66,.86,.13,i%3?NAVY:GOLD)}
+  }
+  if(!r)for(const {x,i} of seats){
+   props.box(x,SEAT.top-.07,.88,.66,.14,.6,i%3?0x4a72b8:GOLD);props.box(x,1.02,.58,.66,.86,.13,i%3?0x4a72b8:GOLD)
   }
   // Photographers' stools and broadcast cameras along the boards.
   for(const u of [-.8,-.45,.45,.8]){
