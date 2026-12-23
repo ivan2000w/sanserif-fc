@@ -17,6 +17,9 @@ export function gauge(element){
   action=null;hideAt=0;element.hidden=true
  }
  return {
+  get key(){return action?.key},
+  // The chosen variation can still change while the button is held.
+  rename(label){if(action&&name.textContent!==label)name.textContent=label},
   start(key,label,match,target){
    if(action)return
    action={key,start:performance.now(),player:match.active,turn:match.pk?.turn,target}

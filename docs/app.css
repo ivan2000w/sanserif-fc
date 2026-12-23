@@ -236,6 +236,22 @@ body{-webkit-touch-callout:none;overscroll-behavior:none;-webkit-text-size-adjus
 @media(pointer:coarse) and (max-height:600px){#control{bottom:calc(max(7%,calc(var(--b) + 12px)) + 126px)}}
 .touchGrid span{display:block}.touchGrid{line-height:1.4}
 
+/* Variations around a held button, and the name of the dribble. */
+#petals{position:absolute;width:0;height:0;pointer-events:none;z-index:3}
+#touch>#petals{pointer-events:none}
+#petals span{position:absolute;white-space:nowrap;background:#071629ee;border:1px solid #ffffff59;border-radius:14px;padding:6px 10px;font:700 12px Arial}
+#petals span.on{background:var(--g);color:#08152c;border-color:var(--g)}
+#petals .up{bottom:var(--gap);transform:translateX(-50%)}
+#petals .down{top:var(--gap);transform:translateX(-50%)}
+#petals .left{right:var(--gap);transform:translateY(-50%)}
+#petals .right{left:var(--gap);transform:translateY(-50%)}
+#trick{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);background:#071629d9;color:var(--g);padding:7px 13px;border-radius:4px;font:700 14px Arial;pointer-events:none}
+body.celebrate #trick,body.replay #trick,.pk #trick{display:none}
+.guide h3{font:900 17px var(--face);color:#fff;margin:22px 0 6px;letter-spacing:-.4px}
+.guide .mini b,.guide p b{color:#fff}
+#power strong,#power b{white-space:nowrap}
+#power strong{overflow:hidden;text-overflow:ellipsis;margin-right:6px}
+@media(pointer:coarse){#power strong{font-size:11px;letter-spacing:-.2px}#petals span{background:#071629}}
 /* Formation and line-up */
 .shapes{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;padding:2px 2px 4px}
 .shapes::-webkit-scrollbar{display:none}

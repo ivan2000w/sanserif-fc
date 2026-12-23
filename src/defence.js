@@ -1,3 +1,4 @@
+import {protectedFrom} from './skills.js'
 // Distances are in metres. Only the match host assigns defensive runs.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -117,8 +118,9 @@ export function defend(m,p,dt){
 // and a mistimed challenge costs the defender a recovery step.
 export function challenge(m,p){
  const o=m.owner,b=m.b
+ if(protectedFrom(m,p))return false
  if(!p.slot)return distance(o,p)<1.69
- if(controlled(m,p))return distance(o,p)<1.46
+ if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)
  const d=distance(o,p),ball=distance(b,p)
  const level=pace(m,p.side)
  if(p.challengeAt!==undefined){

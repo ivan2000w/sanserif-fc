@@ -85,11 +85,20 @@ Avec le ballon, maintiens puis relâche pour doser. La puissance augmente jusqu�
 | Déplacement et visée | Flèches ou ZQSD / WASD | Stick gauche | Stick gauche |
 | Passe / changement | Espace | Croix | A |
 | Frappe / tacle | X | Rond | B |
-| Lob / tacle glissé | V | Carré | X |
+| Lob ou centre / tacle glissé | V | Carré | X |
 | Profondeur / pressing | C | Triangle | Y |
+| Version tendue ou enroulée | R en plus | R1 en plus | RB en plus |
+| Version lobée, piquée ou une-deux | E en plus | L1 en plus | LB en plus |
+| Frappe rasante | R + E + X | L1 + R1 + Rond | LB + RB + B |
+| Feinte de frappe | X puis Espace | Rond puis Croix | B puis A |
+| Passement de jambes | G | R3 | RS |
+| Autres dribbles | G + direction | Stick droit | Stick droit |
+| Protéger le ballon / contenir | G maintenu | L2 | LT |
 | Sprint | Maj | R2 | RT |
-| Caméra | F | R1 | RB |
+| Caméra | F | Create / Share | View |
 | Pause | Échap | Options | Menu |
+
+Les gestes sont décrits dans **Commandes**. Les variantes de passe et de tir sont dans `src/moves.js`, les dribbles dans `src/skills.js`. Sur mobile, garde un bouton enfoncé et glisse le pouce pour changer de geste. Le bouton **Dribble** remplace **Sprint** quand tu as le ballon.
 
 Connecte une manette compatible en USB ou en Bluetooth, ouvre **Commandes** et teste les boutons. Sur mobile, pose le pouce gauche n’importe où à gauche pour te déplacer, et pousse jusqu’au bord du cercle pour sprinter. Le jeu marche dans les deux sens, et le mode paysage montre plus de terrain. Sur iPhone, **Partager → Sur l’écran d’accueil** ouvre le jeu en plein écran. Le match solo et les tirs au but se jouent sans salon.
 

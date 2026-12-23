@@ -183,7 +183,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
    // An older position may arrive last. Its button press still counts.
    const seq=Number.isSafeInteger(obj.seq)?obj.seq:0
    if(!seq||seq>(h.seq||0))Object.assign(h,data,{seen:performance.now(),seq})
-   if(data.key)m.control(i,data.key,data.move,data.power)
+   if(data.key)m.control(i,data.key,data.move,data.power,data.mod,data.aim)
    return
   }
   if(obj.t==='start'&&(!r.started||getMatch()?.over)){
@@ -227,16 +227,16 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(m.interval)m.second()
   paused=false;clear();refresh(true);frame();room.broadcast({t:'resume'})
  }
- function send(key,move,run,press,power=.55){
+ function send(key,move,run,press,power=.55,mod=0,aim=[0,0]){
   if(!room?.started||paused)return
   const m=getMatch()
   if(room.host){
    Object.assign(m.humans[0],{move,run,press})
-   if(key)m.control(0,key,move,power)
+   if(key)m.control(0,key,move,power,mod,aim)
   }else{
    const seq=guest.record(performance.now(),move,run,press)
    previous={move,run,press}
-   room.broadcast({t:'input',seq,g:epoch,v:[...move,+run,+press,commands.indexOf(key),power]},!!key||!move[0]&&!move[1])
+   room.broadcast({t:'input',seq,g:epoch,v:[...move,+run,+press,commands.indexOf(key),power,...(mod||aim[0]||aim[1]?[mod,...aim]:[])]},!!key||!move[0]&&!move[1])
   }
   lastInput=performance.now()
  }
