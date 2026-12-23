@@ -235,3 +235,5 @@ body{-webkit-touch-callout:none;overscroll-behavior:none;-webkit-text-size-adjus
 .touchGrid span{font-size:14px;line-height:1.4;color:#d3def3}
 @media(pointer:coarse) and (max-height:600px){#control{bottom:calc(max(7%,calc(var(--b) + 12px)) + 126px)}}
 .touchGrid span{display:block}.touchGrid{line-height:1.4}
+/* On a phone held sideways, messages sit below the benches instead of over them. */
+@media(pointer:coarse) and (orientation:landscape){#hud #notice:not(.goal){top:26%}}
