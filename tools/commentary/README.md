@@ -40,3 +40,11 @@ The clips themselves are not in the repository, so keep `clips/` or record every
 | 264376 | small crowd gasp shock surprise | HowardV |
 
 The club chant is original. `crowdvoice.py` records six invented voices, and `crowd.py` layers them into a choir with drums and claps.
+
+After a Sanserif goal the stand shouts the scorer's first name back to the speaker, three times. Each `nom<id>` clip is one call and answer, played three times by the game. To add or redo a player:
+
+```sh
+python namevoice.py names              # skips names that already exist
+python check.py names.json names report.json   # names.json: [["Sacha0","Sacha !","-"], ...]
+python echo.py names crowdout report.json
+```

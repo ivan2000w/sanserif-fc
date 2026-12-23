@@ -6,7 +6,7 @@ const pickOne=list=>list[Math.floor(Math.random()*list.length)]
 export const level={calm:1,play:2,shot:3,save:4,goal:5,end:6}
 
 export class Commentator{
- // voice: {say(keys,level),busy,has(key),count(kind)}   crowd: {cue(name),mood(value),pulse(on)}
+ // voice: {say(keys,level),busy,has(key),count(kind)}   crowd: {cue(name),echo(name),mood(value),pulse(on)}
  constructor(voice,crowd){this.voice=voice;this.crowd=crowd;this.m=null;this.used=new Map()}
  // A variant of a line, never the same one twice in a row.
  line(kind){
@@ -20,7 +20,8 @@ export class Commentator{
  }
  say(kinds,priority,chance=1){
   if(Math.random()>chance)return false
-  const keys=[].concat(kinds).map(k=>/\d$/.test(k)?k:this.line(k)).filter(Boolean)
+  // A function in the list lets the crowd answer before the next line.
+  const keys=[].concat(kinds).map(k=>typeof k==='function'||/\d$/.test(k)?k:this.line(k)).filter(Boolean)
   if(!keys.length||!this.voice.say(keys,priority))return false
   this.quiet=0
   return true
@@ -81,14 +82,16 @@ export class Commentator{
   }
   this.crowd.cue('roar')
   const row=own?null:m.marks.get(who.id),n=row?.goals||0
-  const lines=['goal']
-  if(!own)lines.push('g'+who.id)
+  // The scorer is named, then the stand shouts the name back three times.
+  const echo=()=>this.crowd.echo('nom'+who.id)
+  const lines=own?['goal']:['g'+who.id,echo]
   const left=m.opts.seconds-m.elapsed
-  lines.push(n===3?'hat':n===2&&Math.random()<.7?'brace':m.half===2&&left<15&&a-b<2?'late':a===b?'level':a-b===1&&Math.random()<.6?'lead':a-b>2&&Math.random()<.6?'far':'after')
-  this.say(lines,level.goal)
+  lines.push(n===3?'hat':n===2&&Math.random()<.7?'brace':m.half===2&&left<15&&a-b<2?'late':a===b?'level':a-b===1&&Math.random()<.6?'lead':a-b>2&&Math.random()<.6?'far':Math.random()<.4?'goal':'after')
+  if(!this.say(lines,level.goal)&&!own)echo()
  }
  finish(){
   const m=this.m,[a,b]=m.stats.map(s=>s.goals)
+  this.crowd.echo(null)
   if(m.over){
    this.ended=true
    this.crowd.cue(a>b?'roar':a<b?'groan':'applause')

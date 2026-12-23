@@ -19,7 +19,7 @@ for(const file of ['foule','voix']){
 const voix=seconds.voix,foule=seconds.foule
 // Every line, every player and every fairy-tale opponent has a recording.
 for(const [kind,list] of Object.entries(lines))list.forEach((_,i)=>assert(voix.has(kind+i),kind+i))
-for(const p of squad)assert(voix.has('g'+p.id)&&voix.has('n'+p.id),p.name)
+for(const p of squad)assert(voix.has('g'+p.id)&&voix.has('n'+p.id)&&foule.has('nom'+p.id),p.name)
 for(let i=0;i<11;i++)assert(voix.has('tg'+i)&&voix.has('tn'+i))
 for(const n of ['bed','roar0','ooh0','groan0','cheer0','swell0','clap0','chant0'])assert(foule.has(n),n)
 // The page may only be asked for sounds that exist.
@@ -34,10 +34,10 @@ function booth(){
  const voice={get busy(){return clock<until},has:k=>voix.has(k),count(kind){let n=0;while(voix.has(kind+n))n++;return n},
   say(keys,p){
    if(voice.busy&&p<=priority)return false
-   for(const k of keys)assert(voix.has(k),'missing '+k)
+   for(const k of keys)if(typeof k==='function')k();else assert(voix.has(k),'missing '+k)
    priority=p;until=clock+keys.length*2.5;said.push({keys,p,at:clock});return true
   }}
- const crowd={cue:n=>cues.push(n),mood(v){assert(v>=0&&v<=1)},pulse(){}}
+ const crowd={cue:n=>cues.push(n),echo(n){if(n){assert(foule.has(n),n);cues.push(n)}},mood(v){assert(v>=0&&v<=1)},pulse(){}}
  const c=new Commentator(voice,crowd),tick=c.tick.bind(c)
  c.tick=dt=>{clock+=dt;tick(dt)}
  return {c,said,cues,cut(){until=0}}
@@ -59,7 +59,7 @@ for(let n=0;n<14;n++){
    if(depth>33)m.action('KeyX',[0,0],.6)
    else if(steps%50===0||m.wait)m.action(steps%3?'Space':'KeyC',[0,0],.5)
   }else if(steps%40===0)m.action('KeyX',[0,0],.5)
-  const before=b.said.length
+  const before=b.said.length,cued=b.cues.length
   m.update(dt,own?[m.dir(0),0]:[Math.sign(m.b.x-m.active.x)*.7,Math.sign(m.b.z-m.active.z)*.7],true,false)
   b.c.tick(dt)
   const now=m.stats.map(s=>s.goals)
@@ -68,7 +68,10 @@ for(let n=0;n<14;n++){
    const {keys,p}=b.said.at(-1)
    assert(b.said.length>before&&p===level.goal,'a goal is always called')
    if(m.last.side!==side)assert(side?keys[0].startsWith('own'):!keys.some(k=>/^g\d/.test(k)))
-   else assert(side?keys[0]==='tg'+m.last.slot:keys[1]==='g'+m.last.id,'the right scorer')
+   else assert(side?keys[0]==='tg'+m.last.slot:keys[0]==='g'+m.last.id,'the right scorer')
+   // The stand shouts the scorer's name, and nobody's after an own goal or a goal against.
+   const shouts=b.cues.slice(cued).filter(c=>/^nom/.test(c))
+   assert.deepEqual(shouts,side||m.last.side!==side?[]:['nom'+m.last.id])
    assert(b.cues.includes(side?'groan':'roar'))
   }
   last=now
@@ -77,7 +80,7 @@ for(let n=0;n<14;n++){
  const end=b.said.at(-1).keys[0],[x,y]=last
  assert(x>y?/^(win|champion)/.test(end):x<y?/^loss/.test(end):/^draw/.test(end),end)
  assert(b.said.filter(s=>/^half(Up|Down|Level)/.test(s.keys[0])).length===1)
- for(const s of b.said)for(const k of s.keys)heard.add(k.replace(/\d+$/,''))
+ for(const s of b.said)for(const k of s.keys)if(typeof k==='string')heard.add(k.replace(/\d+$/,''))
  // Lively, without talking over the whole match.
  const rate=b.said.length/(b.said.at(-1).at/60)
  assert(rate>5&&rate<26,'lines a minute: '+rate)

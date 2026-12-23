@@ -39,7 +39,7 @@ L’équipe adverse aligne toujours Papa Ours, Le Lièvre, La Tortue, Humpty Dum
 
 ## Commentaires et ambiance
 
-Un commentateur suit le match en français : occasions, arrêts, buts, séances de tirs au but et fins de match serrées. Il connaît les 32 joueurs et le onze des contes. Le public monte quand Sanserif approche du but, gronde, applaudit, tape des mains au corner et chante quand le jeu se calme.
+Un commentateur suit le match en français : occasions, arrêts, buts, séances de tirs au but et fins de match serrées. Il connaît les 32 joueurs et le onze des contes. Le public monte quand Sanserif approche du but, gronde, applaudit, tape des mains au corner et chante quand le jeu se calme. Après un but de Sanserif, le speaker lance le prénom du buteur et la tribune le reprend trois fois.
 
 Le bouton **Commentaires** du menu pause coupe la voix. **Réglages → Commentaires** fait la même chose avant le match, et **Son du match** coupe tout. Les sons se chargent au premier match, après l’affichage du jeu. En ligne, chaque appareil garde son propre choix.
 
