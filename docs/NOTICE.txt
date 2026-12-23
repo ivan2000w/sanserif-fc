@@ -158,6 +158,11 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 
+Player bodies and crowd (src/body.sfc, src/body-far.sfc, crowd.webp)
+Made from the MakeHuman base mesh, CC0 1.0 Universal
+https://static.makehumancommunity.org/
+
+
 Ivan Weiss head (src/weiss*, record 13 of src/heads.sfc)
 Sculpted after pictures of a model made with Meshy (https://www.meshy.ai), CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/

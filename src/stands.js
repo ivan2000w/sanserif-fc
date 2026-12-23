@@ -10,9 +10,9 @@ export function scoreboards(scene,tex,basic,make,box){
   const g=new T.Group()
   scene.add(g);boards.push(g)
   g.rotation.y=-sign*Math.PI*.5
-  g.position.set(sign*66,16.05,0)
+  g.position.set(sign*64.5,18.4,0)
   box(0,0,0,15.4,5.62,.58,frame,g)
-  for(let x of [-5.6,5.6])box(x,3.8,0,.28,3.3,.42,frame,g)
+  for(let x of [-5.6,5.6])box(x,4.5,0,.28,4,.42,frame,g)
   make(new T.PlaneGeometry(14.96,5.14),display,0,0,.31,g)
  }
  let previous=''
@@ -40,32 +40,6 @@ export function scoreboards(scene,tex,basic,make,box){
  }
 }
 
-// Batch roof bracing, the maintenance catwalk and handrails into one draw per stand.
-export function rigging(g,len,steel){
- const transforms=[]
- const v=new T.Object3D()
- const beam=(x,y,z,w,h,d,angle=0)=>{
-  v.position.set(x,y,z);v.scale.set(w,h,d);v.rotation.z=angle
-  v.updateMatrix();transforms.push(v.matrix.clone())
- }
- for(const y of [19.6,20.25,21.1])beam(0,y,-9.48,len,.116,.13)
- const n=Math.round(len/1.52),w=len/n
- for(let i=0;i<n;i++){
-  let x=-len/2+(i+.5)*w
-  beam(x,20.35,-9.48,.09,Math.hypot(w,1.5),.11,(i%2?1:-1)*Math.atan(w/1.5))
-  if(i%2===0)beam(x,21.14,-17,.23,.4,15.8)
-  if(i%4===0)beam(x,19.58,-10.07,.15,.13,1.4)
- }
- for(let y of [2.4,2.9,12.92,13.44]){
-  let z=y>10?-15.35:-1.68
-  beam(0,y,z,len,.045,.055)
-  for(let i=0;i<n;i++)beam(-len/2+i*w,y-.21,z,.042,.54,.044)
- }
- const beams=new T.InstancedMesh(new T.BoxGeometry(),steel,transforms.length)
- transforms.forEach((m,i)=>beams.setMatrixAt(i,m))
- g.add(beams)
-}
-
 export function flags(tex){
  const cloth=tex(512,320,(c,w,h)=>{
   c.fillStyle='#14254c';c.fillRect(0,0,w,h)
@@ -81,11 +55,12 @@ export function flags(tex){
    '#include <begin_vertex>\nfloat a=position.x*3.1-wind+modelMatrix[3].x+modelMatrix[3].z; transformed.z+=uv.x*(sin(a)*.52+cos(1.82*a+position.y)*.14); transformed.y+=uv.x*(.23*sin(a*.67)-.3);')
  }
  const mesh=new T.PlaneGeometry(3.6,2.15,18,6)
- return {time,add(g,len,block,steel){
-  for(let i=0;i<5;i++){
-   const x=len*(-.43+.194*i),z=i%2?-19:-6.7,y=i%2?17.35:7.56
-   block(x,y-1,z,.046,4.33,.046,steel)
-   const flag=new T.Mesh(mesh,fabric);flag.position.set(x+1.8,y,z);g.add(flag)
+ return {time,add(g,{at,half},props){
+  // Poles among the crowd, alternating between the two tiers.
+  for(let i=0;i<7;i++){
+   const [x,y,z]=at(half*(-.92+.307*i),i%2?20:9,0+(i%2?17.15:5.9))
+   props.box(x,y+1.3,z,.05,4.4,.05,0xd9dcdf)
+   const flag=new T.Mesh(mesh,fabric);flag.position.set(x+1.8,y+2.45,z);g.add(flag)
   }
  }}
 }
