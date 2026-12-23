@@ -1,0 +1,207 @@
+{
+ "intro": [
+  "Bonsoir à tous et bienvenue ! Les tribunes sont pleines à craquer, et Sanserif est prêt au combat !",
+  "Quelle ambiance, mes amis ! Ça chante, ça tape, ça vibre ! On va vivre un sacré match !",
+  "Ils sont tous là, les bleus de Sanserif ! Accrochez-vous, ça va secouer !"
+ ],
+ "introRain": [
+  "Il pleut des cordes, mais personne n'a quitté sa place ! Voilà ce que j'appelle des supporters !"
+ ],
+ "introQuarter": [
+  "C'est la coupe, c'est le quart de finale ! Un seul faux pas, et c'est la maison !"
+ ],
+ "introSemi": [
+  "Demi-finale ! À une marche de la finale, les jambes tremblent, le cœur cogne !"
+ ],
+ "introFinal": [
+  "La finale ! La finale, mes amis ! Ce soir, on écrit l'histoire de Sanserif !"
+ ],
+ "kick": [
+  "C'est parti !",
+  "Et le ballon roule, c'est parti !"
+ ],
+ "second": [
+  "C'est reparti pour la seconde période ! Tout reste à faire !",
+  "Allez, quarante-cinq minutes pour tout donner !"
+ ],
+ "shot": [
+  "La frappe !",
+  "Il frappe !",
+  "Oh, la frappe !",
+  "Allez, il tire !",
+  "Il arme, et il tire !"
+ ],
+ "danger": [
+  "Attention, attention, ça sent le but !",
+  "Il est dans la surface !",
+  "Allez, vas-y, vas-y, vas-y !",
+  "Il y a de la place, il y a de la place !",
+  "Le public se lève !",
+  "Oh, ça devient chaud, ça devient très chaud !"
+ ],
+ "threat": [
+  "Attention derrière !",
+  "Oh là là, danger pour Sanserif !",
+  "Il faut revenir, il faut revenir !",
+  "Ça sent mauvais, là, ça sent très mauvais !"
+ ],
+ "saveUs": [
+  "Quel arrêt ! Mais quel arrêt de notre gardien !",
+  "Il l'a sortie ! Il l'a sortie, c'est incroyable !",
+  "Une main de fer ! Sanserif respire !",
+  "Non, non et non ! On ne passe pas !"
+ ],
+ "saveThem": [
+  "Oh non ! Le gardien l'a sortie !",
+  "Mais comment il va chercher ça ?",
+  "Il s'en est fallu de rien ! Le gardien dit non !",
+  "Quelle parade ! Quel dommage !"
+ ],
+ "post": [
+  "Le poteau ! Oh, le poteau !",
+  "Le montant ! Mais c'est pas vrai !",
+  "Oh là là, le bois tremble encore !"
+ ],
+ "wide": [
+  "Oh, à côté ! Ça passe tout près !",
+  "C'est dehors ! Je l'ai vue dedans !",
+  "Il a tout bien fait, sauf le dernier geste !"
+ ],
+ "goal": [
+  "But ! But ! But pour Sanserif ! Oh là là là là !",
+  "Elle est dedans ! Elle est dedans ! Quel but !",
+  "Goooal ! Le stade explose ! C'est magnifique !",
+  "Oui ! Oui ! Oui ! C'est au fond !"
+ ],
+ "after": [
+  "Mais quel but ! J'en ai la chair de poule !",
+  "Regardez-moi ces tribunes ! C'est de la folie pure !",
+  "Oh, je n'ai plus de voix ! Je n'ai plus de voix !",
+  "C'est beau ! Mais que c'est beau, le football !"
+ ],
+ "level": [
+  "Égalisation ! Tout est relancé, tout est possible !",
+  "Ils n'ont jamais lâché ! Les voilà revenus au score !"
+ ],
+ "lead": [
+  "Sanserif passe devant ! Le stade est en feu !",
+  "Et voilà, ils prennent l'avantage !"
+ ],
+ "far": [
+  "Mais ils sont inarrêtables ce soir ! C'est un festival !"
+ ],
+ "late": [
+  "Au bout du bout ! Dans les derniers instants ! C'est irréel !"
+ ],
+ "hat": [
+  "Le triplé ! Le triplé ! Mais quel joueur, c'est un monument !"
+ ],
+ "brace": [
+  "Et de deux ! Le doublé ! Il est en feu !"
+ ],
+ "conceded": [
+  "Oh non ! C'est au fond. Quel coup dur !",
+  "Aïe aïe aïe ! Le but pour les adversaires !",
+  "Ça fait mal, ça fait très mal !"
+ ],
+ "levelThem": [
+  "Et ils égalisent ! Il va falloir repartir au combat !"
+ ],
+ "own": [
+  "Oh non ! Contre son camp ! Le football est cruel !"
+ ],
+ "steal": [
+  "Ballon récupéré, magnifique !",
+  "Oh, quel tacle ! Propre, net, sans bavure !",
+  "Il lui a mangé le ballon !",
+  "Ça, c'est de l'envie !"
+ ],
+ "lost": [
+  "Ballon perdu, attention !",
+  "Oh, il s'est fait chiper le ballon !",
+  "Trop facile, il faut se battre !"
+ ],
+ "passes": [
+  "Ça combine, ça combine, c'est superbe !",
+  "Une touche, deux touches, quel régal !",
+  "Ils font tourner, les adversaires courent dans le vide !"
+ ],
+ "through": [
+  "Oh, quelle ouverture !",
+  "Dans le dos de la défense !",
+  "Il l'a vu partir, quelle vision !"
+ ],
+ "corner": [
+  "Corner ! Tout le monde monte !",
+  "Corner pour Sanserif, ça va chauffer dans la surface !"
+ ],
+ "cornerThem": [
+  "Corner contre nous. Il faut tenir, il faut tenir !"
+ ],
+ "calm": [
+  "On sent que ça peut basculer d'une seconde à l'autre.",
+  "Écoutez-moi ce public ! Ça n'arrête pas de chanter !",
+  "Quelle intensité dans ce match !",
+  "Un hérisson… non, pardon, un lièvre sur le côté droit ! Je ne m'y ferai jamais !"
+ ],
+ "finishTight": [
+  "On entre dans les derniers instants ! Plus personne n'est assis !",
+  "Il faut tenir ! Encore quelques secondes, il faut tenir !"
+ ],
+ "finishDown": [
+  "Il reste quelques secondes ! Il faut tout envoyer devant !"
+ ],
+ "halfUp": [
+  "C'est la mi-temps ! Sanserif est devant, et c'est mérité !"
+ ],
+ "halfLevel": [
+  "C'est la mi-temps ! Rien n'est fait, tout se jouera après la pause !"
+ ],
+ "halfDown": [
+  "C'est la pause. Il va falloir se réveiller dans le vestiaire !"
+ ],
+ "win": [
+  "C'est fini ! C'est fini ! Victoire de Sanserif ! Quel match, mais quel match !",
+  "Coup de sifflet final ! Ils l'ont fait ! Sanserif a gagné !"
+ ],
+ "draw": [
+  "C'est terminé ! Personne ne voulait perdre, personne n'a gagné !"
+ ],
+ "loss": [
+  "C'est fini. C'est cruel, mais ils sortent la tête haute.",
+  "Coup de sifflet final. On reviendra plus fort, croyez-moi !"
+ ],
+ "champion": [
+  "Champions ! Ils sont champions ! La coupe est à Sanserif ! Pleurez, riez, embrassez-vous !"
+ ],
+ "replay": [
+  "On revoit ça au ralenti. Régalez-vous !",
+  "Regardez-moi ce geste ! Regardez !"
+ ],
+ "pkIntro": [
+  "Les tirs au but ! Mon cœur ne va pas tenir !"
+ ],
+ "pkAim": [
+  "Le silence… Tout le stade retient son souffle.",
+  "Il pose le ballon. Il recule. Il respire.",
+  "Lui contre le gardien. Rien d'autre n'existe."
+ ],
+ "pkFace": [
+  "À notre gardien de jouer ! Allez, sors-nous celle-là !",
+  "Il danse sur sa ligne, notre gardien !"
+ ],
+ "pkGoal": [
+  "Dedans ! Quel sang-froid !",
+  "Imparable ! Le gardien n'a rien pu faire !"
+ ],
+ "pkMiss": [
+  "Arrêté ! Oh non, c'est arrêté !"
+ ],
+ "pkSave": [
+  "Il l'arrête ! Il l'arrête ! Notre gardien est un héros !",
+  "Oui ! Quelle détente ! Énorme !"
+ ],
+ "pkConceded": [
+  "C'est dedans. Rien à dire, c'est bien tiré."
+ ]
+}

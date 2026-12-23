@@ -7,7 +7,7 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "node tests/game.mjs && node tests/rooms.mjs && node tests/solo.mjs",
+    "test": "node tests/game.mjs && node tests/rooms.mjs && node tests/solo.mjs && node tests/commentary.mjs",
     "build": "node build.mjs"
   },
   "keywords": [],

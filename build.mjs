@@ -15,9 +15,10 @@ fs.writeFileSync('docs/NOTICE.txt',licenses.map(mod=>{
  return mod+'\n'+fs.readFileSync(dir+'/'+file,'utf8')
 }).join('\n\n'))
 fs.appendFileSync('docs/NOTICE.txt','\n\nPlayer bodies and crowd (src/body.sfc, src/body-far.sfc, crowd.webp)\nMade from the MakeHuman base mesh, CC0 1.0 Universal\nhttps://static.makehumancommunity.org/\n')
+fs.appendFileSync('docs/NOTICE.txt','\n\n'+fs.readFileSync('tools/commentary/NOTICE.txt','utf8'))
 await build({entryPoints:['src/game.js'],bundle:true,loader:{'.sfc':'binary'},outfile:'docs/app.js',minify:true,target:'es2020',legalComments:'eof'})
 
-const html=fs.readFileSync('src/index.html','utf8').replace(/app\.(?:css|js)"/g,ref=>{
+const html=fs.readFileSync('src/index.html','utf8').replace(/(?:app\.(?:css|js)|(?:foule|voix)\.bin)"/g,ref=>{
  const file=ref.slice(0,-1)
  const version=createHash('sha256').update(fs.readFileSync('docs/'+file)).digest('hex').slice(0,12)
  return file+'?v='+version+'"'
