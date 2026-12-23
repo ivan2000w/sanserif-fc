@@ -4,6 +4,7 @@ import distance from './distance.sfc'
 import weiss from './weiss.sfc'
 import meshes from './heads.sfc'
 import bodyData from './body.sfc'
+import farBody from './body-far.sfc'
 import {readRig,createBody} from './rig.js'
 import {celebrate,choices} from './celebrations.js'
 import {looks} from './looks.js'
@@ -15,7 +16,7 @@ import {rivals} from './cup.js'
 import {taleHead} from './taleHeads.js'
 import * as T from 'three'
 
-const rig=readRig(bodyData),details=readDetails(outfield,weiss),distant=readDetails(distance)
+const rig=readRig(bodyData),farRig=readRig(farBody),details=readDetails(outfield,weiss),distant=readDetails(distance)
 const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62]
 function animate(b,m){
  const {a,gait,lean,twist,bank,run,slide,dive,impact,ready,gaze}=m
@@ -61,7 +62,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
  const crest=document.querySelector('img.crest'),newHead=heads(meshes,details,distant)
  const vs=people.map(()=>{
   const map=tex(1024,512,()=>{})
-  const model=createBody(rig,map)
+  const model=createBody(rig,map,farRig)
   scene.add(model.body)
   return {...model,map,shadow:flat(.85,.59,.012,dark)}
  })
@@ -79,7 +80,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const wide=!!camera&&Math.hypot(camera.x-x,camera.y-1.6,camera.z-z)>(v.wide?12:15)
   const build=.96+(width-1)*.8
   if(v.key!==identity||v.wide!==wide){
-   v.wide=wide
+   v.wide=wide;v.detail(wide)
    if(v.head)bones[4].remove(v.head)
    v.head=tale?taleHead(tale,wide):newHead(look,wide);bones[4].add(v.head)
    v.head.position.set(0,.086,.005)

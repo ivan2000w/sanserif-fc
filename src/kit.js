@@ -6,7 +6,8 @@ export function printKit(ctx,shirt,person,no,crest,rival,tale){
   c.fillStyle='#07141f40';c.fillRect(x+2,0,3,512)
  }
  for(let i=0;i<512;i+=3){c.fillStyle='#00030c12';c.fillRect(0,i,1024,1)}
- const text=(str,x,y,size,w)=>{c.textAlign='center';c.font='bold '+size+'px Arial';c.fillText(str,x,y,w)}
+ // The cloth is printed 1.45 times narrower than the canvas, so letters are drawn wide.
+ const text=(str,x,y,size,w)=>{c.save();c.textAlign='center';c.font='bold '+size+'px Arial';c.translate(x,y);c.scale(1.3,1);c.fillText(str,0,0,w/1.3);c.restore()}
  c.fillStyle=!person&&rival?.ink||'#f9f6ed'
  if(person){
   text('SANSERIF',256,232,61,318)

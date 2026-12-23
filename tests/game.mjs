@@ -218,7 +218,6 @@ for(const team of [0,1])for(const style of styles.keys()){
 }
 console.log('Both squads and all active celebrations checked for approach speed, spacing, guest agreement and restart.')
 
-import {part} from '../src/parts.js'
 import {createHash} from 'node:crypto'
 const sculpts=new Set()
 const count=meshData.readUInt32LE(0),start=8+meshData.readUInt32LE(4)*2
@@ -229,14 +228,7 @@ for(let id=0;id<32;id++){
  sculpts.add(createHash('sha256').update(meshData.subarray(offset,offset+count*6)).digest('hex'))
 }
 assert.equal(sculpts.size,32)
-for(const name of ['arch','roof']){
- const g=part(name)
- assert(g.index.array.every(i=>i<g.attributes.position.count))
- assert(g.attributes.position.count>100)
- assert(g.attributes.normal.array.every(Number.isFinite))
- g.dispose()
-}
-console.log('Verified 32 distinct Blender head geometries without photo UVs, roof and arch.')
+console.log('Verified 32 distinct Blender head geometries without photo UVs.')
 
 import {readRig,createBody} from '../src/rig.js'
 import {Vector3} from 'three'
@@ -249,15 +241,21 @@ const {position,normal,skinIndex,skinWeight}=body.geometry.attributes
 assert(body.geometry.index.array.every(i=>i<position.count))
 assert(normal.array.every(Number.isFinite))
 assert(rig.surface.every(slot=>slot<=10))
+const farRig=readRig(readFileSync('src/body-far.sfc'))
+assert(farRig.surface.length*3<rig.surface.length)
+assert.deepEqual(farRig.joints,rig.joints)
 const blends=new Set()
 for(let i=0;i<position.count;i++){
- const a=skinIndex.getX(i),b=skinIndex.getY(i)
- assert(a<bones.length&&b<bones.length)
- assert(Math.abs(skinWeight.getX(i)+skinWeight.getY(i)-1)<1e-6)
- if(skinWeight.getY(i)>.05)blends.add(Math.min(a,b)+'-'+Math.max(a,b))
+ const used=[0,1,2,3].map(j=>[skinIndex.getComponent(i,j),skinWeight.getComponent(i,j)])
+ assert(used.every(([bone])=>bone<bones.length))
+ assert(Math.abs(used.reduce((sum,[,w])=>sum+w,0)-1)<1e-6)
+ const main=used.filter(([,w])=>w>.05).map(([bone])=>bone).sort((a,b)=>a-b)
+ main.forEach((a,j)=>main.slice(j+1).forEach(b=>blends.add(a+'-'+b)))
 }
 for(const pair of ['0-1','1-2','2-5','2-11','5-6','11-12','8-9','14-15'])assert(blends.has(pair),pair)
 const vertex=new Vector3(),original=new Vector3()
+// The mesh is modelled with the arms held out, and hangs them in the game.
+bones[5].rotation.z=-rig.spread;bones[11].rotation.z=rig.spread
 for(const angle of [0,1.4]){
  bones[9].rotation.x=angle
  bones[6].rotation.x=-angle
@@ -273,6 +271,24 @@ for(const angle of [0,1.4]){
   if(change>.05)moved++
  }
  if(angle)assert(moved>500)
+}
+const {bowl,outside,FRONT}=await import('../src/bowl.js')
+assert(outside(0,0)<0&&outside(FRONT[0]+20,0)>0)
+{
+ // Sweep all four stands without a browser: no gaps in the numbers, no fan
+ // on the pitch and no fan above the roof.
+ const seats=[],bare={wrapS:0,offset:{}}
+ const build=bowl({tex:()=>({...bare}),dusk:{value:0},maps:{boards:{...bare},ribbon:{...bare}},
+  crowd:{section:(g,place)=>({add:([x,y,z])=>seats.push(place(new Vector3(x,y,z))),finish(){}})}})
+ for(let r=0;r<4;r++)build(r).group.traverse(m=>{
+  if(!m.geometry)return
+  for(const a of Object.values(m.geometry.attributes))assert(a.array.every(Number.isFinite))
+ })
+ assert(seats.length>15000)
+ assert(seats.every(p=>outside(p.x,p.z,0)>1.5&&p.y<24))
+ const quarter=seats.filter(p=>p.x>0&&p.z>0).length
+ for(const [a,b] of [[1,-1],[-1,1],[-1,-1]])assert(Math.abs(seats.filter(p=>p.x*a>0&&p.z*b>0).length-quarter)<250)
+ console.log('Verified a closed stadium with '+seats.length+' seats.')
 }
 console.log('Verified Blender rig, rest pose, joint blends and limb deformation.')
 

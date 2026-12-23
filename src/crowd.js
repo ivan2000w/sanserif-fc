@@ -1,71 +1,74 @@
 import * as T from 'three'
-// Spectators sit on separate rows. Each strip uses a different portion of the atlas.
-export function terraces(tex,rand,time,cheer){
- let map=tex(2048,2048,c=>{
- const oval=(x,y,a,b,color)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fill()}
- function stroke(x,y,u,v,w,color){
- c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()}
- for(let n=0;n<512;n++){
- c.save();c.translate(n%32*64+32,Math.floor(n/32)*128)
- c.beginPath();c.rect(-32,0,64,128);c.clip()
- let top=['#253d68','#112139','#1d345a','#f0bb58','#efede2','#425674','#f2f4f3','#151627','#1a2945','#15438e'][Math.floor(rand()*10)]
- let skin=['#be855f','#995b3d','#693a26','#dfac82','#edb596'][Math.floor(rand()*5)]
- let hair=['#130e11','#3c2f22','#80634b','#292020','#181721'][Math.floor(rand()*5)]
- let pants=rand()>.66?'#384757':'#1b1c27'
- oval(0,121,29,7,'#0008')
- c.fillStyle='#132748';c.fillRect(-26,56,52,40);c.fillStyle='#2d5086';c.fillRect(-26,58,52,4)
- if(rand()>.045){
- let y=rand()*10+34,cheer=rand()<.12
- for(let s of [-1,1]){
- stroke(s*7,89,s*12,95,17,pants);stroke(s*12,95,s*15,118,12,pants);stroke(s*15,118,s*20,119,9,rand()<.6?'#c2c3c8':'#11121a')
- }
- c.fillStyle=top;c.beginPath();c.moveTo(-19,y+13);c.quadraticCurveTo(0,y+5,19,y+13);c.lineTo(17,92);c.lineTo(-17,92);c.fill()
- let grad=c.createLinearGradient(-20,0,20,0)
- grad.addColorStop(0,'#01031599');grad.addColorStop(.45,'#14152011');grad.addColorStop(.78,'#fafafa15');grad.addColorStop(1,'#03072188')
- c.fillStyle=grad;c.fillRect(-17,y+13,34,78-y)
- if(rand()<.26){stroke(-13,y+19,13,y+19,4,'#caba89');stroke(9,y+19,10,y+35,4,'#e7e7df')}
- stroke(-15,87,16,86,4,'#05102040')
- for(let s of [-1,1]){
- let ex=cheer?s*25:s*22,ey=cheer?y:y+36,hx=cheer?s*18:s*9,hy=cheer?y-22:y+45
- stroke(s*16,y+16,ex,ey,9,skin);stroke(ex,ey,hx,hy,7,skin);oval(hx,hy,4,5,skin)
- stroke(s*16,y+16,(ex+s*16)/2,(ey+y+16)/2,13,top)
- }
- oval(0,y+10,6,6,skin);oval(0,y-1,9,12,skin)
- oval(0,y-7,10,6,hair);oval(-8,y-4,2,6,hair);oval(8,y-4,2,6,hair)
- stroke(-6,y-1,-2,y-1,1.7,hair);stroke(2,y-1,6,y-1,1.7,hair)
- if(rand()<.3)oval(0,y+7,7,4,hair)
- stroke(-2,y+5,2,y+5,1,'#42201c')
- }
- let g=c.createLinearGradient(0,35,0,128);g.addColorStop(0,'#0b0a1a00');g.addColorStop(1,'#050914ba')
- c.fillStyle=g;c.globalCompositeOperation='source-atop';c.fillRect(-32,0,64,128);c.restore()
- }
- })
- map.anisotropy=2
- const material=new T.MeshBasicMaterial({map,alphaTest:.28,side:T.DoubleSide})
+import {outside} from './bowl.js'
+
+// Supporters modelled and posed in 3D (tools/crowd), drawn as sprites: 24
+// people with six poses each. The vertex shader picks the pose, so thousands
+// of fans can sit, clap and jump without any work per frame here.
+const COLUMNS=18,ROWS=8,TALL=2.123,WIDE=1.2
+const HOME=[0,1,2,3,4,5,6,7,8,9,10,12,13,22],OTHERS=[14,15,16,17],AWAY=[18,19,20,21]
+// Fetched with the page rather than at kick-off.
+const sheet=typeof Image==='undefined'?null:Object.assign(new Image(),{src:'crowd.webp'})
+const sun=new T.Vector3(39,57,23).normalize()
+
+export function supporters({rand,time,cheer,dusk}){
+ const map=new T.Texture()
+ map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ const material=new T.MeshBasicMaterial({map,alphaTest:.3,alphaToCoverage:true,side:T.DoubleSide})
+ material.visible=false
+ sheet.decode().then(()=>{map.image=sheet;map.needsUpdate=true;material.visible=true}).catch(()=>console.warn('Public indisponible'))
  material.onBeforeCompile=s=>{
-  s.uniforms.seconds=time;s.uniforms.cheer=cheer
-  s.vertexShader='uniform float seconds, cheer;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-   #include <begin_vertex>
-   float row=position.y;
-   float phase=sin(floor(position.x*1.79)*9.72+floor(row*1.92)*7.);
-   float sway=sin(seconds*2.3+position.x*.45+row);
-   transformed.x+=sway*.026;
-   transformed.y+=.017*sway+cheer*(.2+.24*abs(sin(seconds*(4.8+.8*phase)+phase*8.)));
-  `)
+  s.uniforms.seconds=time;s.uniforms.cheer=cheer;s.uniforms.dusk=dusk
+  s.vertexShader=`uniform float seconds,cheer,dusk;
+attribute vec4 seat;attribute vec4 fan;attribute vec2 lit;varying float vLit;varying float vHigh;
+`+s.vertexShader.replace('#include <uv_vertex>',`
+  // fan: person, mirrored, own rhythm, how readily they stand
+  float beat=seconds*(1.7+fan.z*.9)+fan.z*37.;
+  float mood=sin(seconds*.21+seat.x*.05+seat.z*.04)*.5+.5;
+  bool joy=cheer>.12+fan.z*.55;
+  bool stands=fan.w>.8;
+  float flick=step(.5,fract(beat));
+  float claps=step(.82,fract(fan.z*7.3+mood*.35+seconds*.017));
+  float poseId=joy?4.+flick:stands?(claps>.5?2.+flick:3.):claps*flick;
+  float cell=fan.x*6.+poseId;
+  vec2 corner=vec2(fan.y>.5?1.-uv.x:uv.x,uv.y);
+  vMapUv=(vec2(mod(cell,${COLUMNS}.),${ROWS-1}.-floor(cell/${COLUMNS}.))+corner*.985+.0075)/vec2(${COLUMNS}.,${ROWS}.);
+  vLit=mix(lit.x,lit.y,dusk);vHigh=uv.y;`)
+  .replace('#include <begin_vertex>',`
+  // Turn part of the way to the camera, so side-on stands stay full.
+  vec3 look=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz-seat.xyz;
+  vec2 facing=normalize(vec2(sin(seat.w),cos(seat.w))+.9*normalize(look.xz));
+  float size=.95+.1*fract(fan.z*13.7);
+  vec3 transformed=seat.xyz+vec3(facing.y,0.,-facing.x)*position.x*${WIDE}*size;
+  transformed.y+=position.y*${TALL}*size;
+  transformed.x+=position.y*.035*sin(seconds*1.3+fan.z*40.);
+  if(joy)transformed.y+=cheer*.24*abs(sin(beat*3.1416));`)
+  s.fragmentShader='varying float vLit;varying float vHigh;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n// Rows shade each other: legs sit in the dark, heads catch the light.\ndiffuseColor.rgb=pow(diffuseColor.rgb,vec3(1.22))*vLit*mix(.38,1.,smoothstep(.05,.5,vHigh));')
  }
- return function section(group,len){
- let pos=[],uv=[],id=[]
- return {row(y,z,j){
- for(let i=0;i<len/.56;i++){
- if(i%26<3||i%52>=11&&i%52<17&&j>9)continue
- let x=i*.56-len/2,a=Math.floor(rand()*32)/32,b=Math.floor(rand()*16)/16,k=pos.length/3
- let h=1.34+rand()*.3
- pos.push(x-.33,y,z+.34,x+.33,y,z+.34,x+.33,y+h,z,x-.33,y+h,z)
- uv.push(a,b+.001,a+1/32,b+.001,a+1/32,b+.062,a,b+.062)
- id.push(k,k+1,k+2,k,k+2,k+3)
- }
- },finish(){
- let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(id);group.add(new T.Mesh(g,material))
+ const quad=new T.PlaneGeometry(1,1).translate(0,.5,0)
+ return {section(group,place,r,tier){
+  const seat=[],fan=[],lit=[],p=new T.Vector3()
+  return {add([x,y,z],turn,u,row,half){
+   if(rand()<.03)return
+   // Visitors fill one corner. The end behind the left goal stands and sings.
+   const visitors=r===3&&u>half,kop=r===1&&!tier
+   const list=visitors?(rand()<.86?AWAY:OTHERS):rand()<(kop?.98:.86)?HOME:OTHERS
+   seat.push(x+(rand()-.5)*.09,y,z,turn)
+   fan.push(list[Math.floor(rand()*list.length)],Math.round(rand()),rand(),rand()<(kop||visitors?.93:.07)?.9:.1)
+   place(p.set(x,y+1,z))
+   const k=(25-p.y)/sun.y,open=Math.min(1,Math.max(0,.5-outside(p.x+sun.x*k,p.z+sun.z*k)/2.4))
+   const deep=Math.min(1,Math.max(0,outside(p.x,p.z,0)/32)),own=.9+rand()*.2
+   lit.push((.58-.2*deep+.3*open)*own,(.66-.27*deep)*own)
+  },finish(){
+   const g=new T.InstancedBufferGeometry()
+   g.index=quad.index
+   for(const k of ['position','uv'])g.setAttribute(k,quad.attributes[k])
+   g.setAttribute('seat',new T.InstancedBufferAttribute(new Float32Array(seat),4))
+   g.setAttribute('fan',new T.InstancedBufferAttribute(new Float32Array(fan),4))
+   g.setAttribute('lit',new T.InstancedBufferAttribute(new Float32Array(lit),2))
+   g.instanceCount=seat.length/4
+   const box=new T.Box3().setFromArray(seat.filter((_,i)=>i%4<3))
+   g.boundingSphere=box.getBoundingSphere(new T.Sphere());g.boundingSphere.radius+=3
+   group.add(new T.Mesh(g,material))
+  }}
  }}
- }
 }
