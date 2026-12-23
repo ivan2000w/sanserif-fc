@@ -21,7 +21,7 @@ import * as T from 'three'
 
 const rig=readRig(bodyData),details=readDetails(outfield,weiss),distant=readDetails(distance)
 // Players rebuilt from their portrait. Others keep the painted sculpts.
-const likenesses={13:{skin:weissSkin,relief:weissRelief,hair:weissHair,eye}}
+const likenesses={13:{skin:weissSkin,relief:weissRelief,hair:weissHair,eye,neck:1.14}}
 const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62]
 function animate(b,m){
  const {a,gait,lean,twist,bank,run,slide,dive,impact,ready,gaze}=m
@@ -93,10 +93,12 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   }
   if(v.key!==identity){
    v.key=identity
+   const likeness=!tale&&likenesses[k]
    body.scale.set(build,ht,.986+.61*(width-1))
    const trim=side?0xfff3d6:0xf2f4f8
    v.paint([0xffffff,skin,shirt,p.slot&&side?colours.shorts:shirt,p.slot&&side?colours.socks:shirt,
-    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],!!tale||details.has(k))
+    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],likeness?.1:tale||details.has(k)?.56:0)
+   v.neck(likeness?.neck)
    printKit(v.map.image.getContext('2d'),shirt,!tale&&roster[k],no,crest,colours,tale)
    v.map.needsUpdate=true
   }

@@ -52,19 +52,31 @@ export function createBody(rig,map){
  body.castShadow=true
  // Fixed conservative bounds avoid CPU skinning for visibility checks.
  body.boundingSphere=new T.Sphere(new T.Vector3(0,0,0),1.65)
- function paint(colors,shadeNeck=false){
+ function paint(colors,neckShade=0){
   const palette=colors.map(c=>new T.Color(c))
   surface.forEach((slot,i)=>{
    const c=palette[slot]
    let q=shade[i]
-   if(shadeNeck&&slot===1){
+   if(neckShade&&slot===1){
     // Soft occlusion where the neck meets the underside of the jaw.
     const y=geometry.attributes.position.getY(i)
-    q*=1-.56*T.MathUtils.smoothstep(y,.541,.62)
+    q*=1-neckShade*T.MathUtils.smoothstep(y,.541,.62)
    }
    color.setXYZ(i,q*c.r,q*c.g,q*c.b)
   })
   color.needsUpdate=true
  }
- return {body,bones,paint}
+ // Widen the bare neck above the collar. The shared mesh is left untouched.
+ function neck(girth=1){
+  if(girth===1){g.setAttribute('position',geometry.attributes.position);return}
+  const position=geometry.attributes.position.clone()
+  surface.forEach((slot,i)=>{
+   const y=position.getY(i)
+   if(slot!==1||y<.5||Math.abs(position.getX(i))>.1)return
+   const k=1+(girth-1)*T.MathUtils.smoothstep(y,.5,.57)
+   position.setX(i,position.getX(i)*k);position.setZ(i,position.getZ(i)*k)
+  })
+  g.setAttribute('position',position)
+ }
+ return {body,bones,paint,neck}
 }
