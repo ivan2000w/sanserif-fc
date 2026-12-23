@@ -5,6 +5,9 @@ import {buildTeam} from './eleven.js'
 import * as T from 'three'
 const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 export function view(root,people,roster){
+ // Phones get smaller ground and shadow textures: less memory, same picture
+ // at their size.
+ const small=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600
  const ren=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(), cam=new T.PerspectiveCamera(39,1,.15,180)
  root.replaceChildren(ren.domElement);scene.background=new T.Color(0x304961)
@@ -17,24 +20,25 @@ export function view(root,people,roster){
  const hemi=new T.HemisphereLight(0xfffaff,0xb8baac,2.0),sun=new T.DirectionalLight(0xfff3d6,2.15)
  scene.add(hemi,sun,sun.target)
  ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;sun.castShadow=true
- sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-40,right:40,bottom:-40,top:40,near:1,far:175});sun.shadow.bias=-.00024;sun.shadow.normalBias=.025
+ sun.shadow.mapSize.set(small?1024:2048,small?1024:2048);Object.assign(sun.shadow.camera,{left:-40,right:40,bottom:-40,top:40,near:1,far:175});sun.shadow.bias=-.00024;sun.shadow.normalBias=.025
  const basic=(c,m=null)=>new T.MeshBasicMaterial({color:c,map:m,side:T.DoubleSide})
  const lit=c=>new T.MeshLambertMaterial({color:c})
  function make(geo,mat,x,y,z,group=scene){let m=new T.Mesh(geo,mat);group.add(m);m.position.set(x,y,z);return m}
  function box(x,y,z,w,h,d,mat,g){return make(new T.BoxGeometry(w,h,d),mat,x,y,z,g)}
  function tex(w,h,f){let a=document.createElement("canvas");a.width=w;a.height=h;let c=a.getContext('2d');f(c,w,h);let m=new T.CanvasTexture(a);m.colorSpace=T.SRGBColorSpace;m.anisotropy=4;return m}
  function flat(w,d,y,mat,x=0,z=0){let n=make(new T.PlaneGeometry(w,d),mat,x,y,z);n.rotation.x=-PI/2;return n}
- const grass=tex(3584,2368,(c,w,h)=>{
+ const grass=tex(small?1792:3584,small?1184:2368,(c,w,h)=>{
+ const unit=w/112
  c.fillStyle='#56803c';c.fillRect(0,0,w,h)
- for(let j=-2;j<19;j++){c.fillStyle=j%2?'#448340':'#529145';c.fillRect(112+j*210,0,211,h)}
+ for(let j=-2;j<19;j++){c.fillStyle=j%2?'#448340':'#529145';c.fillRect((3.5+j*6.5625)*unit,0,6.6*unit,h)}
  for(let i=0;i<4;i++){
  let k=2**(i+3),q=document.createElement('canvas');q.width=k*2;q.height=k;let t=q.getContext('2d')
  for(let x=0;x<k*2;x++)for(let y=0;y<k;y++){t.fillStyle=rand()<.53?'#1c4624':'#bce397';t.fillRect(x,y,1,1)}
  c.globalAlpha=.045;c.drawImage(q,0,0,w,h);c.globalAlpha=1}
- for(let n=0;n<60000;n++){let x=rand()*w,y=rand()*h;c.fillStyle=rand()<.5?'#274f2024':'#e4e99e19';c.fillRect(x,y,rand()*2,rand()*7)}
+ for(let n=0;n<(small?15000:60000);n++){let x=rand()*w,y=rand()*h;c.fillStyle=rand()<.5?'#274f2024':'#e4e99e19';c.fillRect(x,y,rand()*2,rand()*7)}
  let a=c.getImageData(0,0,w,h)
  for(let i=0;i<a.data.length;i+=4){let k=(rand()-.5)*52;for(let q=0;q<3;q++)a.data[i+q]+=k}
- c.putImageData(a,0,0);c.translate(w/2,h/2);c.scale(32,32);c.strokeStyle='#efffe5';c.fillStyle='#f4ffe9';c.lineWidth=.145
+ c.putImageData(a,0,0);c.translate(w/2,h/2);c.scale(unit,unit);c.strokeStyle='#efffe5';c.fillStyle='#f4ffe9';c.lineWidth=.145
  function line(x,z,X,Z){c.beginPath();c.moveTo(x,z);c.lineTo(X,Z);c.stroke()}
  function arc(x,z,r,start=0,end=PI*2,fill=false){c.beginPath();c.arc(x,z,r,start,end);fill?c.fill():c.stroke()}
  c.strokeRect(-52.5,-34,105,68);line(0,-34,0,34);arc(0,0,9.15);arc(0,0,.21,0,PI*2,true)
