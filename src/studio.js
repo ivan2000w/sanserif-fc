@@ -15,7 +15,7 @@ function makeStudio(roster){
   const l=new T.DirectionalLight(color,power);l.position.set(x,y,z);scene.add(l)
  }
  scene.add(new T.HemisphereLight(0xfff5ef,0x8c99b2,1.05))
- light(-3,3,4,0xffefd9,2.35);light(3,1,-3,0x98cbff,3.4);light(-3,2,-4,0xffd694,2.5)
+ light(-3,3,4,0xffefd9,2.35);light(3,1,-3,0xc4dcff,1.05);light(-3,2,-4,0xffdfb0,1.4)
  light(2,.7,5,0xe4edff,.63)
  const make=(g,m)=>{let obj=new T.Mesh(g,m);scene.add(obj);return obj}
  const tex=(w,h,fn)=>{

@@ -50,6 +50,7 @@ assert.equal(input([NaN,1,1,1,1]),undefined)
 console.log('Validated roster, human controls, team changes, full matches and snapshots.')
 
 import {headGeometry,readDetails} from '../src/head.js'
+import {growHair} from '../src/lookalike.js'
 import {looks} from '../src/looks.js'
 import {cadence,pose,stride} from '../src/motion.js'
 import {level} from '../src/power.js'
@@ -63,6 +64,18 @@ assert.deepEqual([...details.keys()].sort((a,b)=>a-b),[1,2,3,4,5,6,7,8,9,10,13])
 assert.throws(()=>readDetails(batch.subarray(0,23),weiss))
 assert.equal(squad[13].full,'Ivan Weiss')
 assert.equal(squad[13].no,5)
+// Rebuilt player: curl roots grow into a finite mesh that stays on the head.
+{
+ const roots=readFileSync('src/weiss-curls.sfc'),hair=growHair(roots)
+ const {position,normal,uv,color}=hair.attributes
+ for(const attr of [position,normal,uv,color])assert(attr.array.every(Number.isFinite))
+ assert(hair.index.array.every(i=>i<position.count)&&hair.index.count/3<120000)
+ hair.computeBoundingBox()
+ const {min,max}=hair.boundingBox
+ assert(min.x>-.13&&max.x<.13&&min.z>-.16&&max.z<.16&&max.y<.17)
+ assert.throws(()=>growHair(roots.subarray(0,40)))
+ hair.dispose()
+}
 for(const look of looks){
  const mesh=headGeometry(look,meshData,details)
  if(details.has(look.id)){

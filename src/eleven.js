@@ -2,6 +2,10 @@ import {throwArms} from './throwPose.js'
 import outfield from './outfield.sfc'
 import distance from './distance.sfc'
 import weiss from './weiss.sfc'
+import weissCurls from './weiss-curls.sfc'
+import weissSkin from './weiss-skin.webp'
+import eye from './eye.webp'
+import strands from './strands.webp'
 import meshes from './heads.sfc'
 import bodyData from './body.sfc'
 import {readRig,createBody} from './rig.js'
@@ -10,12 +14,14 @@ import {looks} from './looks.js'
 import {heads,readDetails} from './head.js'
 import {coast,embrace} from './group.js'
 import {pose,stride} from './motion.js'
-import {printKit} from './kit.js'
+import {printKit,homeShirt} from './kit.js'
 import {rivals} from './cup.js'
 import {taleHead} from './taleHeads.js'
 import * as T from 'three'
 
 const rig=readRig(bodyData),details=readDetails(outfield,weiss),distant=readDetails(distance)
+// Players rebuilt from their portrait. Others keep the painted sculpts.
+const likenesses={13:{skin:weissSkin,curls:weissCurls,eye,strands}}
 const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62]
 function animate(b,m){
  const {a,gait,lean,twist,bank,run,slide,dive,impact,ready,gaze}=m
@@ -58,7 +64,7 @@ function animate(b,m){
 }
 
 export function buildTeam({scene,tex,flat,dark,people,roster}){
- const crest=document.querySelector('img.crest'),newHead=heads(meshes,details,distant)
+ const crest=document.querySelector('img.crest'),newHead=heads(meshes,details,distant,likenesses)
  const vs=people.map(()=>{
   const map=tex(1024,512,()=>{})
   const model=createBody(rig,map)
@@ -73,7 +79,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const player=track||(afterGoal&&p.slot?coast(p,afterGoal):p)
   const {ang,x,z,side,id:k,no,tale}=player
   const look=tale||looks[k],{skin,height:ht,width}=look
-  const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:0x142442
+  const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:homeShirt
   const identity=[k,tale?.key,no,shirt,!!crest?.naturalWidth].join('-')
   // Use the same full sculpt in close-ups, with hysteresis near the switch.
   const wide=!!camera&&Math.hypot(camera.x-x,camera.y-1.6,camera.z-z)>(v.wide?12:15)

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {detailing} from './hair.js'
+import {lookalike} from './lookalike.js'
 
 // Blender export. All 32 sculpts use the same triangle order. Each includes
 // the orbital sockets, eyes, brows, lips and vertex-painted skin. No photo UVs.
@@ -40,11 +41,15 @@ export function headGeometry(f,bytes,details){
  const cut=detail?readMesh(detail,0):detailing(f)
  return cut?mergeGeometries([g,cut]):g
 }
-export function heads(bytes,details,distant){
+export function heads(bytes,details,distant,likenesses={}){
  const cache=new Map(),mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.77,side:T.DoubleSide})
  return (f,wide=false)=>{
   const key=f.id+(wide?32:0)
   if(!cache.has(key)){
+   if(!wide&&likenesses[f.id]){
+    cache.set(key,lookalike(readMesh(bytes,f.id),readMesh(details.get(f.id),0),likenesses[f.id]))
+    return cache.get(key).clone()
+   }
    const g=wide?readMesh(distant.get(f.id),0):headGeometry(f,bytes,details)
    const head=new T.Mesh(g,mat)
    head.castShadow=true

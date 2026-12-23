@@ -14,7 +14,7 @@ fs.writeFileSync('docs/NOTICE.txt',licenses.map(mod=>{
  if(!file)throw Error('Missing license: '+mod)
  return mod+'\n'+fs.readFileSync(dir+'/'+file,'utf8')
 }).join('\n\n'))
-await build({entryPoints:['src/game.js'],bundle:true,loader:{'.sfc':'binary'},outfile:'docs/app.js',minify:true,target:'es2020',legalComments:'eof'})
+await build({entryPoints:['src/game.js'],bundle:true,loader:{'.sfc':'binary','.webp':'dataurl'},outfile:'docs/app.js',minify:true,target:'es2020',legalComments:'eof'})
 
 const html=fs.readFileSync('src/index.html','utf8').replace(/app\.(?:css|js)"/g,ref=>{
  const file=ref.slice(0,-1)
