@@ -1,33 +1,79 @@
-const rows=[
- ['Se déplacer et viser','Flèches · ZQSD / WASD','Stick gauche','Stick gauche'],
- ['Sprinter','Maj','R2','RT'],
- ['Passer / changer de joueur','Espace','✕ Croix','A'],
- ['Tirer / tacler debout','X','○ Rond','B'],
- ['Passe lobée / tacle glissé','V','□ Carré','X'],
- ['Passe en profondeur / presser','C','△ Triangle','Y'],
- ['Changer de caméra','F','R1','RB'],
- ['Pause','Échap','Options','Menu']
+// [action, keyboard, PlayStation, Xbox]
+const groups=[
+ ['Se déplacer',[
+  ['Se déplacer et viser','Flèches · ZQSD / WASD','Stick gauche','Stick gauche'],
+  ['Sprinter','Maj','R2','RT'],
+  ['Changer de caméra','F','Create / Share','View'],
+  ['Pause','Échap','Options','Menu']]],
+ ['Passes et centres',[
+  ['Passe au sol','Espace','✕','A'],
+  ['Passe tendue','R + Espace','R1 + ✕','RB + A'],
+  ['Une-deux','E + Espace','L1 + ✕','LB + A'],
+  ['Passe en profondeur','C','△','Y'],
+  ['Profondeur tendue','R + C','R1 + △','RB + Y'],
+  ['Profondeur lobée','E + C','L1 + △','LB + Y'],
+  ['Lob, ou centre depuis l’aile','V','□','X'],
+  ['Lob ou centre tendu','R + V','R1 + □','RB + X'],
+  ['Centre au sol','E + V','L1 + □','LB + X']]],
+ ['Tirs',[
+  ['Frappe','X','○','B'],
+  ['Frappe enroulée','R + X','R1 + ○','RB + B'],
+  ['Ballon piqué','E + X','L1 + ○','LB + B'],
+  ['Frappe rasante','R + E + X','L1 + R1 + ○','LB + RB + B'],
+  ['Reprise de volée ou tête','X avant le ballon','○ avant le ballon','B avant le ballon'],
+  ['Feinte de frappe','X puis Espace','○ puis ✕','B puis A']]],
+ ['Dribbles',[
+  ['Passement de jambes','G','R3','RS'],
+  ['Crochet : roulé de semelle, ou élastico en course','G + côté','Stick droit, côté','Stick droit, côté'],
+  ['Râteau','G + arrière','Stick droit, arrière','Stick droit, arrière'],
+  ['Coup du sombrero','G + avant','Stick droit, avant','Stick droit, avant'],
+  ['Protéger le ballon','G maintenu','L2 maintenu','LT maintenu'],
+  ['Roulette','En protégeant : côté','L2 + stick droit, côté','LT + stick droit, côté'],
+  ['Petit pont','En protégeant : avant','L2 + stick droit, avant','LT + stick droit, avant']]],
+ ['Défense',[
+  ['Changer de joueur','Espace','✕','A'],
+  ['Tacler debout','X','○','B'],
+  ['Tacle glissé','V','□','X'],
+  ['Presser','C maintenu','△ maintenu','Y maintenu'],
+  ['Contenir : recule face au porteur','G maintenu','L2 maintenu','LT maintenu']]]
 ]
+const table=([title,rows])=>'<h3>'+title+'</h3><div class="keyGrid"><strong>Action</strong><strong>Clavier</strong><strong>PS4 / PS5</strong><strong>Xbox</strong>'+
+ rows.flatMap(row=>row.map((s,i)=>i?'<kbd>'+s+'</kbd>':'<span>'+s+'</span>')).join('')+'</div>'
+const card=(title,text)=>'<div><strong>'+title+'</strong><span>'+text+'</span></div>'
+const cards=list=>'<div class="touchGrid">'+list.map(q=>card(...q)).join('')+'</div>'
+const tricks=`<p class="mini"><b>Quand dribbler</b> · Attends que le défenseur se jette, puis lance ton geste. Un défenseur déjà lancé se fait prendre plus souvent. Le même geste répété marche de moins en moins, et un deuxième défenseur peut couvrir. Avant et côté se comprennent par rapport à la course de ton joueur.</p>
+ <p class="mini"><b>Quel tir choisir</b> · Enroulée : la plus précise pour viser un coin. Rasante : au ras du sol, dans la surface. Piquée : quand le gardien sort. De loin, une frappe chargée à fond part vite mais passe souvent à côté ou au-dessus.</p>`
 export const guideHTML=`
  <div class="bar"><div><small>Sanserif FC</small><h2>Commandes</h2></div><button id="back">Retour</button></div>
  <div class="touchGuide"><p>Le triangle doré indique ton joueur. Les boutons changent selon que ton équipe attaque ou défend.</p>
- <div class="touchGrid">
- <div><strong>Pouce gauche</strong><span>Pose-le n’importe où à gauche pour te déplacer et viser. Pousse jusqu’au bord du cercle pour sprinter.</span></div>
- <div><strong>Passe · Changer</strong><span>Maintiens puis relâche pour doser la passe. En défense, change de joueur.</span></div>
- <div><strong>Tir · Tacle</strong><span>Maintiens plus longtemps pour frapper fort. Appuie avant l’arrivée du ballon pour reprendre de volée ou de la tête.</span></div>
- <div><strong>Lob · Glissé</strong><span>Ballon par-dessus la défense, ou centre au corner. En défense, tacle glissé.</span></div>
- <div><strong>Appel · Presse</strong><span>Passe en profondeur vers un coureur. En défense, maintiens pour presser.</span></div>
- <div><strong>Touche</strong><span>Vise, puis choisis Courte ou Longue.</span></div>
- </div><p class="mini">Le jeu marche dans les deux sens. Le mode paysage montre plus de terrain. Pour jouer en plein écran sur iPhone, ouvre le menu Partager de Safari puis « Sur l’écran d’accueil ».</p></div>
+ <h3>Les bases</h3>`+cards([
+ ['Pouce gauche','Pose-le n’importe où à gauche pour te déplacer et viser. Pousse jusqu’au bord du cercle pour sprinter.'],
+ ['Passe · Tir · Lob · Appel','Maintiens plus longtemps pour plus de force, puis relâche.'],
+ ['Glisse le pouce','Garde le bouton enfoncé et glisse hors du bouton pour changer de geste. Les choix s’affichent autour, puis relâche.'],
+ ['En défense','Changer de joueur, tacle debout, tacle glissé, sprint. Maintiens Presse pour aller chercher le ballon.']
+ ])+'<h3>Passes et centres</h3>'+cards([
+ ['Passe','← Tendue : plus rapide. ↑ Une-deux : le passeur part en profondeur.'],
+ ['Appel','Passe devant un coureur. ← Tendue. ↑ Lobée, par-dessus la défense.'],
+ ['Lob','Depuis l’aile, c’est un centre. ← Centre tendu. ↑ Centre au sol.']
+ ])+'<h3>Tirs</h3>'+cards([
+ ['Tir','← Enroulée, dans le coin. ↑ Piquée, par-dessus le gardien. ↓ Rasante. → Feinte de frappe.'],
+ ['Volée et tête','Appuie sur Tir avant l’arrivée du ballon.']
+ ])+'<h3>Dribbles</h3>'+cards([
+ ['Dribble, un appui','Passement de jambes.'],
+ ['Dribble, puis glisse','Sur le côté : crochet ou élastico. En arrière : râteau. Vers l’avant : coup du sombrero.'],
+ ['Dribble maintenu','Protège le ballon avec le corps. Glisse ensuite sur le côté pour une roulette, vers l’avant pour un petit pont.']
+ ])+tricks+`<h3>Touche</h3><p class="mini">Vise, puis choisis Courte ou Longue.</p>
+ <p class="mini">Le jeu marche dans les deux sens. Le mode paysage montre plus de terrain. Pour jouer en plein écran sur iPhone, ouvre le menu Partager de Safari puis « Sur l’écran d’accueil ».</p></div>
  <div class="keyGuide">
- <p>Le triangle doré indique ton joueur. La première action s’applique en attaque, la seconde en défense. Maintiens la touche pour presser ou sprinter.</p><p><b>Puissance</b> · Maintiens puis relâche pour passer ou tirer. La jauge atteint 100 % en 0,85 s. Un appui bref suffit pour une passe courte. Charge davantage pour frapper fort, allonger un lob ou lancer un appel en profondeur. Même principe sur manette, écran tactile et penalty.</p>
- <p><b>Touche</b> · Vise avec les flèches ou le stick. Maintiens puis relâche la passe (Espace, ✕ ou A) pour servir le joueur proche. Au-delà de 73 %, la touche devient longue. Utilise le lob (V, □ ou X) pour jouer long. Sur mobile, utilise Courte ou Longue.</p>
+ <p>Le triangle doré indique ton joueur. Une touche fait le geste simple. Ajoute <b>R</b> (R1, RB) pour la version tendue ou enroulée, <b>E</b> (L1, LB) pour la version lobée ou piquée. Tu peux l’ajouter pendant que tu charges : le nom du geste s’affiche sur la jauge.</p>
+ <p><b>Puissance</b> · Maintiens puis relâche pour passer ou tirer. La jauge atteint 100 % en 0,85 s. Un appui bref suffit pour une passe courte.</p>`+groups.map(table).join('')+tricks+`
+ <p><b>Dribbles au clavier</b> · Garde G enfoncé et appuie sur une nouvelle direction. Le geste part tout de suite.</p>
+ <p><b>Touche</b> · Vise avec les flèches ou le stick. Maintiens puis relâche la passe (Espace, ✕ ou A) pour servir le joueur proche. Au-delà de 73 %, la touche devient longue. Utilise le lob (V, □ ou X) pour jouer long.</p>
  <p><b>Appels de balle</b> · Repère la main levée et le cercle vert sur le radar. Sans viser, joue court (Espace, ✕ ou A) ou en profondeur (C, △ ou Y) pour servir le coéquipier qui fait cet appel. Pour choisir un autre joueur, vise dans sa direction.</p>
  <p><b>Corner et reprise</b> · Au corner, le lob (V, □ ou X) envoie un centre dans la surface. Appuie sur le tir (X, ○ ou B) avant l’arrivée du ballon pour reprendre de la tête ou de volée. Le même geste marche sur une passe ou un ballon repoussé.</p>
- <div class="keyGrid"><strong>Action</strong><strong>Clavier</strong><strong>PS4 / PS5</strong><strong>Xbox</strong>${rows.flatMap(row=>row.map((s,i)=>i?'<kbd>'+s+'</kbd>':'<span>'+s+'</span>')).join('')}</div>
  <div class="pairbox"><small id="padInfo">Manette · en attente</small><p>Branche la manette en USB ou associe-la en Bluetooth dans les réglages de ton appareil. Sur PS4, manette éteinte, maintiens SHARE + PS jusqu’au clignotement puis sélectionne Wireless Controller. Reviens ici et appuie sur une touche pour tester.</p>
  <div id="testpad" aria-live="polite"></div></div>
- <p class="mini">Sur écran tactile, joue en paysage avec le joystick et les boutons. En vue TV, les bleus attaquent à droite en première mi-temps, puis à gauche après la pause. Les rouges font l’inverse. En vue terrain, attaque vers le haut. Pour viser un tir, oriente ton déplacement vers le côté choisi.</p>
+ <p class="mini">En vue TV, les bleus attaquent à droite en première mi-temps, puis à gauche après la pause. Les rouges font l’inverse. En vue terrain, attaque vers le haut. Pour viser un tir, oriente ton déplacement vers le côté choisi.</p>
  <p class="mini">Tirs au but en solo · Sélectionne une cible à l’écran ou vise et valide avec Espace, ✕ ou A. Sans direction, tu vises le centre. Le gardien choisit gauche, centre ou droite.</p>
  <p class="mini">En ligne · Le numéro J1, J2, J3 ou J4 indique qui contrôle chaque joueur. Quand ton coéquipier a le ballon, démarque-toi. Espace change de joueur sans prendre celui d’un ami. Les gardiens se placent automatiquement. Règles simplifiées sans fautes ni hors-jeu.</p></div>`
 
@@ -40,13 +86,16 @@ export function controller(){
  const z=pressed(12)||pressed(13)?+pressed(13)-pressed(12):axis(1)
  const ps=!!pad&&/sony|054c|dualshock|dualsense|wireless controller|playstation/i.test(pad.id)
  const id=pad?(ps?'PlayStation':'Manette standard'):''
- const actions=ps?['✕','○','□','△','R1','R2','Options']:['A','B','X','Y','RB','RT','Menu']
- let held=[0,1,2,3,5,7,9].map((key,i)=>pressed(key)?actions[i]:'').filter(Boolean)
+ // Right stick: one skill per flick, back to the centre before the next.
+ const flick=[pad?.axes[2]||0,pad?.axes[3]||0]
+ const actions=ps?['✕','○','□','△','L1','R1','L2','R2','Create','Options','R3']:['A','B','X','Y','LB','RB','LT','RT','View','Menu','RS']
+ let held=[0,1,2,3,4,5,6,7,8,9,11].map((key,i)=>pressed(key)?actions[i]:'').filter(Boolean)
+ if(Math.hypot(...flick)>.5)held.push('Stick droit')
  if(x||z)held.push([x<0?'←':x>0?'→':'',z<0?'↑':z>0?'↓':''].join(''))
  const set=(el,s)=>{const t=document.getElementById(el);if(t&&t.textContent!==s)t.textContent=s}
  document.getElementById('padState')?.classList.toggle('on',!!id)
  set('padState',id?id+' connectée':'Connecter une manette')
  set('padInfo',id?id+' connectée':'Manette · en attente')
  set('testpad',held.length?'Entrée détectée   '+held.join('  +  '):id?'Prête · essaie le stick ou un bouton':'Compatible avec les manettes standard reconnues par ton navigateur.')
- return {axes:[x,z],pressed,id,ps}
+ return {axes:[x,z],flick,pressed,id,ps}
 }

@@ -2,6 +2,9 @@ import {goalCue,goalMusic,songControls} from './anthem.js'
 import {targetFor} from './throwin.js'
 import {styles,choose,choices,goalDelay} from './celebrations.js'
 import {gauge} from './power.js'
+import {moveLabel} from './moves.js'
+import {skills} from './skills.js'
+import {thumbs} from './thumbs.js'
 import {showPlayer} from './studio.js'
 import {SharedMatch,neutral} from './multiplayer.js'
 import {lobby} from './lobby.js'
@@ -81,7 +84,8 @@ function fx(type,msg,cue=type==='goal'?goalCue(match):0){
  if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'">'+msg;ttl=goal?(match.delay||goalDelay):1.65}
  stadium.effect(type)
  if(!opts.sound)return
- if(type==='goal'&&cue)anthem.play(sound,cue)
+ if(type==='skill')beep(150,70,.09,.1)
+ else if(type==='goal'&&cue)anthem.play(sound,cue)
  else if(type==='post')beep(620,410,.32,.2)
  else if(type==='shot'||type==='pass'||type==='tackle')beep(198,48,.14,type==='shot'?.32:.18)
  else {beep(3090,2770,.33,.032);beep(3160,2850,.35,.024)}
@@ -290,9 +294,9 @@ function play(pk=false,teams=null,config=null,inCup=false){
  paint(2);beep(1990,1640,.35,.035)
 }
 const meter=gauge($('power'))
-function resetKeys(){meter.cancel();keys.clear();letGo()}
+function resetKeys(){meter.cancel();keys.clear();letGo();touch.clear();ball=null}
 const down=(...ks)=>ks.some(k=>keys.has(k))
-let axes=[0,0],was=[],controller=false,playstation=false
+let axes=[0,0],was=[],flicked=false,controller=false,playstation=false
  for(let el of document.querySelectorAll('#aim button')){
   const key='target'+el.dataset.dir+el.dataset.high
   el.onpointerdown=e=>{
@@ -308,8 +312,12 @@ let axes=[0,0],was=[],controller=false,playstation=false
  }
  function pollPad(){
  const pad=readPad(),on=pad.pressed
- axes=pad.axes;controller=!!pad.id;playstation=pad.ps
- for(let [i,key] of [[0,'Space'],[1,'KeyX'],[2,'KeyV'],[3,'KeyC'],[7,'ShiftRight'],[9,'Escape'],[5,'KeyF']]){
+ axes=pad.axes
+ const push=Math.hypot(...pad.flick)
+ if(push>.62&&!flicked){flicked=true;if(state==='game')dribble(world(...pad.flick))}
+ else if(push<.35)flicked=false
+ controller=!!pad.id;playstation=pad.ps
+ for(let [i,key] of [[0,'Space'],[1,'KeyX'],[2,'KeyV'],[3,'KeyC'],[7,'ShiftRight'],[9,'Escape'],[8,'KeyF'],[4,'KeyE'],[5,'KeyR'],[6,'KeyG'],[11,'Skill']]){
  if(on(i)&&!was[i]){
  if(key==='Escape'){if(state==='netpause'&&online.host)online.continueGame();else if(state==='game')pause();else if(state==='pause'&&!match.over&&!match.interval)resume()}
  else if(state==='game')hit(key)
@@ -322,8 +330,32 @@ let axes=[0,0],was=[],controller=false,playstation=false
  }
  }
  function move(){
- let x=+down('ArrowRight','KeyD')-down('ArrowLeft','KeyA')+joy[0]+axes[0],z=+down('ArrowDown','KeyS')-down('ArrowUp','KeyW')+joy[1]+axes[1],d=Math.hypot(x,z)||1
- let dir=match.dir(match.active.side);return opts.zoom===2&&!match?.pk?[-dir*z/d,dir*x/d]:[x/d,z/d]
+ let x=+down('ArrowRight','KeyD')-down('ArrowLeft','KeyA')+joy[0]+axes[0],z=+down('ArrowDown','KeyS')-down('ArrowUp','KeyW')+joy[1]+axes[1]
+ return world(x,z)
+}
+// Screen directions to pitch directions, for the camera in use.
+function world(x,z){
+ const d=Math.hypot(x,z)||1,dir=match.dir(match.active.side)
+ return opts.zoom===2&&!match.pk?[-dir*z/d,dir*x/d]:[x/d,z/d]
+}
+// R1 or R picks the first variation, L1 or E the second, both the third.
+const pads=()=>+down('KeyR')+2*down('KeyE')
+const chosen=key=>touch.mod(key)||pads()||latched
+let latched=0
+// The dribble button: a tap is a stepover, a direction picks the move, and
+// holding it shields the ball.
+const steps={ArrowRight:[1,0],KeyD:[1,0],ArrowLeft:[-1,0],KeyA:[-1,0],ArrowDown:[0,1],KeyS:[0,1],ArrowUp:[0,-1],KeyW:[0,-1]}
+let ball=null
+// When the finger or key moved, even if a slow frame handled it late.
+const stamp=()=>window.event?.timeStamp||performance.now()
+const carrying=()=>!!match&&!match.pk&&!match.throwIn&&!match.delay&&match.owner===match.active&&!!match.active.slot
+const shielding=()=>down('KeyG')&&(!carrying()||!!ball&&performance.now()-ball.at>230)
+const pressing=()=>shielding()?2:down('KeyC')?1:0
+function dribble(aim){
+ if(state!=='game'||!carrying())return
+ const close=down('KeyG')&&!!ball&&stamp()-ball.at>300
+ if(ball)ball.used=true
+ execute('Skill',.5,+close,aim)
 }
 function hit(k){
  if(replay.playing){replay.stop();return}
@@ -338,25 +370,39 @@ function hit(k){
   return
  }
  const label={Space:'Passe',KeyX:match.active.slot?'Frappe':'Relance',KeyC:'Profondeur',KeyV:'Lob'}[k]
+ if(!match.throwIn){
+  if(k==='KeyG'){ball=carrying()?{at:stamp(),used:false}:null;return}
+  if(k==='Skill')return dribble([0,0])
+  if(steps[k]&&down('KeyG'))return dribble(world(...steps[k]))
+  // Shoot, then pass: a fake shot.
+  if(k==='Space'&&meter.key==='KeyX'&&match.active.slot){meter.cancel();return execute('Feint')}
+ }
  if(!label)return
  if(match.throwIn){
   if(match.active===match.owner&&!match.throwIn.target)meter.start(k,k==='Space'?'Touche':'Touche longue',match)
   return
  }
- if(match.owner===match.active)meter.start(k,label,match)
+ if(match.owner===match.active){latched=pads();meter.start(k,label,match)}
  else execute(k)
 }
-function execute(k,q){
- if(online.playing)online.send(k,move(),sprinting(),down('KeyC'),q)
- else match.action(k,move(),q)
+function execute(k,q,mod=0,aim=[0,0]){
+ if(online.playing)online.send(k,move(),sprinting(),pressing(),q,mod,aim)
+ else match.action(k,move(),q,mod,aim)
 }
 function release(key){
  keys.delete(key)
  if(state!=='game')return
+ if(key==='KeyG'){
+  const tap=ball&&!ball.used&&stamp()-ball.at<230
+  if(tap)dribble([0,0])
+  ball=null;return
+ }
+ const mod=match.pk||match.throwIn?0:chosen(key)
  const shot=meter.release(key,match)
  if(!shot)return
  if(match.pk)pick(match,...(shot.target||[Math.sign(move()[0]),move()[1]<-.3]),shot.q)
- else execute(key,shot.q)
+ else if(mod===4)execute('Feint')
+ else execute(key,shot.q,mod)
 }
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
@@ -366,11 +412,15 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>release(e.code))
 window.addEventListener('blur',()=>{resetKeys();if(state==='game'){if(online.playing)online.send(null,[0,0],false,false);else pause()}})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='game'){if(online.playing)online.halt();else pause()}})
-for(let b of document.querySelectorAll('[data-act]')){
- b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);hit(b.dataset.act)}
- b.onpointerup=()=>release(b.dataset.act)
- b.onlostpointercapture=b.onpointercancel=()=>{meter.abort(b.dataset.act);keys.delete(b.dataset.act)}
-}
+const touch=thumbs($('pad'),$('petals'),{
+ // The sprint button dribbles while you have the ball; the stick still sprints.
+ key:key=>key==='ShiftLeft'&&match&&carrying()?'KeyG':key,
+ // Variations exist only for the player on the ball.
+ slides:key=>key==='KeyG'?'skill':['Space','KeyX','KeyC','KeyV'].includes(key)&&carrying()&&(key==='KeyX'?'shot':'pass'),
+ name:(key,mod)=>mod===4?'Feinte':moveLabel(match,match.active,key,mod),
+ hit,release,skill:(x,z)=>dribble(world(x,z)),
+ abort:key=>{meter.abort(key);keys.delete(key);if(key==='KeyG')ball=null}
+})
 // The stick appears under the thumb, anywhere on the left of the screen.
 // Reaching its edge sprints, so the other thumb stays free to pass and shoot.
 const stick=$('stick'),zone=$('stickZone')
@@ -480,14 +530,16 @@ function paint(dt){
  $('aim').hidden=d.stage!=='aim';$('aim').classList.toggle('defend',defending)
  $('notice').className=''
  return}
+ const act=m.owner===a&&a.skill?skills[a.skill.kind].name:a.shield?'Protection de balle':''
+ $('trick').hidden=!act;if(act)put('trick',act)
  let off=(m.owner||m.last)?.side!==a.side
  const taking=m.throwIn&&m.owner===a
  $('pad').classList.toggle('throwing',!!taking)
  const passKey=controller?(playstation?'✕':'A'):navigator.maxTouchPoints?'Courte':'Espace'
  const longKey=controller?(playstation?'□':'X'):navigator.maxTouchPoints?'Longue':'V'
  const throwHelp='Vise · Maintiens puis relâche<br>'+passKey+' &nbsp; Courte &nbsp; · &nbsp; '+longKey+' &nbsp; Longue'
- put('tips',taking?throwHelp:controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint')
- let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir','Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
+ put('tips',taking?throwHelp:controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
+ let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir',m.owner===a&&a.slot?'Dribble':'Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
  let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · '+(controller?(playstation?'✕':'A')+' pour passer':navigator.maxTouchPoints?'Maintiens Passe':'Maintiens Espace puis relâche'):'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.corner?'Corner · Maintiens '+(controller?playstation?'□':'X':navigator.maxTouchPoints?'Lob':'V')+' pour centrer, puis '+(controller?playstation?'○':'B':navigator.maxTouchPoints?'Tir':'X')+' pour reprendre':m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Attaque vers le haut   ↑':'Coup d’envoi '+(m.dir(0)>0?'→':'←')+'   ·   Maintiens puis relâche pour doser'):''
  if(m.throwIn){
   const side=m.owner.side?m.rival.name.slice(4):'Sanserif'
@@ -518,13 +570,13 @@ else if(location.hash==='#joueurs'||/^#visage-\d+$/.test(location.hash)){
 else if(location.hash==='#corps'){fromCard='home';before='home';showStudio(10);document.querySelector('[data-pose="4"]').click()}
 function tick(t){
  pollPad()
- if(state==='game'){meter.update(match);let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
+ if(state==='game'){meter.update(match);if(meter.key&&!match.pk&&!match.throwIn){const mod=chosen(meter.key);meter.rename(mod===4?'Feinte de frappe':moveLabel(match,match.active,meter.key,mod))}let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
  if(!online.playing&&!match.pk){
   if(opts.replay&&replay.ready(match)){replay.start(match);stadium.replay();ttl=0;goal=false}
   if(replay.playing){stadium.tick(dt);paintReplay(dt);requestAnimationFrame(tick);return}
  }
- if(online.playing)online.tick(t,dt,move(),sprinting(),down('KeyC'))
- else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),sprinting(),down('KeyC'))
+ if(online.playing)online.tick(t,dt,move(),sprinting(),pressing())
+ else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),sprinting(),pressing())
  if(opts.replay&&!online.playing&&!match.pk)replay.record(match)
  stadium.tick(dt);paint(dt);if(!online.playing&&(match.interval||match.over))pause()}
  requestAnimationFrame(tick)}

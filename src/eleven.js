@@ -34,7 +34,7 @@ function animate(b,m){
   const j=side<0?5:11
   const {upper,lower,boot,wave}=stride(m,side)
   const plant=(.038+.092*ready)*(1-gait)+.012*gait
-  const cross=side*(plant+.14*slide-.064*gait*(1-slide))-tilt
+  const cross=side*((m.feet?.(side).out||0)+plant+.14*slide-.064*gait*(1-slide))-tilt
   b[j+3].rotation.set(upper,-pelvis*.74+side*(.07+.1*ready),cross,'YZX')
   b[j+4].rotation.set(lower-upper,0,-cross*.24)
   b[j+5].rotation.set(boot-lower,side*.036,-cross*.76,'XZY')

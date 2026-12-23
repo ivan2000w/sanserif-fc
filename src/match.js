@@ -2,7 +2,9 @@ import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.j
 import {clearCalls,organiseSupport,supportRun} from './support.js'
 import {resetPress,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
-import {strength,shotSpeed,passSpeed} from './power.js'
+import {strength,passSpeed} from './power.js'
+import {variant,strike,crossTarget} from './moves.js'
+import {startSkill,startFeint,endSkill,skillStep,skillBall,shieldStep,contain,protectedFrom} from './skills.js'
 import {cadence} from './motion.js'
 import {setCorner,holdCorner,cornerTarget} from './corner.js'
 import {rebound,parry,firstTime,finish} from './rebound.js'
@@ -29,7 +31,7 @@ export class Match{
  this.support=null;this.corner=null;this.setup=null
  resetPress(this)
  this.throwIn=null;this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
- for(let p of this.p){delete p.throwPhase;delete p.volley;let [x,z]=formation[p.slot],dir=this.dir(p.side)
+ for(let p of this.p){for(const k of ['throwPhase','volley','skill','skillAt','trickAt','boost','go','shield','contain'])delete p[k];let [x,z]=formation[p.slot],dir=this.dir(p.side)
  Object.assign(p,{x:dir*(!p.slot?-50.5:p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
  if(p.slot===8&&p.side===side){p.x=-5*dir;p.z=3*dir}}
  this.teams[1-side][8].z=4*this.dir(side);this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24*this.dir(side);this.follow();this.b.x=this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
@@ -43,6 +45,7 @@ export class Match{
  this.corner=null
  clearCalls(this)
  const previous=(q||this.travel?.p)
+ endSkill(q);delete p.go;p.held=0
  const turnover=previous&&previous.side!==p.side
  if(turnover)this.counterTime=2.65
  for(const player of this.p)delete player.challengeAt
@@ -55,7 +58,13 @@ export class Match{
  if(!p.side)this.active=p;else this.active=nearest(this.teams[0],p)
  }
  follow(){
- const p=this.owner,rate=p.kick?0:Math.min(1,length(p.vx,p.vz)/7)
+ const p=this.owner
+ if(p.skill){
+  const at=skillBall(p)
+  Object.assign(this.b,{x:p.x+at.x,z:p.z+at.z,y:at.y,vx:0,vz:0,vy:0})
+  return
+ }
+ const rate=p.kick?0:Math.min(1,length(p.vx,p.vz)/7)
  const touch=Math.sin(p.phase+.87),lead=.55+rate*(.12+.136*Math.sin(p.phase*2-.58))
  const lateral=.114*touch*rate
  Object.assign(this.b,{x:p.x+lead*Math.sin(p.ang)+lateral*Math.cos(p.ang),z:p.z+lead*Math.cos(p.ang)-lateral*Math.sin(p.ang),y:.193+rate*.034*touch*touch,vx:0,vz:0,vy:0})
@@ -64,7 +73,8 @@ export class Match{
  let best=-1e8,out,dir=this.dir(p.side),[ux,uz]=move,aim=!!(ux||uz)
  if(this.corner?.p===p&&through===2)return cornerTarget(this,move)
  if(!aim){
-  const call=this.teams[p.side].find(t=>t.call===(through?2:1))
+  const runner=through&&this.teams[p.side].find(t=>t!==p&&t.go>this.elapsed)
+  const call=runner||this.teams[p.side].find(t=>t.call===(through?2:1))
   if(call)return call
  }
  for(let t of this.teams[p.side])if(t!==p){
@@ -97,38 +107,44 @@ export class Match{
  }
  return target||this.passTarget(p,[0,0])
  }
- fire(kind,target,move=[0,0],through=false,power=.55){
+ fire(kind,target,move=[0,0],through=false,power=.55,style=''){
  const q=strength(power)
  const p=this.owner;if(!p)return
- let dir=this.dir(p.side),b=this.b,s=this.stats[p.side],x,z,speed,vy=0
+ endSkill(p)
+ let dir=this.dir(p.side),b=this.b,s=this.stats[p.side],x,z,speed,vy=0,shot=null
+ const driven=style==='driven'
  if(kind==='pass'){
  s.tries++;let dt=Math.min(1,D(p,target)/19)
  x=range(target.x+target.vx*dt*.68+(through?dir*(2+6*q):0),-50,50);z=range(target.z+target.vz*dt*.65,-32,32)
  speed=passSpeed(range(length(x-b.x,z-b.z)*.55+12,14,31),q);if(through)vy=1.6+2.6*q
+ if(driven){speed=Math.min(37,speed*1.27);vy=through?.5:0}
  }else{
- s.shots++;this.mark(p,'shots');x=dir*52.6;let far=Math.abs(x-b.x)
- z=(Math.abs(move[1])>.29?Math.sign(move[1])*2.82:(p.z>0?-1:1)*(1+Math.random()*1.85))+(Math.random()-.5)*Math.max(.45,(far-13)*.2)
- speed=shotSpeed(q);let flight=length(x-b.x,z-b.z)/speed
- vy=Math.min(9,4.9*flight+Math.min(5,(.42+q*1.4+Math.random()*.26)/flight))
+ s.shots++;this.mark(p,'shots');x=dir*52.6
+ // Turn first: the ball leaves from the foot, not from where it was rolling.
+ p.ang=Math.atan2(x-p.x,-p.z);this.follow()
+ shot=strike(b,x,p.z>0?-1:1,move[1],q,style)
+ ;({z,speed,vy}=shot)
  }
  if(through===2){
- x=range(target.x+target.vx*.6,-51,51);z=range(target.z+target.vz*.6,-33,33)
+ x=range(target.x+target.vx*.6+(style==='lofted'?dir*(4+6*q):0),-51,51);z=range(target.z+target.vz*.6,-33,33)
  }
  let [dx,dz]=unit(x-b.x,z-b.z)
- p.ang=Math.atan2(dx,dz);p.kick=1;this.follow()
+ p.ang=Math.atan2(dx,dz);p.kick=1;p.windup=0;if(!shot)this.follow()
  if(through===2){
  let dist=Math.hypot(x-b.x,z-b.z),t=range(.7+dist*.026,.76,2.15)
  const reach=.73+.5*q
- t*=.84+.30*q
+ t*=(.84+.30*q)*(driven?.7:1)
  speed=dist*reach*.08/(1-Math.exp(-.08*t));vy=4.905*t
  x=b.x+dx*dist*reach;z=b.z+dz*dist*reach
  }
  b.vx=dx*speed;b.vz=dz*speed;b.vy=vy
+ if(shot)b.vz-=shot.curl*shot.flight/2
  // Keep the requesting runner moving beyond the line after a through ball.
  const lead=through===true&&target?.call===2?{x,z}:null
  clearCalls(this)
  if(this.corner)this.corner.taken=true
- this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null}
+ this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null,style,curl:shot?.curl||0,flight:shot?.flight||0,pace:shot?.speed||0}
+ if(style==='onetwo')p.go=this.elapsed+2.4
  if(!p.side&&kind==='pass')this.active=target
  }
  receiveRun(p,dt){
@@ -139,14 +155,34 @@ export class Match{
  this.walk(p,t.lead.x,t.lead.z,8.85,dt)
  return true
  }
- action(key,m,power){
+ // A keeper covers less ground against a faster shot.
+ reach(t){return t.kind==='shot'?1.28-.022*range((t.pace||0)-24,0,14):1.28}
+ // One button press by the player on the ball.
+ play(p,key,m,power,mod=0,aim=[0,0]){
+ if(key==='Skill'){startSkill(this,p,aim,mod);return}
+ if(key==='Feint'){startFeint(this,p);return}
+ this.wait=false
+ const {through,style,cross}=variant(key,mod)
+ if(key==='KeyX'&&p.slot){this.fire('shot',null,m,false,power,style);return}
+ const box=cross&&crossTarget(this,p,m,!through)
+ this.fire('pass',box||this.passTarget(p,m,through),m,through,power,key==='KeyX'?'':style)
+ }
+ // The passer keeps going after a one-two and offers the return ball.
+ runOn(p,dt){
+ if(!(p.go>this.elapsed)||(this.owner||this.last).side!==p.side)return false
+ const dir=this.dir(p.side)
+ this.walk(p,dir*Math.min(49,dir*p.x+9),p.z*.96,8.9,dt)
+ return true
+ }
+ canTackle(p){return this.guard<=.08&&!protectedFrom(this,p)}
+ action(key,m,power,mod,aim){
  if(this.delay||this.over||this.interval)return
  if(this.throwIn){if(this.active===this.owner)beginThrow(this,key,m,power);return}
- this.wait=false;let a=this.active,p=this.owner
- if(p&&!p.side){
- if(key==='KeyX'&&p.slot!==0)this.fire('shot',null,m,false,power)
- else this.fire('pass',this.passTarget(p,m,key==='KeyV'?2:key==='KeyC'),m,key==='KeyV'?2:key==='KeyC',power)
- }else if(key==='Space'){
+ let a=this.active,p=this.owner
+ if(p&&!p.side){this.play(p,key,m,power,mod,aim);return}
+ if(key==='Skill'||key==='Feint')return
+ this.wait=false
+ if(key==='Space'){
  let best=nearest(this.teams[0],this.b)
  this.active=best===a?nearest(this.teams[0],this.b,a):best;this.manual=1.8
  }else if(key==='KeyV'&&a.block<=0){
@@ -157,17 +193,17 @@ export class Match{
  }else if(key==='KeyX'&&a.block<=0){
  a.kick=1;let [dx,dz]=unit(this.b.x-a.x,this.b.z-a.z)
  a.vx=dx*11;a.vz=dz*11
- if(p&&D(p,a)<2.55&&this.guard<=.08)this.claim(a);else a.block=.36
+ if(p&&D(p,a)<2.55&&this.canTackle(a))this.claim(a);else a.block=.36
  }
  }
  move(p,dx,dz,speed,dt){
  if(p.slide>0){
  p.slide=Math.max(0,p.slide-dt);p.block-=dt;p.vx*=Math.exp(-dt*2.4);p.vz*=Math.exp(-dt*2.4)
  p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
- if(this.owner&&this.owner.side!==p.side&&D(p,this.owner)<1.88&&this.guard<=.1){p.block=p.slide=0;this.claim(p)}
+ if(this.owner&&this.owner.side!==p.side&&D(p,this.owner)<1.88&&this.guard<=.1&&(this.owner.shield||!protectedFrom(this,p))){p.block=p.slide=0;this.claim(p)}
  return}
  p.dive=Math.sign(p.dive||0)*Math.max(0,Math.abs(p.dive||0)-dt*2.4)
- let d=length(dx,dz)||1;speed*=p.block>0?.13:1
+ let d=length(dx,dz)||1;speed*=p.block>0?.13:p.boost>this.elapsed?1.13:1
  let k=1-Math.exp(-dt*(dx||dz?8.4:12))
  p.vx+=(dx/d*speed-p.vx)*k;p.vz+=(dz/d*speed-p.vz)*k
  p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
@@ -210,6 +246,7 @@ export class Match{
  this.walk(p,near&&!this.travel?b.x:dir*(-51+range(threat*.06,0,4)),near&&!this.travel?b.z:dest,4.35*g,dt);p.ang=dir*Math.PI*.5;return}
  if(this.corner&&holdCorner(this,p,dt))return
  if(!attack&&defend(this,p,dt))return
+ if(attack&&this.runOn(p,dt))return
  if(!o&&(this.travel?.target===p||attack&&p===hunter&&!this.travel?.target)){
  const land=this.travel?.target===p&&this.travel.land
  this.walk(p,land?land.x:b.x+b.vx*.18,land?land.z:b.z+b.vz*.18,8.1*g,dt);return}
@@ -262,6 +299,7 @@ export class Match{
  return
  }else{
  t.age+=dt
+ if(t.curl&&t.age<t.flight)b.vz+=t.curl*dt
  b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;b.vy-=9.81*dt
  if(b.y<.205){b.y=.205;b.vy=Math.abs(b.vy)*.34;if(b.vy<.65)b.vy=0}
  if(rebound(this,x0,z0))return
@@ -273,7 +311,7 @@ export class Match{
  if(p===t.p&&(t.kind==='throw'||t.age<.45)||p.block>0)continue
  if(t.kind==='shot'&&t.p.side===p.side&&t.age<1.45)continue
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
- let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):1.28
+ let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):this.reach(t)
  if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:1.25):2.08)){best=p;d=D(p,b)}
  }
  if(best){const height=b.y
@@ -322,11 +360,15 @@ export class Match{
  organise(this,dt)
  organiseSupport(this)
  for(let p of this.p){
+ p.shield=p.contain=false
+ if(p.skill&&skillStep(this,p,dt))continue
  let human=this.humans&&this.own(p)
  if(human)this.humanStep(p,human,dt)
  else if(!this.humans&&p===this.active&&p.slot){
  if(this.receiveRun(p,dt))continue
  if(!this.owner&&this.travel?.target===p&&(this.travel.land||this.travel.age<1.5&&D(p,this.b)<8))this.walk(p,this.travel.land?.x??this.b.x+this.b.vx*.12,this.travel.land?.z??this.b.z+this.b.vz*.12,8.6,dt)
+ else if(press===2&&this.owner===p)shieldStep(this,p,m,dt)
+ else if(press===2&&this.owner?.side)contain(this,p,m,dt)
  else if(press&&this.owner?.side)this.walk(p,this.b.x,this.b.z,8.65,dt)
  else this.move(p,...m,run?9.25:7.22,dt)
  }else this.bot(p,dt,hunters[p.side])
