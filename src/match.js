@@ -53,7 +53,7 @@ export class Match{
  }else if(p!==this.setup?.to)this.setup=null
  if(q&&q.side!==p.side){this.stats[p.side].steals++;this.mark(p,'steals');q.block=.72;this.fx("tackle")}
  if(!p.slot)p.ang=this.dir(p.side)*Math.PI/2;this.owner=p;this.last=p;this.time=0;this.touch=(this.touch||0)+1;this.travel=null;this.guard=turnover ? .56 : .43;this.manual=0
- if(!p.side)this.active=p;else this.active=nearest(this.teams[0],p)
+ if(!p.side)this.active=p;else if(turnover||!this.active||this.active===q)this.active=nearest(this.teams[0],p)
  }
  follow(){
  const p=this.owner,rate=p.kick?0:Math.min(1,length(p.vx,p.vz)/7)
@@ -311,6 +311,17 @@ export class Match{
  else this.stop('Corner',side,Math.sign(exit.x)*51.85,(Math.sign(exit.z)||Math.sign(this.travel?.p.z)||1)*33.65)
  return true
  }
+ // While defending, change player only when another one is clearly better
+ // placed, and not again straight away. The passes of the other side alone
+ // never take the controls from someone who is still in the play.
+ relieve(p,q,dt,seat=0){
+ const calm=(this.calm??=[]);calm[seat]=Math.max(0,(calm[seat]||0)-dt)
+ if(!q||p===q)return false
+ const gap=D(p,this.b)-D(q,this.b),behind=(this.b.x-p.x)*this.dir(1-p.side)>3
+ const change=!p.slot||p.block>.4||gap>13||!calm[seat]&&gap>(behind?3.5:6)
+ if(change)calm[seat]=1.1
+ return change
+ }
  minute(){return Math.floor((this.half-1)*45+45*this.elapsed/this.opts.seconds)}
  update(dt,m,run,press){
  if(this.interval||this.over)return
@@ -321,7 +332,7 @@ export class Match{
  this.time+=dt;this.elapsed+=dt;this.manual-=dt;this.guard-=dt
  this.stats[(this.owner||this.last).side].time+=dt
  let hunters=this.teams.map(team=>nearest(team,this.b))
- if(!this.humans&&this.manual<=0&&this.owner?.side===1&&D(this.active,this.b)>D(hunters[0],this.b)+2.25)this.active=hunters[0]
+ if(!this.humans&&this.manual<=0&&this.owner?.side===1&&this.relieve(this.active,hunters[0],dt))this.active=hunters[0]
  if(!this.humans&&!this.owner&&this.travel?.age>(this.travel?.land?2.36:1.65)&&this.manual<=0)this.active=hunters[0]
  organise(this,dt)
  organiseSupport(this)

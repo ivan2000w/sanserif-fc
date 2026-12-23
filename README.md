@@ -31,7 +31,7 @@ Relâche la touche sans direction pour servir le joueur qui fait l’appel corre
 
 Le gardien peut repousser une frappe puissante et le ballon peut toucher les montants. Au corner, le lob envoie un centre dans la surface. Appuie sur la touche de tir avant l’arrivée du ballon pour reprendre de la tête ou de volée.
 
-En solo, les buts de Sanserif sont revus au ralenti après la célébration. Une touche passe le ralenti, et **Réglages → Ralenti des buts** le désactive.
+Tous les buts sont revus au ralenti, derrière la frappe puis, pour ceux de Sanserif, derrière le filet. En ligne, le ralenti passe pendant la fin de la célébration, sans retarder le match. Une touche passe le ralenti, et **Réglages → Ralenti des buts** le désactive.
 
 ## Le onze des contes
 

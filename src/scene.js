@@ -71,7 +71,7 @@ export function view(root,people,roster){
  const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
  const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detailed,boots,small})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
- let netActive=false
+ let netActive=false,near=0
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
  function render(b,active,dt,zoom,labels,m){
  const pk=m.pk,weather=m.opts.weather||0,goal=m.restart?.type==='goal'
@@ -106,7 +106,7 @@ export function view(root,people,roster){
  let land=m.travel?.land;target.visible=!!land&&!m.owner&&!m.delay&&b.vy> -11
  if(land){target.position.set(land.x,.025,land.z);target.scale.setScalar(1+b.y*.28)}
  if(m.throwAim){target.visible=true;target.position.set(m.throwAim.x,.025,m.throwAim.z);target.scale.setScalar(1)}
- let mix=dt>1||still||render.celebration||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
+ let mix=dt>1||still||render.celebration||render.replayed||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
  let q=zoom*clamp(1.67/cam.aspect,1,1.55),narrow=cam.aspect<1
  if(hero){
   const lead=group.get(hero)
@@ -117,6 +117,8 @@ export function view(root,people,roster){
   cam.fov=narrow?38:34
   cam.position.set(cx+r*Math.sin(theta),1.21+1.43*wide-1.27*finish,cz+r*Math.cos(theta))
   cam.lookAt(cx,1.44-.49*wide+.37*finish,cz)
+ }else if(m.shot){
+  replayCamera(m.shot,b,narrow)
  }else if(pk){
  cam.fov=narrow?49:24;cam.position.set(narrow?25:30.9,2.14,-.42)
  cam.lookAt(52.5,-.26,0);cx=46;cz=0
@@ -129,20 +131,44 @@ export function view(root,people,roster){
  cam.lookAt(cx+dir*5,.94,cz+dir*.53)
  }else{
  cam.fov=narrow?50:27
- cam.position.set(cx*.69,19.1*q,cz*.88+48*q);cam.lookAt(cx,.82,cz-1.25)}
+ // Close enough to know the players. Move in further as play nears a goal.
+ near+=(smooth((Math.abs(b.x)-26)/17)-near)*(mix===1?1:1-Math.exp(-1.6*dt))
+ const k=q*(small?.75:.84)*(1-.14*near)
+ cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-1.25)}
  }
  squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival)
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
  bench(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
- lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero,m,goal);ren.render(scene,cam)
- render.half=m.half;render.celebration=!!hero
+ lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot,m,goal);ren.render(scene,cam)
+ render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot
  project.set(active.x,2.13,active.z).project(cam);if(project.z>1)project.y=5
  return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  }
+ // Replays keep the striker, the ball and the goal in one picture: first from
+ // behind the strike, then from behind the net.
+ function replayCamera({view,from,end},b,narrow){
+  const mouth=end*52.5,bx=b.x*end>53.6?end*53.6:b.x
+  if(view==='net'){
+   cam.fov=narrow?58:38
+   cam.position.set(end*56.9,2.75,from.z>0?-3.1:3.1)
+   cx=bx+(from.x-bx)*.35;cz=b.z+(from.z-b.z)*.35
+   cam.lookAt(cx,1.1+Math.min(b.y,4)*.3,cz)
+   return
+  }
+  const dx=from.x-mouth,dz=from.z,d=Math.hypot(dx,dz)||1,nx=dx/d,nz=dz/d
+  // Stay behind a long run-up as well.
+  const back=Math.max(9,(b.x-from.x)*nx+(b.z-from.z)*nz+8)
+  const limit=(v,k)=>clamp(v,-k,k)
+  const x=limit(from.x+nx*back-nz*1.8,56),z=limit(from.z+nz*back+nx*1.8,36)
+  cam.fov=narrow?56:36
+  cam.position.set(x,2.9,z)
+  cx=bx+(mouth-bx)*.3;cz=b.z*.7
+  cam.lookAt(cx,1+Math.min(b.y,5)*.35,cz)
+ }
  const marker=new T.Vector3()
  render.project=p=>{
- if(render.celebration)return
+ if(render.celebration||render.replayed)return
  marker.set(p.x,2.06,p.z).project(cam)
  if(Math.abs(marker.x)>.98||Math.abs(marker.y)>.95||marker.z>1)return
  return [(marker.x+1)*innerWidth/2,(1-marker.y)*innerHeight/2]

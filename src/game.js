@@ -521,10 +521,19 @@ function tick(t){
  pollPad()
  if(state==='game'){meter.update(match);let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
  if(!online.playing&&!match.pk){
-  if(opts.replay&&replay.ready(match)){replay.start(match);stadium.replay();ttl=0;goal=false}
+  if(opts.replay&&replay.ready(match)){replay.start(match);if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
   if(replay.playing){stadium.tick(dt);paintReplay(dt);requestAnimationFrame(tick);return}
  }
- if(online.playing)online.tick(t,dt,move(),sprinting(),down('KeyC'))
+ if(online.playing){
+  online.tick(t,dt,move(),sprinting(),down('KeyC'))
+  // The match itself never waits for a replay online.
+  if(replay.playing&&(state!=='game'||match.restart?.type!=='goal'))replay.stop()
+  if(opts.replay&&state==='game'){
+   if(replay.ready(match,true)){replay.start(match,true);if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
+   if(replay.playing){stadium.tick(dt);paintReplay(dt);requestAnimationFrame(tick);return}
+   replay.record(match,t/1000)
+  }
+ }
  else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),sprinting(),down('KeyC'))
  if(opts.replay&&!online.playing&&!match.pk)replay.record(match)
  stadium.tick(dt);paint(dt);if(!online.playing&&(match.interval||match.over))pause()}

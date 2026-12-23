@@ -111,7 +111,7 @@ export class SharedMatch extends Match{
    for(let h of team)h.manual-=dt
    if(team.length===1&&team[0].manual<=0&&this.owner&&this.owner.side!==side){
     let h=team[0],q=this.candidates(h)[0]
-    if(q&&dist(h.p,this.b)>dist(q,this.b)+2.3)h.p=q
+    if(q&&this.relieve(h.p,q,dt,side))h.p=q
    }
   }
   this.active=this.local
