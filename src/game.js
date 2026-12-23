@@ -15,6 +15,7 @@ import{view}from'./scene.js'
 import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance} from './cup.js'
 import {Replay} from './replay.js'
 import {best} from './report.js'
+import {COACH} from './bench.js'
 import {tales} from './tales.js'
 import {atmosphere} from './atmosphere.js'
 const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:1,zoom:1,weather:0,sound:1,voice:1,replay:1}
@@ -126,8 +127,8 @@ function profile(id){
  let options=[['goals','Buts'],['assists','Passes décisives'],['starts','Titularisations'],['clean','Clean sheets'],['mvp','Homme du match']]
  let left='<div class="listHead"><select aria-label="Trier les joueurs" id="sort">'+options.map(([k,v])=>'<option value="'+k+'" '+(k===orderMode?'selected':'')+'>'+v+'</option>').join('')+'</select><select aria-label="Filtrer par poste" id="filter">'+[['','Tous'],['GB','GB'],['DEF','Déf.'],['MIL','Mil.'],['ATT','Att.']].map(([k,v])=>'<option value="'+k+'" '+(k===filter?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="players">'+ordered.map(row).join('')+'</div>'
  const metrics=[['Sur la feuille',p.sheets],['Titularisations',p.starts],['Buts',p.goals],['Passes décisives',p.assists],['Clean sheets',p.clean],['Homme du match',p.mvp]]
- let mast='<div class="mast"><img src="'+portrait(p)+'" alt="'+p.full+'"><div class="bio"><small>'+roleName[p.role]+'</small><h2>'+p.full+'</h2><div class="number">N° '+num(p)+' &nbsp; · &nbsp; '+p.role+'</div></div></div>'
- let card='<div class="studioMast">'+mast+'<button id="view3d">Voir en 3D ↗</button></div>'+'<div class="slot"><span>Jeu &nbsp; · &nbsp; N° '+num(p)+' &nbsp; · &nbsp; '+(index<11?'Titulaire '+spotsOf(tactic.formation)[index].pos:'Réserve')+'</span><button id="choose">'+(sel>=0&&sel!==index?'Permuter':index<11?'Changer de poste':'Placer dans le onze')+'</button></div>'
+ let mast='<div class="mast"><img src="'+portrait(p)+'" alt="'+p.full+'"><div class="bio"><small>'+roleName[p.role]+(id===COACH?' &nbsp; · &nbsp; Coach':'')+'</small><h2>'+p.full+'</h2><div class="number">N° '+num(p)+' &nbsp; · &nbsp; '+p.role+'</div></div></div>'
+ let card='<div class="studioMast">'+mast+'<button id="view3d">Voir en 3D ↗</button></div>'+'<div class="slot"><span>Jeu &nbsp; · &nbsp; N° '+num(p)+' &nbsp; · &nbsp; '+(index<11?'Titulaire '+spotsOf(tactic.formation)[index].pos:id===COACH?'Coach au bord du terrain':'Sur le banc')+'</span><button id="choose">'+(sel>=0&&sel!==index?'Permuter':index<11?'Changer de poste':'Placer dans le onze')+'</button></div>'
  card+='<div class="metrics">'+metrics.map(([l,v])=>'<div><strong>'+v+'</strong><br>'+l+'</div>').join('')+'</div>'
  card+='<p class="mini">Cartons jaunes &nbsp; '+p.cards.split('/')[0]+' &nbsp; · &nbsp; Cartons rouges &nbsp; '+p.cards.split('/')[1]+'</p>'
  let note='Les matchs simulés ne modifient pas les statistiques de saison.'

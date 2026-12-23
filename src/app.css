@@ -276,3 +276,5 @@ body{-webkit-touch-callout:none;overscroll-behavior:none;-webkit-text-size-adjus
 #modal.prep .formation .avatar{width:clamp(41px,5.6vh,60px);height:clamp(41px,5.6vh,60px)}
 /* A tap leaves a hover behind, which would look like a selected player. */
 @media(hover:none){.guy:not(.on):hover span{background:#07152ae8;color:#fff}.poolrow button:hover{color:inherit}}
+/* On a phone held sideways, messages sit below the benches instead of over them. */
+@media(pointer:coarse) and (orientation:landscape){#hud #notice:not(.goal){top:26%}}
