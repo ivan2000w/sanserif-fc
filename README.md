@@ -37,6 +37,14 @@ En solo, les buts de Sanserif sont revus au ralenti après la célébration. Une
 
 L’équipe adverse aligne toujours Papa Ours, Le Lièvre, La Tortue, Humpty Dumpty, Petit Cochon, Grand Méchant Loup, Pain d’Épice, Chat Botté, Prince Grenouille, Chantecler et Père Noël, en solo, en coupe et en ligne. Les noms et numéros sont dans `src/tales.js`, les têtes dans `src/taleHeads.js`.
 
+## Commentaires et ambiance
+
+Un commentateur suit le match en français : occasions, arrêts, buts, séances de tirs au but et fins de match serrées. Il connaît les 32 joueurs et le onze des contes. Le public monte quand Sanserif approche du but, gronde, applaudit, tape des mains au corner et chante quand le jeu se calme.
+
+Le bouton **Commentaires** du menu pause coupe la voix. **Réglages → Commentaires** fait la même chose avant le match, et **Son du match** coupe tout. Les sons se chargent au premier match, après l’affichage du jeu. En ligne, chaque appareil garde son propre choix.
+
+La voix est inventée et les phrases sont originales. Les bruits de foule sont des enregistrements du domaine public. Les sources, les licences et la méthode pour ajouter une phrase sont dans [tools/commentary](tools/commentary/README.md).
+
 ## Musique de but
 
 Dans [Réglages](https://ivan2000w.github.io/sanserif-fc/#musique), choisis un fichier audio local, règle le début du refrain en secondes, puis clique sur **Écouter** et **Enregistrer**. Pour un morceau nommé « Pilé », le jeu propose 19,5 secondes. Ajuste ce repère selon ta version. Seul l’extrait reste dans ce navigateur. **Retirer** puis **Enregistrer** le supprime.

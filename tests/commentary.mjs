@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Match} from '../src/match.js'
+import {SharedMatch,packet,receive} from '../src/multiplayer.js'
+import {Commentator,level} from '../src/commentary.js'
+import {readPack} from '../src/atmosphere.js'
+import {setupPK,pick,advancePK} from '../src/penalties.js'
+const squad=JSON.parse(readFileSync('./src/roster.json'))
+const lines=JSON.parse(readFileSync('./tools/commentary/lines.json'))
+const seconds={}
+for(const file of ['foule','voix']){
+ const raw=readFileSync('./assets/'+file+'.bin'),pack=readPack(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length))
+ seconds[file]=pack
+ for(const name of pack.names){
+  const b=new Uint8Array(pack.bytes(name))
+  assert(b.length>400&&(b[0]===0x49||b[0]===0xff),'MP3 data: '+name)
+ }
+}
+const voix=seconds.voix,foule=seconds.foule
+// Every line, every player and every fairy-tale opponent has a recording.
+for(const [kind,list] of Object.entries(lines))list.forEach((_,i)=>assert(voix.has(kind+i),kind+i))
+for(const p of squad)assert(voix.has('g'+p.id)&&voix.has('n'+p.id),p.name)
+for(let i=0;i<11;i++)assert(voix.has('tg'+i)&&voix.has('tn'+i))
+for(const n of ['bed','roar0','ooh0','groan0','cheer0','swell0','clap0','chant0'])assert(foule.has(n),n)
+// The page may only be asked for sounds that exist.
+const source=readFileSync('./src/commentary.js','utf8')
+for(const [,kind] of source.matchAll(/say\(\[?'(\w+?)\d?'/g))assert(lines[kind],kind)
+
+let seed=9
+Math.random=()=>(seed=seed*16807%2147483647)/2147483647
+function booth(){
+ const said=[],cues=[]
+ let until=0,priority=0,clock=0
+ const voice={get busy(){return clock<until},has:k=>voix.has(k),count(kind){let n=0;while(voix.has(kind+n))n++;return n},
+  say(keys,p){
+   if(voice.busy&&p<=priority)return false
+   for(const k of keys)assert(voix.has(k),'missing '+k)
+   priority=p;until=clock+keys.length*2.5;said.push({keys,p,at:clock});return true
+  }}
+ const crowd={cue:n=>cues.push(n),mood(v){assert(v>=0&&v<=1)},pulse(){}}
+ const c=new Commentator(voice,crowd),tick=c.tick.bind(c)
+ c.tick=dt=>{clock+=dt;tick(dt)}
+ return {c,said,cues,cut(){until=0}}
+}
+const dt=1/60,heard=new Set()
+let goals=0
+for(let n=0;n<14;n++){
+ const b=booth(),m=new Match(squad,{seconds:90,skill:[.6,1,1.3][n%3],weather:n%3},t=>b.c.effect(t))
+ b.c.begin(m,{round:n%4===3?2:null})
+ // Sometimes the player lets the introduction finish before kicking off.
+ if(n%2)for(let i=0;i<400;i++)b.c.tick(dt)
+ let steps=0,last=[0,0]
+ while(!m.over&&steps++<60*900){
+  if(m.interval){m.second();b.cut()}
+  if(m.throwIn&&m.active===m.owner&&!m.throwIn.target)m.action('Space',[0,0],.5)
+  const own=m.owner===m.active&&m.owner?.slot
+  if(own){
+   const depth=m.b.x*m.dir(0)
+   if(depth>33)m.action('KeyX',[0,0],.6)
+   else if(steps%50===0||m.wait)m.action(steps%3?'Space':'KeyC',[0,0],.5)
+  }else if(steps%40===0)m.action('KeyX',[0,0],.5)
+  const before=b.said.length
+  m.update(dt,own?[m.dir(0),0]:[Math.sign(m.b.x-m.active.x)*.7,Math.sign(m.b.z-m.active.z)*.7],true,false)
+  b.c.tick(dt)
+  const now=m.stats.map(s=>s.goals)
+  for(const side of [0,1])if(now[side]>last[side]){
+   goals++
+   const {keys,p}=b.said.at(-1)
+   assert(b.said.length>before&&p===level.goal,'a goal is always called')
+   if(m.last.side!==side)assert(side?keys[0].startsWith('own'):!keys.some(k=>/^g\d/.test(k)))
+   else assert(side?keys[0]==='tg'+m.last.slot:keys[1]==='g'+m.last.id,'the right scorer')
+   assert(b.cues.includes(side?'groan':'roar'))
+  }
+  last=now
+ }
+ assert(m.over)
+ const end=b.said.at(-1).keys[0],[x,y]=last
+ assert(x>y?/^(win|champion)/.test(end):x<y?/^loss/.test(end):/^draw/.test(end),end)
+ assert(b.said.filter(s=>/^half(Up|Down|Level)/.test(s.keys[0])).length===1)
+ for(const s of b.said)for(const k of s.keys)heard.add(k.replace(/\d+$/,''))
+ // Lively, without talking over the whole match.
+ const rate=b.said.length/(b.said.at(-1).at/60)
+ assert(rate>5&&rate<26,'lines a minute: '+rate)
+}
+assert(goals>8)
+for(const kind of ['intro','introRain','introFinal','kick','second','shot','danger','saveThem','steal','lost','corner','calm','goal','g','n','tn'])assert(heard.has(kind),'never heard: '+kind)
+
+// A guest hears the goal from the frames alone, with the same scorer.
+{
+ const setup={seconds:90,skill:1,weather:0}
+ const host=new SharedMatch(squad,setup,()=>{},[0,1]),guest=new SharedMatch(squad,setup,()=>{},[0,1]),b=booth()
+ b.c.begin(guest)
+ const send=()=>assert(receive(guest,JSON.parse(JSON.stringify(packet(host))),1))
+ send();b.c.tick(dt)
+ for(const [side,p] of [[0,host.p[8]],[1,host.p[16]]]){
+  host.delay=0;host.restart=null;host.owner=null;host.last=p;host.travel={kind:'shot',p,age:.5}
+  Object.assign(host.b,{x:host.dir(side)*53,z:0,y:1,vx:0,vz:0,vy:0})
+  host.outOfPlay(host.dir(side)*52,0)
+  assert.equal(host.stats[side].goals,1)
+  for(let i=0;i<900;i++)b.c.tick(dt)
+  send();b.c.tick(dt)
+  assert(b.said.at(-1).keys.includes(side?'tg5':'g'+p.id))
+ }
+}
+// Penalties: every result is called for the right side.
+for(let n=0;n<10;n++){
+ const b=booth(),m=new Match(squad,{seconds:90,skill:1,weather:0},t=>b.c.effect(t))
+ setupPK(m);b.c.begin(m)
+ let guard=0
+ while(!m.over&&guard++<90*400){
+  if(m.pk.stage==='aim'&&guard%90===0)pick(m,n%3-1,n%2===1,.5)
+  const stage=m.pk.stage,turn=m.pk.turn
+  advancePK(m,dt);b.c.tick(dt)
+  if(stage==='kick'&&m.pk.stage==='result'){
+   const want=turn%2?m.pk.win?'pkConceded':'pkSave':m.pk.win?'pkGoal':'pkMiss'
+   assert(b.said.some(s=>s.keys[0].startsWith(want)))
+  }
+ }
+ assert(m.over&&/^(win|loss)/.test(b.said.at(-1).keys[0]))
+}
+console.log('Commentary checks passed')
