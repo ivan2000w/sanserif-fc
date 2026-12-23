@@ -65,7 +65,7 @@ class Shell{
  }
 }
 
-const NAVY=0x142a55,DEEP=0x0c1a36,GOLD=0xe2b85f,CONCRETE=0x9fa5ab,STEP=0xc9ccce,STEEL=0x59636e,PALE=0xe8eef2,ROOF=0x3c4a60
+const NAVY=0x142a55,DEEP=0x0c1a36,GOLD=0xe2b85f,CONCRETE=0x6d747d,STEP=0xa3a8ad,STEEL=0x59636e,PALE=0xe8eef2,ROOF=0x3c4a60
 export const tiers=[
  {rows:18,d:2.4,y:2.15,run:.78,rise:.44},
  {rows:16,d:15.4,y:13.7,run:.78,rise:.58}
@@ -82,7 +82,7 @@ export function bowl({tex,dusk,crowd,maps}){
  }
  const plain=material(null)
  const seatmap=tex(256,64,c=>{
-  c.fillStyle='#8f959b';c.fillRect(0,0,256,64)
+  c.fillStyle='#5d646d';c.fillRect(0,0,256,64)
   for(let i=0;i<4;i++){
    c.fillStyle='#16305f';c.beginPath();c.roundRect(i*64+5,4,54,60,[14,14,0,0]);c.fill()
    c.fillStyle='#2c539433';c.fillRect(i*64+11,10,42,20)
