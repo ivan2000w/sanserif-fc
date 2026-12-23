@@ -2,10 +2,10 @@ import {throwArms} from './throwPose.js'
 import outfield from './outfield.sfc'
 import distance from './distance.sfc'
 import weiss from './weiss.sfc'
-import weissCurls from './weiss-curls.sfc'
+import weissHair from './weiss-hair.sfc'
 import weissSkin from './weiss-skin.webp'
 import eye from './eye.webp'
-import strands from './strands.webp'
+import weissRelief from './weiss-relief.webp'
 import meshes from './heads.sfc'
 import bodyData from './body.sfc'
 import {readRig,createBody} from './rig.js'
@@ -21,7 +21,7 @@ import * as T from 'three'
 
 const rig=readRig(bodyData),details=readDetails(outfield,weiss),distant=readDetails(distance)
 // Players rebuilt from their portrait. Others keep the painted sculpts.
-const likenesses={13:{skin:weissSkin,curls:weissCurls,eye,strands}}
+const likenesses={13:{skin:weissSkin,relief:weissRelief,hair:weissHair,eye}}
 const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62]
 function animate(b,m){
  const {a,gait,lean,twist,bank,run,slide,dive,impact,ready,gaze}=m
