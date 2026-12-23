@@ -4,6 +4,9 @@ import {resetPress,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
 import {strength,shotSpeed,passSpeed} from './power.js'
 import {cadence} from './motion.js'
+import {setCorner,holdCorner,cornerTarget} from './corner.js'
+import {rebound,parry,firstTime,finish} from './rebound.js'
+import {rivals} from './cup.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 export const formation=[[-49,0],[-30,-23],[-34,-8],[-34,8],[-30,23],[-16,-8],[-16,8],[1,-22],[3,0],[1,22],[12,0]]
 export const positions=['GB','DG','DC','DC','DD','MDC','MDC','AG','MOC','AD','BU']
@@ -11,10 +14,10 @@ function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&D(p,q)<best){best=D(p,q);out=q}return out}
 export class Match{
  constructor(squad,opts,fx){
- this.celebrations=choices;this.opts=opts;this.fx=fx;this.squad=squad
+ this.rival=opts.rival||rivals.rouges;this.marks=new Map();this.celebrations=choices;this.opts=opts;this.fx=fx;this.squad=squad
  this.p=[];this.b={x:0,y:.2,z:0,vx:0,vz:0,vy:0};this.half=1;this.elapsed=0;this.stats=[0,1].map(()=>({goals:0,passes:0,tries:0,shots:0,steals:0,time:0}));this.log=[]
  for(let i=0;i<22;i++){let slot=i%11,side=+(i>10),q={slot,side,slide:0,dive:0,phase:i,ang:0,kick:0,tired:0,block:0}
- if(side)Object.assign(q,{name:'Rouges',id:i+6,no:[1,2,3,4,5,6,8,11,10,7,9][slot]})
+ if(side)Object.assign(q,{name:this.rival.name.slice(4),id:i+6,no:[1,2,3,4,5,6,8,11,10,7,9][slot]})
  this.p.push(q)}
  this.lineup();this.teams=[this.p.slice(0,11),this.p.slice(11)];this.start(0)
  }
@@ -22,23 +25,31 @@ export class Match{
  dir(side){return (side?-1:1)*(this.half===2?-1:1)}
  attackingSide(x){return Math.sign(x)===this.dir(0)?0:1}
  start(side){
- this.support=null
+ this.support=null;this.corner=null;this.setup=null
  resetPress(this)
  this.throwIn=null;this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
- for(let p of this.p){delete p.throwPhase;let [x,z]=formation[p.slot],dir=this.dir(p.side)
- Object.assign(p,{x:dir*(p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
+ for(let p of this.p){delete p.throwPhase;delete p.volley;let [x,z]=formation[p.slot],dir=this.dir(p.side)
+ Object.assign(p,{x:dir*(!p.slot?-50.5:p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
  if(p.slot===8&&p.side===side){p.x=-5*dir;p.z=3*dir}}
  this.teams[1-side][8].z=4*this.dir(side);this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24*this.dir(side);this.follow();this.b.x=this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
  }
+ // Per-player events for the man of the match. Substitutes keep their own.
+ mark(p,key){
+ const id=p.side*100+p.id,row=this.marks.get(id)||{side:p.side,id:p.id,name:p.name,goals:0,assists:0,shots:0,steals:0,saves:0,passes:0}
+ row[key]++;this.marks.set(id,row)
+ }
  claim(p){let q=this.owner
+ this.corner=null
  clearCalls(this)
  const previous=(q||this.travel?.p)
  const turnover=previous&&previous.side!==p.side
  if(turnover)this.counterTime=2.65
  for(const player of this.p)delete player.challengeAt
  this.pressPlan=null
- if(this.travel&&this.travel.kind==='pass'&&this.travel.p.side===p.side&&this.travel.p!==p)this.stats[p.side].passes++
- if(q&&q.side!==p.side){this.stats[p.side].steals++;q.block=.72;this.fx("tackle")}
+ if(this.travel&&this.travel.kind==='pass'&&this.travel.p.side===p.side&&this.travel.p!==p){
+ this.stats[p.side].passes++;this.mark(this.travel.p,'passes');this.setup={from:this.travel.p,to:p}
+ }else if(p!==this.setup?.to)this.setup=null
+ if(q&&q.side!==p.side){this.stats[p.side].steals++;this.mark(p,'steals');q.block=.72;this.fx("tackle")}
  if(!p.slot)p.ang=this.dir(p.side)*Math.PI/2;this.owner=p;this.last=p;this.time=0;this.travel=null;this.guard=turnover ? .56 : .43;this.manual=0
  if(!p.side)this.active=p;else this.active=nearest(this.teams[0],p)
  }
@@ -50,6 +61,7 @@ export class Match{
  }
  passTarget(p,move,through=false){
  let best=-1e8,out,dir=this.dir(p.side),[ux,uz]=move,aim=!!(ux||uz)
+ if(this.corner?.p===p&&through===2)return cornerTarget(this,move)
  if(!aim){
   const call=this.teams[p.side].find(t=>t.call===(through?2:1))
   if(call)return call
@@ -93,7 +105,7 @@ export class Match{
  x=range(target.x+target.vx*dt*.68+(through?dir*(2+6*q):0),-50,50);z=range(target.z+target.vz*dt*.65,-32,32)
  speed=passSpeed(range(length(x-b.x,z-b.z)*.55+12,14,31),q);if(through)vy=1.6+2.6*q
  }else{
- s.shots++;x=dir*52.6;let far=Math.abs(x-b.x)
+ s.shots++;this.mark(p,'shots');x=dir*52.6;let far=Math.abs(x-b.x)
  z=(Math.abs(move[1])>.29?Math.sign(move[1])*2.82:(p.z>0?-1:1)*(1+Math.random()*1.85))+(Math.random()-.5)*Math.max(.45,(far-13)*.2)
  speed=shotSpeed(q);let flight=length(x-b.x,z-b.z)/speed
  vy=Math.min(9,4.9*flight+Math.min(5,(.42+q*1.4+Math.random()*.26)/flight))
@@ -114,6 +126,7 @@ export class Match{
  // Keep the requesting runner moving beyond the line after a through ball.
  const lead=through===true&&target?.call===2?{x,z}:null
  clearCalls(this)
+ if(this.corner)this.corner.taken=true
  this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null}
  if(!p.side&&kind==='pass')this.active=target
  }
@@ -131,13 +144,15 @@ export class Match{
  this.wait=false;let a=this.active,p=this.owner
  if(p&&!p.side){
  if(key==='KeyX'&&p.slot!==0)this.fire('shot',null,m,false,power)
- else this.fire('pass',this.passTarget(p,m,key==='KeyC'||key==='KeyV'),m,key==='KeyV'?2:key==='KeyC',power)
+ else this.fire('pass',this.passTarget(p,m,key==='KeyV'?2:key==='KeyC'),m,key==='KeyV'?2:key==='KeyC',power)
  }else if(key==='Space'){
  let best=nearest(this.teams[0],this.b)
  this.active=best===a?nearest(this.teams[0],this.b,a):best;this.manual=1.8
  }else if(key==='KeyV'&&a.block<=0){
  let [dx,dz]=(m[0]||m[1])?unit(...m):unit(this.b.x-a.x,this.b.z-a.z)
  a.vx=dx*10.9;a.vz=dz*10.9;a.ang=Math.atan2(dx,dz);a.slide=.57;a.block=.84
+ }else if(key==='KeyX'&&firstTime(this,a,m)){
+ return
  }else if(key==='KeyX'&&a.block<=0){
  a.kick=1;let [dx,dz]=unit(this.b.x-a.x,this.b.z-a.z)
  a.vx=dx*11;a.vz=dz*11
@@ -165,6 +180,13 @@ export class Match{
  walk(p,x,z,speed,dt){this.move(p,x-p.x,z-p.z,Math.min(speed,length(p.x-x,p.z-z)*3.2),dt)}
  bot(p,dt,hunter){
  let b=this.b,o=this.owner,dir=this.dir(p.side),g=p.side?this.opts.skill:1,attack=(o||this.last).side===p.side
+ if(p===o&&this.corner?.p===p){
+ if(this.time>1.35){
+ const target=cornerTarget(this,[0,0])
+ target.volley={until:this.elapsed+2.4,move:[0,0]}
+ this.fire('pass',target,[0,0],2,.35+Math.random()*.3)
+ }
+ return}
  if(p===o){
  if(!p.slot){if(this.time>(p.side?.85:2.2))this.fire('pass',this.passTarget(p,[0,0]));return}
  let rim=52.5-p.x*dir,enemy=nearest(this.teams[1-p.side],p)
@@ -185,9 +207,11 @@ export class Match{
  if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<18)dest=range(b.z+b.vz*(threat-1.8)/Math.abs(b.vx),-3.45,3.45)
  if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<6&&Math.abs(dest-p.z)>.32){p.dive=dir*Math.sign(dest-p.z)*Math.min(1,(6-threat)*.25)}
  this.walk(p,near&&!this.travel?b.x:dir*(-51+range(threat*.06,0,4)),near&&!this.travel?b.z:dest,4.35*g,dt);p.ang=dir*Math.PI*.5;return}
+ if(this.corner&&holdCorner(this,p,dt))return
  if(!attack&&defend(this,p,dt))return
  if(!o&&(this.travel?.target===p||attack&&p===hunter&&!this.travel?.target)){
- this.walk(p,b.x+b.vx*.18,b.z+b.vz*.18,8.1*g,dt);return}
+ const land=this.travel?.target===p&&this.travel.land
+ this.walk(p,land?land.x:b.x+b.vx*.18,land?land.z:b.z+b.vz*.18,8.1*g,dt);return}
  if(!attack){
  // Collapse towards the ball and keep a central route to goal covered.
  const depth=dir*b.x,back=p.slot<5,mid=p.slot===5||p.slot===6
@@ -220,8 +244,10 @@ export class Match{
  let t=this.teams[side],p=type==='clear'?t[0]:nearest(t,{x,z})
  this.owner=null;this.travel=null;this.claim(p);p.x=x;p.z=z;p.ang=Math.atan2(this.dir(side)*1.3,-z*.17);p.vx=p.vz=0
  if(type==='throw'){setThrow(this,p,x,z);return}
+ const corner=type!=='clear'&&Math.abs(x)>51
+ if(corner)setCorner(this,p,side,x,z)
  for(let q of this.teams[1-side])if(D(q,p)<5)q.x=range(q.x-this.dir(side)*6,-49,49)
- this.follow();this.guard=1;this.wait=!side;this.restartName=type==='clear'?'Relance du gardien':Math.abs(x)>51?'Corner':'Touche'
+ this.follow();this.guard=1;this.wait=!side;this.restartName=type==='clear'?'Relance du gardien':corner?'Corner':'Touche'
  }
  ball(dt){
  let b=this.b,o=this.owner,t=this.travel
@@ -237,6 +263,7 @@ export class Match{
  t.age+=dt
  b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;b.vy-=9.81*dt
  if(b.y<.205){b.y=.205;b.vy=Math.abs(b.vy)*.34;if(b.vy<.65)b.vy=0}
+ if(rebound(this,x0,z0))return
  let drag=Math.exp(-dt*(b.y>.21?.08:.5))
  b.vx*=drag;b.vz*=drag
  if(Math.abs(b.x)<=52.5&&Math.abs(b.z)<=34){
@@ -246,9 +273,14 @@ export class Match{
  if(t.kind==='shot'&&t.p.side===p.side&&t.age<1.45)continue
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
  let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):1.28
- if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?1.25:2.08)){best=p;d=D(p,b)}
+ if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:1.25):2.08)){best=p;d=D(p,b)}
  }
- if(best){if(t.kind==='shot'&&!best.slot){best.dive=0;this.fx('save','Arrêt du gardien')}this.claim(best);this.follow();return}
+ if(best){const height=b.y
+ if(t.kind==='shot'&&!best.slot){
+ this.mark(best,'saves')
+ if(parry(this,best))return
+ best.dive=0;this.fx('save','Arrêt du gardien')}
+ this.claim(best);this.follow();finish(this,best,height);return}
  }}
  if(t.kind==='throw'&&!t.entered){
   if(Math.abs(b.z)>34&&t.age<.3)return
@@ -265,8 +297,11 @@ export class Match{
  }
  const side=this.attackingSide(exit.x)
  if(Math.abs(exit.z)<3.66&&b.y<2.44&&this.travel?.kind!=='throw'){
- let who=this.last.side===side?this.last.name:'C.S.C.'
- this.stats[side].goals++;this.log.push([side,this.minute(),who]);this.stop((side?'But des Rouges':'BUT !  '+who),1-side,0,0,'goal')
+ const own=this.last.side!==side,who=own?'C.S.C.':this.last.name
+ const helper=!own&&this.setup?.to===this.last?this.setup.from:null
+ if(!own)this.mark(this.last,'goals')
+ if(helper)this.mark(helper,'assists')
+ this.stats[side].goals++;this.log.push([side,this.minute(),who,helper?.name]);this.stop((side?'But des '+this.rival.name.slice(4):'BUT !  '+who),1-side,0,0,'goal')
  }else if(this.last.side===side)this.stop('Six mètres',1-side,Math.sign(b.x)*47,0,'clear')
  else this.stop('Corner',side,Math.sign(exit.x)*51.85,(Math.sign(exit.z)||Math.sign(this.travel?.p.z)||1)*33.65)
  return true
@@ -277,7 +312,7 @@ export class Match{
  if(this.delay){this.delay-=dt;if(this.delay<=0){this.delay=0;this.resumePlay()}return}
  if(this.throwIn){updateThrow(this,dt,m,run);return}
  recoverThrow(this,dt)
- if(this.wait){if(!this.active.slot||!m[0]&&!m[1])return;this.wait=false}
+ if(this.wait){if(this.corner||!this.active.slot||!m[0]&&!m[1])return;this.wait=false}
  this.time+=dt;this.elapsed+=dt;this.manual-=dt;this.guard-=dt
  this.stats[(this.owner||this.last).side].time+=dt
  let hunters=this.teams.map(team=>nearest(team,this.b))

@@ -18,7 +18,7 @@ export function scoreboards(scene,tex,basic,make,box){
  let previous=''
  return (match,goal,cam)=>{
   const [a,b]=match.stats.map(s=>s.goals)
-  const value=[a,b,goal,match.half].join('/')
+  const value=[a,b,goal,match.half,match.rival?.short].join('/')
   boards.forEach(g=>g.visible=Math.abs(g.position.x-cam.position.x)>15)
   if(value===previous)return
   previous=value
@@ -30,7 +30,7 @@ export function scoreboards(scene,tex,basic,make,box){
   c.fillStyle='#f5f5f2';c.font='900 168px Arial'
   c.fillText(goal?'B U T !':a+' – '+b,512,236,814)
   if(!goal){
-   c.font='bold 79px Arial';c.fillText('SFC',161,210);c.fillText('ROU',863,210)
+   c.font='bold 79px Arial';c.fillText('SFC',161,210);c.fillText(match.rival?.short||'ROU',863,210)
   }
   c.fillStyle='#f1c978';c.font='bold 40px Arial'
   c.fillText(goal?a+'   –   '+b:match.half===1?'1ʳᵉ MI-TEMPS':'2ᵉ MI-TEMPS',512,314)

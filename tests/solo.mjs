@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Match} from '../src/match.js'
+import {SharedMatch,packet,receive,sides} from '../src/multiplayer.js'
+import {setupPK,pick,advancePK} from '../src/penalties.js'
+import {rebound,parry} from '../src/rebound.js'
+import {rounds,rivals,readCup,cupSettings,finalScore,won,advance} from '../src/cup.js'
+import {Replay} from '../src/replay.js'
+import {best} from '../src/report.js'
+const squad=JSON.parse(readFileSync('./src/roster.json'))
+const solo=(opts={},fx=()=>{})=>new Match(squad,{seconds:90,skill:1,...opts},fx)
+const dt=1/90
+const seeded=(run,seed=7)=>{const real=Math.random;Math.random=()=>(seed=seed*16807%2147483647)/2147483647;try{run()}finally{Math.random=real}}
+
+// Woodwork: both posts, the bar, and clean goals, at both ends.
+for(const end of [-1,1]){
+ const shot=(z,y)=>{
+  const m=solo()
+  m.owner=null;m.last=m.p[10];m.travel={kind:'shot',p:m.last,age:.5}
+  Object.assign(m.b,{x:end*52.6,y,z,vx:end*25,vz:0,vy:0})
+  return [rebound(m,end*52.3,z),m]
+ }
+ for(const [z,y] of [[3.66,1],[-3.66,1],[0,2.44]]){
+  const [hit,m]=shot(z,y)
+  assert(hit&&m.b.vx*end<0&&Math.abs(m.b.x)<52.5&&m.travel.kind==='rebound')
+ }
+ for(const [z,y] of [[0,1],[3.2,1],[5,1],[0,3.2]])assert(!shot(z,y)[0])
+}
+// A parry never turns into an own goal: follow it until it is claimed or out.
+seeded(()=>{
+ let count=0,corners=0
+ for(let i=0;i<3000;i++){
+  const m=solo(),keeper=m.p[11]
+  for(const p of m.p)if(p!==keeper)p.block=9
+  m.owner=null;m.last=m.p[10]
+  m.travel={kind:'shot',p:m.last,age:.5}
+  const z=(Math.random()-.5)*7
+  Object.assign(keeper,{x:51.2,z:z+(Math.random()-.5)*2})
+  Object.assign(m.b,{x:50+Math.random()*2.3,y:Math.random()*2,z,vx:33,vz:0,vy:0})
+  if(!parry(m,keeper))continue
+  count++
+  keeper.block=9
+  for(let j=0;j<200&&!m.delay;j++)m.ball(dt)
+  assert.equal(m.stats[0].goals+m.stats[1].goals,0)
+  if(m.restart?.side===0&&Math.abs(m.restart.x)>51)corners++
+ }
+ assert(count>300&&corners>count*.2)
+})
+
+// Corners: positions, delivery and a first-time finish, for each side and end.
+seeded(()=>{
+ for(const half of [1,2])for(const side of [0,1])for(const flag of [-1,1]){
+  let headed=0
+  for(let n=0;n<12;n++){
+   const m=solo();m.half=half
+   const end=m.dir(side)
+   m.last=m.teams[1-side][0];m.stop('Corner',side,end*51.85,flag*33.65);m.delay=0;m.resumePlay()
+   assert.equal(m.owner.side,side);assert.equal(m.corner.p,m.owner);assert.equal(m.restartName,'Corner')
+   assert(m.teams[side].filter(p=>end*p.x>38&&Math.abs(p.z)<8).length>=4)
+   for(const p of m.p)assert(Math.abs(p.x)<=52.5&&Math.abs(p.z)<=34,[half,side,flag,p.side,p.slot,p.x,p.z].join())
+   if(side===0){
+    // Steering while aiming must not walk the taker off the pitch.
+    for(let i=0;i<60;i++)m.update(dt,[end,0],false,false)
+    assert(m.wait&&m.owner===m.corner.p)
+    m.action('KeyV',[0,0],.5)
+    assert(m.travel.land&&m.active===m.travel.target)
+    m.action('KeyX',[0,1])
+    assert(m.active.volley)
+   }
+   const shots=m.stats[side].shots
+   for(let i=0;i<420&&!m.delay;i++)m.update(dt,[0,0],false,false)
+   assert(!m.corner||m.delay,'corner released')
+   if(m.stats[side].shots>shots)headed++
+  }
+  assert(headed>=2,[half,side,flag,headed].join())
+ }
+})
+// Guests see an online corner without any new packet fields.
+{
+ const host=new SharedMatch(squad,{seconds:45,skill:1},()=>{},sides(false,2)),guest=new SharedMatch(squad,{seconds:45,skill:1},()=>{},sides(false,2))
+ host.last=host.teams[1][0];host.stop('Corner',0,51.85,33.65);host.delay=0;host.resumePlay()
+ host.humans[0].move=[1,0]
+ for(let i=0;i<60;i++)host.onlineUpdate(dt)
+ assert(host.wait&&host.corner)
+ assert(receive(guest,JSON.parse(JSON.stringify(packet(host))),1))
+ host.control(0,'KeyV',[0,0],.5);assert(host.travel.land&&!host.wait)
+}
+
+// Assists, scorer and man of the match.
+{
+ const m=solo(),[a,b]=[m.p[8],m.p[10]]
+ m.owner=null;m.claim(a);m.fire('pass',b);m.claim(b)
+ m.owner=null;m.last=b;m.travel={kind:'shot',p:b,age:.2}
+ Object.assign(m.b,{x:52.62,y:.3,z:0,vx:0,vy:0,vz:0});m.ball(.01)
+ assert.deepEqual(m.log[0].slice(2),[b.name,a.name])
+ assert.equal(best(m).id,b.id);assert(best(m).text.startsWith('1 but'))
+}
+
+// Cup: results, storage and difficulty.
+{
+ let cup=readCup(null)
+ assert.deepEqual(rounds.map((_,round)=>cupSettings({round},{skill:1}).skill),[.9,1,1.1])
+ assert.equal(advance({...cup,round:1,results:[{goals:[1,0],pens:null}]},{goals:[0,1],pens:null}).cup.round,0)
+ for(const [i,score] of [{goals:[2,1],pens:null},{goals:[1,1],pens:[5,4]},{goals:[3,0],pens:null}].entries()){
+  const next=advance(cup,score);cup=readCup(JSON.stringify(next.cup))
+  assert.deepEqual(cup,next.cup);assert.equal(next.state,i===2?'champion':'through')
+ }
+ assert.equal(cup.titles,1);assert.equal(cup.round,0)
+ for(const bad of ['','{}','{"round":9,"results":[]}','{"round":1,"results":[{}]}','[1]','{"round":1,"results":[null]}'])assert.equal(readCup(bad).round,0)
+}
+// A drawn match goes to penalties and keeps both scores.
+seeded(()=>{
+ for(let n=0;n<20;n++){
+  const m=solo({rival:rivals.blancs});m.stats.forEach(s=>s.goals=2);m.over=true;m.half=2
+  setupPK(m);assert(!m.over)
+  for(let i=0;i<40000&&!m.over;i++){if(m.pk.stage==='aim')pick(m,Math.floor(Math.random()*3)-1,false,.6);advancePK(m,1/60)}
+  const s=finalScore(m)
+  assert(m.over);assert.deepEqual(s.goals,[2,2]);assert.notEqual(s.pens[0],s.pens[1]);assert.equal(won(s),s.pens[0]>s.pens[1])
+ }
+})
+// The replay restores the live match exactly and ends by itself.
+{
+ const m=solo(),r=new Replay();m.wait=false
+ for(let i=0;i<120;i++){m.update(1/60,[1,0],true,false);r.record(m)}
+ m.owner=null;m.last=m.p[10];m.travel={kind:'shot',p:m.last,age:.2}
+ Object.assign(m.b,{x:52.62,y:.3,z:0,vx:0,vy:0,vz:0});m.delay=0;m.ball(.01)
+ m.delay=.05
+ assert(r.ready(m));r.start(m)
+ const state=()=>JSON.stringify([m.p.map(p=>[p.x,p.z,p.ang,p.phase,p.kick]),m.b,m.delay,m.elapsed])
+ const before=state();let frames=0,moved=new Set()
+ while(r.playing&&frames++<2000){r.step(m,1/60,(scene,who)=>{moved.add(m.b.x.toFixed(1));assert.equal(who,m.p[10]);assert.equal(scene.wait,false)});assert.equal(state(),before)}
+ assert(frames>60&&frames<480&&moved.size>4);assert(!r.ready(m))
+}
+console.log('Woodwork, parries, corners, first-time finishes, cup, shoot-out scores and goal replay passed.')

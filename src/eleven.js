@@ -11,6 +11,7 @@ import {heads,readDetails} from './head.js'
 import {coast,embrace} from './group.js'
 import {pose,stride} from './motion.js'
 import {printKit} from './kit.js'
+import {rivals} from './cup.js'
 import * as T from 'three'
 
 const rig=readRig(bodyData),details=readDetails(outfield,weiss),distant=readDetails(distance)
@@ -63,7 +64,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   scene.add(model.body)
   return {...model,map,shadow:flat(.85,.59,.012,dark)}
  })
- let clock=0
+ let clock=0,colours=rivals.rouges
  function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
@@ -73,7 +74,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   // Keep the detailed club players off the generic opposition.
   const k=club?id:15+(i%11)
   const look=looks[k],{skin,height:ht,width}=look
-  const shirt=!p.slot?(side?0xf9b421:0x037e76):side?0xc82137:0x142442
+  const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:0x142442
   const identity=[k,club,no,shirt,!!crest?.naturalWidth].join('-')
   // Use the same full sculpt in close-ups, with hysteresis near the switch.
   const wide=!!camera&&Math.hypot(camera.x-x,camera.y-1.6,camera.z-z)>(v.wide?12:15)
@@ -89,9 +90,9 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    v.key=identity
    body.scale.set(build,ht,.986+.61*(width-1))
    const trim=side?0xfff3d6:0xf2f4f8
-   v.paint([0xffffff,skin,shirt,p.slot&&side?0xefeee6:shirt,p.slot&&side?0xb9182a:shirt,
+   v.paint([0xffffff,skin,shirt,p.slot&&side?colours.shorts:shirt,p.slot&&side?colours.socks:shirt,
     trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],details.has(k))
-   printKit(v.map.image.getContext('2d'),shirt,club&&roster[k],no,crest)
+   printKit(v.map.image.getContext('2d'),shirt,club&&roster[k],no,crest,colours)
    v.map.needsUpdate=true
   }
   const m=pose(player,v,dt,clock,ball,p===owner,p)
@@ -120,7 +121,8 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   if(throwing!==undefined)throwArms(bones,throwing)
   v.shadow.position.set(px,.012,pz)
  }
- return (team,duel,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null)=>{
+ return (team,duel,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges)=>{
+  colours=rival
   clock+=Math.min(dt,.1)
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
