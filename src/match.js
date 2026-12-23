@@ -8,6 +8,7 @@ import {setCorner,holdCorner,cornerTarget} from './corner.js'
 import {rebound,parry,firstTime,finish} from './rebound.js'
 import {rivals} from './cup.js'
 import {tales} from './tales.js'
+import {trait,wild,pace,fallen,express,longClear} from './character.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 export const formation=[[-49,0],[-30,-23],[-34,-8],[-34,8],[-30,23],[-16,-8],[-16,8],[1,-22],[3,0],[1,22],[12,0]]
 export const positions=['GB','DG','DC','DC','DD','MDC','MDC','AG','MOC','AD','BU']
@@ -29,7 +30,7 @@ export class Match{
  this.support=null;this.corner=null;this.setup=null
  resetPress(this)
  this.throwIn=null;this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
- for(let p of this.p){delete p.throwPhase;delete p.volley;let [x,z]=formation[p.slot],dir=this.dir(p.side)
+ for(let p of this.p){delete p.throwPhase;delete p.volley;p.fall=0;p.feint=null;let [x,z]=formation[p.slot],dir=this.dir(p.side)
  Object.assign(p,{x:dir*(!p.slot?-50.5:p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
  if(p.slot===8&&p.side===side){p.x=-5*dir;p.z=3*dir}}
  this.teams[1-side][8].z=4*this.dir(side);this.owner=null;this.active=this.p[10];this.claim(this.teams[side][10]);this.owner.z=.24*this.dir(side);this.follow();this.b.x=this.b.z=0;this.guard=.65;this.wait=!side;this.restartName=''
@@ -51,7 +52,7 @@ export class Match{
  this.stats[p.side].passes++;this.mark(this.travel.p,'passes');this.setup={from:this.travel.p,to:p}
  }else if(p!==this.setup?.to)this.setup=null
  if(q&&q.side!==p.side){this.stats[p.side].steals++;this.mark(p,'steals');q.block=.72;this.fx("tackle")}
- if(!p.slot)p.ang=this.dir(p.side)*Math.PI/2;this.owner=p;this.last=p;this.time=0;this.travel=null;this.guard=turnover ? .56 : .43;this.manual=0
+ if(!p.slot)p.ang=this.dir(p.side)*Math.PI/2;this.owner=p;this.last=p;this.time=0;this.touch=(this.touch||0)+1;this.travel=null;this.guard=turnover ? .56 : .43;this.manual=0
  if(!p.side)this.active=p;else this.active=nearest(this.teams[0],p)
  }
  follow(){
@@ -178,9 +179,10 @@ export class Match{
  }
  p.phase+=dt*cadence(vel);p.kick=Math.max(0,p.kick-dt*2.85);p.block=Math.max(0,p.block-dt)
  }
- walk(p,x,z,speed,dt){this.move(p,x-p.x,z-p.z,Math.min(speed,length(p.x-x,p.z-z)*3.2),dt)}
+ walk(p,x,z,speed,dt){this.move(p,x-p.x,z-p.z,Math.min(speed*pace(this,p),length(p.x-x,p.z-z)*3.2),dt)}
  bot(p,dt,hunter){
  let b=this.b,o=this.owner,dir=this.dir(p.side),g=p.side?this.opts.skill:1,attack=(o||this.last).side===p.side
+ if(p!==o&&fallen(this,p,dt))return
  if(p===o&&this.corner?.p===p){
  if(this.time>1.35){
  const target=cornerTarget(this,[0,0])
@@ -189,13 +191,14 @@ export class Match{
  }
  return}
  if(p===o){
- if(!p.slot){if(this.time>(p.side?.85:2.2))this.fire('pass',this.passTarget(p,[0,0]));return}
+ if(!p.slot){if(this.time>(p.side?.85:2.2)&&!(p.tale&&wild(this)&&longClear(this,p)))this.fire('pass',this.passTarget(p,[0,0]));return}
+ if(p.tale&&wild(this)&&express(this,p,dt))return
  let rim=52.5-p.x*dir,enemy=nearest(this.teams[1-p.side],p)
  if(this.time>.24&&rim<18&&Math.abs(p.z)<13){this.fire('shot');return}
  const pressure=D(enemy,p)
  const facing=(enemy.x-p.x)*dir>0
  const release=pressure<3.25 ? (facing ? .39 : .52) : pressure<6.3 ? .76 : 2.6
- if(this.time>release/g||rim<2){
+ if(this.time>release/g||rim<2||p.tale&&wild(this)){
   const target=this.outlet(p)
   this.fire('pass',target);return
  }
@@ -239,6 +242,7 @@ export class Match{
  }
  resumePlay(){
  this.support=null
+ for(const p of this.p){p.fall=0;p.feint=null}
  resetPress(this)
  let {side,x,z,type}=this.restart;this.restart=null
  if(type==='goal'){this.start(side);return}
@@ -274,7 +278,7 @@ export class Match{
  if(t.kind==='shot'&&t.p.side===p.side&&t.age<1.45)continue
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
  let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):1.28
- if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:1.25):2.08)){best=p;d=D(p,b)}
+ if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):2.08)){best=p;d=D(p,b)}
  }
  if(best){const height=b.y
  if(t.kind==='shot'&&!best.slot){

@@ -1,3 +1,4 @@
+import {trait,missed} from './character.js'
 // Distances are in metres. Only the match host assigns defensive runs.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -116,19 +117,20 @@ export function defend(m,p,dt){
 // A standing challenge must reach the ball. Shielding with the body works,
 // and a mistimed challenge costs the defender a recovery step.
 export function challenge(m,p){
- const o=m.owner,b=m.b
+ const o=m.owner,b=m.b,{shield}=trait(m,o)
  if(!p.slot)return distance(o,p)<1.69
- if(controlled(m,p))return distance(o,p)<1.46
+ if(controlled(m,p))return distance(o,p)<1.46-shield
  const d=distance(o,p),ball=distance(b,p)
- const level=pace(m,p.side)
+ const level=pace(m,p.side),reach=trait(m,p).tackle-shield
  if(p.challengeAt!==undefined){
   if(m.elapsed<p.challengeAt)return false
   delete p.challengeAt
-  if(d<1.8&&ball<1.13+.13*level&&ball<d+.18)return true
+  if(d<1.8+reach&&ball<1.13+.13*level+reach&&ball<d+.18)return true
   p.block=.26
+  missed(m,p)
   return false
  }
- if(d>2.12||ball>1.58||p.kick>.25)return false
+ if(d>2.12+reach||ball>1.58+reach||p.kick>.25)return false
  const facing=((b.x-p.x)*Math.sin(p.ang)+(b.z-p.z)*Math.cos(p.ang))/Math.max(.01,ball)
  if(facing<.14||ball>d+.18)return false
  p.kick=.88

@@ -37,6 +37,8 @@ En solo, les buts de Sanserif sont revus au ralenti après la célébration. Une
 
 L’équipe adverse aligne toujours Papa Ours, Le Lièvre, La Tortue, Humpty Dumpty, Petit Cochon, Grand Méchant Loup, Pain d’Épice, Chat Botté, Prince Grenouille, Chantecler et Père Noël, en solo, en coupe et en ligne. Les noms et numéros sont dans `src/tales.js`, les têtes dans `src/taleHeads.js`.
 
+Contre l’ordinateur, chaque personnage a sa façon de jouer, décrite dans **Commandes** et réglée dans `src/character.js` : Le Lièvre court plus vite, Humpty Dumpty tombe quand il rate son tacle, Chat Botté dribble puis centre, Prince Grenouille lobe la défense. Si un ami dirige l’équipe adverse, tout le monde court à la même vitesse.
+
 ## Le coach et le banc
 
 Adonis dirige l’équipe depuis la ligne de touche, en pull noir avec son brassard orange. Il suit le ballon, donne des consignes et fête les buts. Les autres joueurs de Sanserif qui ne sont pas dans le onze sont assis sur les deux bancs, avec leur visage. Ils se lèvent et sortent du banc quand Sanserif marque. Un changement dans **Effectif** se voit aussi sur le banc. Si tu places Adonis dans le onze, il joue et quitte la ligne de touche. Le code est dans `src/bench.js`.

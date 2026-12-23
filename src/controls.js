@@ -1,3 +1,5 @@
+import {tales} from './tales.js'
+import {traits} from './character.js'
 const rows=[
  ['Se déplacer et viser','Flèches · ZQSD / WASD','Stick gauche','Stick gauche'],
  ['Sprinter','Maj','R2','RT'],
@@ -29,7 +31,9 @@ export const guideHTML=`
  <div id="testpad" aria-live="polite"></div></div>
  <p class="mini">Sur écran tactile, joue en paysage avec le joystick et les boutons. En vue TV, les bleus attaquent à droite en première mi-temps, puis à gauche après la pause. Les rouges font l’inverse. En vue terrain, attaque vers le haut. Pour viser un tir, oriente ton déplacement vers le côté choisi.</p>
  <p class="mini">Tirs au but en solo · Sélectionne une cible à l’écran ou vise et valide avec Espace, ✕ ou A. Sans direction, tu vises le centre. Le gardien choisit gauche, centre ou droite.</p>
- <p class="mini">En ligne · Le numéro J1, J2, J3 ou J4 indique qui contrôle chaque joueur. Quand ton coéquipier a le ballon, démarque-toi. Espace change de joueur sans prendre celui d’un ami. Les gardiens se placent automatiquement. Règles simplifiées sans fautes ni hors-jeu.</p></div>`
+ <p class="mini">En ligne · Le numéro J1, J2, J3 ou J4 indique qui contrôle chaque joueur. Quand ton coéquipier a le ballon, démarque-toi. Espace change de joueur sans prendre celui d’un ami. Les gardiens se placent automatiquement. Règles simplifiées sans fautes ni hors-jeu.</p></div>
+ <h3>Le onze des contes</h3><p class="mini">Contre l’ordinateur, chaque adversaire a sa façon de jouer.</p>
+ <div class="castGrid">${tales.map(t=>'<div><img alt="" src="portraits/'+t.key+'.webp"><div><strong>'+t.name+'</strong><span>'+traits[t.key].note+'</span></div></div>').join('')}</div>`
 
 export function controller(){
  let pad

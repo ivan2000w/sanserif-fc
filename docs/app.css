@@ -237,3 +237,9 @@ body{-webkit-touch-callout:none;overscroll-behavior:none;-webkit-text-size-adjus
 .touchGrid span{display:block}.touchGrid{line-height:1.4}
 /* On a phone held sideways, messages sit below the benches instead of over them. */
 @media(pointer:coarse) and (orientation:landscape){#hud #notice:not(.goal){top:26%}}
+
+.guide h3{font:900 20px/1.2 var(--face);margin:26px 0 4px}
+.castGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:12px}
+.castGrid>div{display:flex;align-items:center;gap:11px;background:#20314b;border-radius:8px;padding:8px 11px}
+.castGrid img{width:46px;height:46px;border-radius:50%;background:#33405a;flex:none;object-fit:cover}
+.castGrid strong{display:block;font:700 14px Arial}.castGrid span{display:block;color:#c5d3ea;font-size:12.5px;line-height:1.35;margin-top:3px}
