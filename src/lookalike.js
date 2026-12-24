@@ -1,5 +1,4 @@
-import {faceSkin,hairLight} from './flesh.js'
-import {growStrands} from './strands.js'
+import {portrait} from './portrait.js'
 import * as T from 'three'
 
 // Close-up head of a player, built from one file in tetes/. The file holds the
@@ -183,7 +182,7 @@ export function growHair(pack){
 }
 
 // Fill a material slot once its image has been decoded.
-function paint(mat,slot,source){
+export function paint(mat,slot,source){
  if(typeof Image==='undefined')return
  const map=new T.Texture(),image=new Image()
  if(slot==='map')map.colorSpace=T.SRGBColorSpace
@@ -199,6 +198,7 @@ const glasses=[]
 
 // `faces` lists the triangles every head shares, `irises` the eye pictures.
 export function lookalike({faces,irises},pack){
+ if(pack.fine)return portrait(pack)
  const head=new T.Group(),raw=pack.block('face')
  const whole=mesh(points(raw,0,raw.length/6,.0001),shorts(faces,0,faces.length/2))
  const face=subset(whole,0,FACE,wrap,true)
@@ -211,10 +211,6 @@ export function lookalike({faces,irises},pack){
  whole.dispose()
  const add=(g,m,shadow,name='')=>{const o=new T.Mesh(g,m);o.castShadow=shadow;o.name=name;head.add(o)}
  const flesh=new T.MeshStandardMaterial({color:0xffffff,roughness:.56,bumpScale:1.4,side:T.DoubleSide})
- // Brings the painted face to the tone of the neck and arms.
- if(pack.painted){const to=linear(pack.skin),from=linear(pack.painted);flesh.color.setRGB(...to.map((v,i)=>v/from[i]))}
- // Players marked fine have hair of strands and skin that light enters.
- if(pack.fine){flesh.roughness=.6;faceSkin(flesh)}
  paint(flesh,'map',pack.block('skin'));paint(flesh,'bumpMap',pack.block('relief'))
  add(face,flesh,true)
  // The sculpted eyeballs face inwards.
@@ -231,8 +227,7 @@ export function lookalike({faces,irises},pack){
  }
  // Tightly coiled hair scatters light, so it gets no shine at all.
  const strands={vertexColors:true,side:T.DoubleSide}
- if(pack.fine)add(growStrands(pack),hairLight(new T.MeshStandardMaterial({...strands,roughness:.9}),pack.gloss>.9?.25:1),true,'hair')
- else add(growHair(pack),pack.gloss>.9?new T.MeshLambertMaterial(strands):new T.MeshStandardMaterial({...strands,roughness:pack.gloss}),true,'hair')
+ add(growHair(pack),pack.gloss>.9?new T.MeshLambertMaterial(strands):new T.MeshStandardMaterial({...strands,roughness:pack.gloss}),true,'hair')
  const [m,corners]=pack.extra
  if(m){
   const bytes=pack.block('extra'),tones=bytes.subarray(2*corners+6*m,2*corners+9*m)

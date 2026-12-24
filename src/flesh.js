@@ -26,14 +26,27 @@ export const scatter=on=>eachSun(`{
   float edge=1.-pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
   reflectedLight.directDiffuse+=${on}*soft*sunLight*diffuseColor.rgb*RECIPROCAL_PI*(.55+.45*edge);
   vec3 h=normalize(sunDir+normalize(vViewPosition));float nh=max(0.,dot(normal,h));
-  reflectedLight.directSpecular+=${on}*sunLight*max(0.,d)*(.035*pow(nh,14.)+.03*pow(nh,60.));
+  reflectedLight.directSpecular+=${on}*smoothstep(.01,.12,diffuseColor.g)*sunLight*max(0.,d)*(.035*pow(nh,14.)+.03*pow(nh,60.));
  }`)
 // Strands shine in bands across the hair, one white and one in its own colour,
 // and let some light through from behind.
-export function hairLight(material,gloss=1){
+// `ribbons` are split into fine hairs that end one after the other.
+const split=`
+if(vCard.x<1.5){
+ float a=(vCard.x*.5+.5)*8.+.55*sin(vCard.y*8.+vCard.z*50.),n=floor(a),h=fract(sin(n*12.9898+vCard.z*78.233)*43758.5453),w=fwidth(a);
+ float thick=mix(.50,.16,vCard.y*vCard.y)*(.7+.5*h)*step(vCard.y,.55+.5*h);
+ float cover=clamp((thick-abs(fract(a)-.5))/max(w,.05)+.5,0.,1.);
+ diffuseColor.a=mix(cover,min(1.,thick*2.4),smoothstep(.5,1.2,w));
+ diffuseColor.rgb*=mix(.55+.9*h,1.,smoothstep(.6,1.4,w));
+}
+`
+export function hairLight(material,gloss=1,ribbons=false){
  material.onBeforeCompile=shader=>{
+  if(ribbons)shader.vertexShader='attribute vec3 card;varying vec3 vCard;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCard=card;')
+  if(ribbons)shader.fragmentShader='varying vec3 vCard;\n'+shader.fragmentShader
   shader.vertexShader='attribute vec3 along;varying vec3 vAlong;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAlong=normalize(normalMatrix*along);')
   shader.fragmentShader='varying vec3 vAlong;\n'+shader.fragmentShader
+   .replace('#include <alphatest_fragment>',(ribbons?split:'')+'#include <alphatest_fragment>')
    .replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;float faceDirection=1.;')
    .replace('#include <lights_fragment_end>',eachSun(`{
    vec3 eye=normalize(vViewPosition),h=normalize(sunDir+eye),t=normalize(vAlong);
@@ -46,7 +59,7 @@ export function hairLight(material,gloss=1){
    reflectedLight.directDiffuse+=sunLight*diffuseColor.rgb*.25*pow(max(0.,dot(-sunDir,eye)),4.);
   }`))
  }
- material.customProgramCacheKey=()=>'hair'+gloss.toFixed(2)
+ material.customProgramCacheKey=()=>'hair'+gloss.toFixed(2)+ribbons
  return material
 }
 // Skin of the head: pores, softer light, a drier forehead and shinier nose.
