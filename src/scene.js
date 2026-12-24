@@ -5,6 +5,7 @@ import {buildTeam,rig,farRig,newHead,neckline,boots} from './eleven.js'
 import {deadBall} from './deadball.js'
 import {touchline} from './bench.js'
 import {perform,writeBones} from './acting.js'
+import {backdrop} from './backdrop.js'
 import * as T from 'three'
 const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 export function view(root,people,roster){
@@ -70,7 +71,9 @@ export function view(root,people,roster){
   p.add(rim);rim.position.z=.0002
  }
 
+ const before=new Set(scene.children)
  const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
+ const players=new Set(scene.children.filter(o=>!before.has(o))),present=backdrop({scene,tex,hemi,sun})
  // Fetch the detailed heads of the starting eleven before the first close-up.
  if(!small)setTimeout(()=>newHead.prepare(people.filter(p=>!p.side&&!p.tale).map(p=>p.id)),2500)
  const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small,perform,writeBones})
@@ -166,7 +169,9 @@ export function view(root,people,roster){
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
  bench(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
- lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing);ren.render(scene,cam)
+ lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing)
+ if(m.film?.set>=0)present(ren,cam,m.film.set,m.rival,players,dt)
+ else ren.render(scene,cam)
  render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot||!!m.film;render.free=!!m.free
  project.set(active.x,2.13,active.z).project(cam);if(project.z>1)project.y=5
  return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
