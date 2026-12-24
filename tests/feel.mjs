@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
 import {SharedMatch,sides} from '../src/multiplayer.js'
-import {gait,jog,sprint,meet,ease,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser} from '../src/feel.js'
+import {gait,jog,sprint,meet,ease,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser,reaction} from '../src/feel.js'
 import {Coach,lessons,keyName} from '../src/coach.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
 const solo=(skill=1)=>new Match(squad,{seconds:900,skill,fouls:0},()=>{})
@@ -169,3 +169,20 @@ console.log('Verified that goalkeepers get room and find a team-mate.')
  }
 }
 console.log('Verified that a restart online never waits for ever.')
+{
+ // The player who presses does not stop a pass right at the boot.
+ let cut=0
+ for(let i=0;i<60;i++){
+  const m=solo(.84);stage(m)
+  const p=m.teams[0][8],mate=m.teams[0][10],foe=m.teams[1][5],d=m.dir(0)
+  Object.assign(p,{x:0,z:0});Object.assign(mate,{x:3*d,z:12});Object.assign(foe,{x:1.25*d,z:-.35})
+  m.claim(p);p.ang=Math.PI/2*d;m.follow();m.settle=null;m.guard=1
+  m.action('Space',[.25*d,.97],0,.45);assert.equal(m.travel.target,mate)
+  for(let n=0;n<20&&!m.owner;n++)m.ball(dt)
+  if(m.owner?.side)cut++
+ }
+ assert(cut<6,cut+' of 60 stopped at the boot')
+ const m=solo(1),t={kind:'pass',p:m.teams[0][8],age:.1}
+ assert(reaction(m,t,m.teams[1][5])<1);assert.equal(reaction(m,{...t,age:.3},m.teams[1][5]),1);assert.equal(reaction(m,t,m.teams[0][5]),1)
+}
+console.log('Verified that a pass under pressure leaves the boot.')
