@@ -272,6 +272,26 @@ for(const angle of [0,1.4]){
  }
  if(angle)assert(moved>500)
 }
+// No edge of the kit may stretch far in a sprint, a slide or with the arms up:
+// that is what a torn shirt or a web under the arm looks like.
+for(const mesh of [rig,farRig]){
+ const model=createBody(mesh),{position:at}=model.body.geometry.attributes,edges=model.body.geometry.index.array
+ for(const [name,set] of Object.entries({
+  knees:b=>{b[8].rotation.x=-1.25;b[14].rotation.x=.55},
+  arms:b=>{b[5].rotation.z=-2.4;b[11].rotation.z=2.4}
+ })){
+  model.bones.forEach(b=>b.rotation.set(0,0,0));set(model.bones)
+  model.body.updateMatrixWorld(true);model.body.skeleton.update()
+  const posed=Array.from({length:at.count},(_,i)=>model.body.applyBoneTransform(i,new Vector3().fromBufferAttribute(at,i)))
+  let worst=0
+  for(let t=0;t<edges.length;t+=3)for(let e=0;e<3;e++){
+   const i=edges[t+e],j=edges[t+(e+1)%3]
+   worst=Math.max(worst,posed[i].distanceTo(posed[j])-new Vector3().fromBufferAttribute(at,i).distanceTo(new Vector3().fromBufferAttribute(at,j)))
+  }
+  console.log((mesh===rig?'Close':'Distant')+' body, '+name+' up: longest stretch '+(worst*100).toFixed(1)+' cm.')
+  assert(worst<.12,name+' '+worst)
+ }
+}
 const {bowl,outside,FRONT}=await import('../src/bowl.js')
 assert(outside(0,0)<0&&outside(FRONT[0]+20,0)>0)
 {

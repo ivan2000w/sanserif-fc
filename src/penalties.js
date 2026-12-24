@@ -1,4 +1,5 @@
 import {strength} from './power.js'
+import {begin,tick,SHOT,DIVE} from './acts.js'
 // Five rounds, followed by paired sudden death attempts.
 export function setupPK(m){
  // A shoot-out after a draw keeps the score of the match itself.
@@ -12,7 +13,7 @@ export function setupPK(m){
 const order=(team,n)=>{const list=[...team].reverse().filter(p=>!p.off);return list[n%list.length]}
 function place(m){
  let d=m.pk,side=d.turn%2
- for(const p of m.p)delete p.skill
+ for(const p of m.p){delete p.skill;delete p.act}
  d.stage='aim';d.net=0;d.time=0;d.kicker=order(m.teams[side],Math.floor(d.turn/2));d.keeper=m.teams[1-side][0]
  m.active=side?d.keeper:d.kicker;m.owner=null;m.last=d.kicker;m.wait=false
  Object.assign(d.kicker,{x:38.9,z:-.79,ang:1.30,vx:0,vz:0,kick:0,dive:0})
@@ -31,10 +32,11 @@ export function pick(m,dir,high,power){
 export function advancePK(m,dt){
  let d=m.pk,b=m.b,s=d.kicker,k=d.keeper,side=d.turn%2
  if(d.stage==='aim')return
+ tick(s,dt);tick(k,dt)
  d.time+=dt
  if(d.stage==='run'){
  let t=Math.min(1,d.time/.62);s.x=38.9+2.07*t;s.z=-.79+.67*t;s.vx=3.4;s.phase+=dt*10;s.ang=1.3+t*.22
- if(t>=1){d.time=0;d.stage='kick';s.vx=0;s.kick=1;b.vx=11/d.flight;b.vz=d.target/d.flight;m.fx('shot')}
+ if(t>=1){d.time=0;d.stage='kick';s.vx=0;s.kick=1;begin(s,SHOT);if(d.jump)begin(k,DIVE,d.jump,+d.high);b.vx=11/d.flight;b.vz=d.target/d.flight;m.fx('shot')}
  return
  }
  s.kick=Math.max(0,s.kick-2.25*dt)
