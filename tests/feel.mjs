@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
 import {SharedMatch,sides} from '../src/multiplayer.js'
-import {gait,jog,sprint,meet,ease,keeperSpot,blocked} from '../src/feel.js'
+import {gait,jog,sprint,meet,ease,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch} from '../src/feel.js'
 import {Coach,lessons,keyName} from '../src/coach.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
 const solo=(skill=1)=>new Match(squad,{seconds:900,skill,fouls:0},()=>{})
@@ -85,4 +85,35 @@ for(const online of [false,true])for(const key of ['Space','KeyC','KeyV']){
  assert.equal(new Coach(store).finished,true);assert.equal(new Coach({read:()=>['x'],write(){}}).finished,false)
  for(const device of ['keys','touch','ps','xbox'])for(const l of lessons)assert(keyName(device,l.key))
 }
-console.log('Verified walking, first-time passes, receiving, pass and defender choice, easier levels and lessons.')
+{
+ // Some duels leave the ball loose, and it stays playable near the duel.
+ let loose=0
+ for(let i=0;i<300;i++){
+  const m=solo();stage(m)
+  const p=m.teams[1][4],o=m.teams[0][8]
+  Object.assign(o,{x:0,z:0});Object.assign(p,{x:1,z:0});m.claim(o);m.follow()
+  if(!pokeLoose(m,p,o,true))continue
+  loose++
+  assert.equal(m.owner,null);assert.equal(m.stats[1].steals,1);assert.equal(m.last,p);assert(o.block>=.5)
+  const speed=Math.hypot(m.b.vx,m.b.vz);assert(speed>=8&&speed<=12)
+ }
+ assert(loose>100&&loose<200)
+ const m=solo();m.opts.loose=0
+ for(let i=0;i<50;i++)assert.equal(pokeLoose(m,m.teams[1][4],m.teams[0][8],true),false)
+ // Goalkeepers never lose it this way.
+ delete m.opts.loose
+ for(let i=0;i<50;i++)assert.equal(pokeLoose(m,m.teams[1][4],m.teams[0][0],true),false)
+}
+{
+ // A soft pass is controlled at once, a hard one runs on and then settles.
+ const m=solo();stage(m)
+ const p=m.teams[0][8];Object.assign(p,{x:0,z:0});m.claim(p)
+ firstTouch(m,p,14,.2);assert.equal(p.heavy,0)
+ firstTouch(m,p,32,.2);assert(p.heavy>.25)
+ for(let i=0;i<120;i++)m.walk(p,0,0,0,dt)
+ assert.equal(p.heavy,0)
+ assert(stroll(1,7)<3&&stroll(20,7)===7)
+ // The same touch keeps its rhythm.
+ assert.equal(tempo(m,p),tempo(m,p))
+}
+console.log('Verified walking, first-time passes, receiving, loose balls, first touch, pass and defender choice, easier levels and lessons.')

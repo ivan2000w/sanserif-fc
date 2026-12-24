@@ -84,7 +84,7 @@ export function defend(m,p,dt){
  const d=distance(p,b),burst=counter ? .37 : 0
  if(p===first){
   // Left behind on a counter, a visitor may go to ground.
-  if(o&&p.tale&&wild(m)&&enabled(m)&&!p.card&&d>1.5&&d<3&&!p.block&&m.guard<=0&&(o.x-p.x)*dir>.9&&o.vx*dir>5&&Math.random()<dt*(trait(m,p).hunt?3.4:1.1)){
+  if(o&&p.tale&&wild(m)&&enabled(m)&&!p.card&&d>1.5&&d<3&&!p.block&&m.guard<=0&&(o.x-p.x)*dir>.9&&o.vx*dir>5&&Math.random()<dt*(trait(m,p).hunt?1.3:.45)){
    const dx=b.x+o.vx*.2-p.x,dz=b.z+o.vz*.2-p.z,l=Math.hypot(dx,dz)||1
    Object.assign(p,{vx:dx*10.9/l,vz:dz*10.9/l,ang:Math.atan2(dx,dz),slide:.57,block:.84})
    return true

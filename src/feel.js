@@ -85,3 +85,38 @@ export function shotAim(m,p,[x,z]){
 // Across the goal line: near his post when the ball is close, nearer the
 // middle for a long shot, so that both corners stay in reach.
 export const keeperSpot=(z,threat)=>clamp(z*(.39-.21*clamp((threat-7)/13,0,1)),-3.15,3.15)
+
+// Rhythm. Nobody plays every ball in half a second: how long this touch
+// lasts differs from one to the next.
+export function tempo(m,p){
+ if(p.rhythm?.touch!==m.touch)p.rhythm={touch:m.touch,k:1.15+Math.random()*.65}
+ // After winning the ball the first idea is the quick one.
+ return m.counterTime>0?1:p.rhythm.k
+}
+// Holding a position: walk when it is close, run when it is far.
+export const stroll=(gap,speed)=>min(speed,1.1+gap*1.15)
+
+// A duel often leaves the ball loose, a sliding tackle most of all.
+export function pokeLoose(m,p,o,slide){
+ if(m.opts.loose===0||!p.slot||!o.slot||Math.random()>(slide?.5:.22))return false
+ const a=Math.atan2(m.b.x-p.x,m.b.z-p.z)+(Math.random()-.5)*1.3,v=slide?8+Math.random()*4:4.5+Math.random()*3
+ m.stats[p.side].steals++;m.mark(p,'steals')
+ delete o.skill
+ for(const q of m.p)delete q.challengeAt
+ o.block=max(o.block,.55);m.owner=null;m.last=p;m.pressPlan=null;m.setup=null
+ Object.assign(m.b,{vx:Math.sin(a)*v,vz:Math.cos(a)*v,vy:slide?1.4:.6})
+ m.travel={kind:'loose',p,age:0,target:null,through:false,lead:null,land:null}
+ m.fx('tackle')
+ return true
+}
+// A hard or high ball gets away a little before it is under control. The
+// player keeps it, but a defender close by can reach it.
+export function firstTouch(m,p,speed,height){
+ const hard=clamp((speed-19)/14,0,1)+(height>.7?.35:0)
+ p.heavy=p.slot&&m.travel?.kind!=='throw'?hard*(.35+Math.random()*.65):0
+}
+// How far the ball runs in front of the feet, beyond a normal touch.
+export function push(p,v){
+ const run=clamp((v-7.4)/1.85,0,1),swing=.5+.5*Math.sin(p.phase*2-.58)
+ return run*.42*swing+(p.heavy||0)*.75
+}

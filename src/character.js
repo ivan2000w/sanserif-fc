@@ -1,4 +1,5 @@
 import {startSkill} from './skills.js'
+import {tempo} from './feel.js'
 // How each fairy-tale opponent plays. Only computer players of the visiting
 // side use this: when a friend controls that side everyone runs the same.
 // pace     running speed, 1 is a Sanserif player
@@ -108,7 +109,7 @@ export function express(m,p,dt){
   if(startSkill(m,p,t.trick==='stepover'?[0,0]:[0,side],t.trick==='roulette'))return true
  }
  // Carry the ball for longer than a team-mate would.
- const patience=(pressure<3.25?.5:pressure<6.3?.95:2.6)*t.hold/(m.opts.skill||1)
+ const patience=(pressure<3.25?.5:pressure<6.3?.95:2.6)*t.hold*tempo(m,p)/(m.opts.skill||1)
  if(m.time<patience&&rim>2){
   const near=pressure<6&&ahead,steer=near?(p.z>=enemy.z?5:-5):0
   const line=t.cross>.6&&wide>9&&rim>14?p.z:p.z*.83
