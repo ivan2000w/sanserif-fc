@@ -16,7 +16,7 @@ import {tales} from './tales.js'
 import {trait,wild,pace,fallen,express,longClear} from './character.js'
 import {formations,readTactic} from './formations.js'
 import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFree,release,guess,foulDelay} from './fouls.js'
-import {makeRoom} from './bodies.js'
+import {makeRoom,jostle} from './bodies.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP} from './acts.js'
 import {gait,meet,drive,facing,arrive,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
@@ -529,10 +529,7 @@ export class Match{
  else this.move(p,...m,gait(m,run)*pace(this,p),dt)
  }else this.bot(p,dt,hunters[p.side])
  }
- for(let i=0;i<22;i++)for(let j=0;j<i;j++){
- let a=this.p[i],b=this.p[j],d=D(a,b)
- if(d<.85&&d>.0001){let f=(.85-d)/d*.5,x=(a.x-b.x)*f,z=(a.z-b.z)*f;a.x+=x;a.z+=z;b.x-=x;b.z-=z}}
- makeRoom(this,dt)
+ jostle(this,dt);makeRoom(this,dt)
  this.ball(dt)
  whistle(this);flag(this)
  if(timeUp(this)){

@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
-import {begin,SLIDE,TRIP} from '../src/acts.js'
-import {gap,lying,makeRoom,trunk} from '../src/bodies.js'
+import {begin,SLIDE,TRIP,STUMBLE} from '../src/acts.js'
+import {gap,jostle,lying,makeRoom,trunk} from '../src/bodies.js'
 import {whistle} from '../src/fouls.js'
 const squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url))),dt=1/90,{hypot,PI}=Math
 const make=()=>{const m=new Match(squad,{seconds:600,skill:1,loose:0,fouls:0},()=>{});for(const p of m.p){p.x=-45+p.slot*2;p.z=p.side?-30:-26};m.wait=false;m.bot=()=>{};m.relieve=()=>false;return m}
@@ -32,4 +32,23 @@ assert(worst<.15,'nobody jumps: '+worst)
 {const m=make(),[a,b]=[m.p[3],m.p[14]];Object.assign(a,{x:52,z:33.9,ang:0});Object.assign(b,{x:52.2,z:33.8,ang:0});begin(b,TRIP,1,1);b.act.t=1
  const far=m.p[7],at=[far.x,far.z];for(let i=0;i<60;i++)makeRoom(m,dt)
  assert.deepEqual([far.x,far.z],at);for(const p of [a,b])assert(p.x<=52.38&&p.z<=33.94)}
+
+// Running into somebody: no speed is made up, nobody ends up inside the other,
+// a walk past costs nothing and only a hard knock makes a player stumble.
+for(const fast of [2,8.5]){
+ const m=make(),[a,b]=[m.teams[0][7],m.teams[1][6]];m.owner=null
+ Object.assign(a,{x:0,z:0,ang:PI/2,vx:fast,vz:0});Object.assign(b,{x:.8,z:.1,ang:-PI/2,vx:0,vz:0})
+ let least=9,step=0
+ for(let i=0;i<90;i++){
+  a.x+=a.vx*dt;b.x+=b.vx*dt;a.z+=a.vz*dt;b.z+=b.vz*dt
+  const at=[a.x,b.x];jostle(m,dt);least=Math.min(least,hypot(a.x-b.x,a.z-b.z));step=Math.max(step,Math.abs(a.x-at[0]),Math.abs(b.x-at[1]))
+ }
+ assert(b.vx>fast*.35&&b.vx<fast*.7&&a.vx>0&&a.vx<fast*.6,'speed is shared: '+a.vx+' '+b.vx)
+ assert(Math.abs(a.vx+b.vx-fast)<1e-6,'and none is made up');assert(least>.45,'bodies stay apart: '+least);assert(step<.05)
+ assert.equal([a,b].some(p=>p.act?.k===STUMBLE),fast>5)
+}
+// The player on the ball stands firmer, and more so while shielding it.
+{const push=setup=>{const m=make(),[a,b]=[m.teams[0][7],m.teams[1][6]];m.owner=null;Object.assign(a,{x:0,z:0,ang:0,vx:4,vz:0});Object.assign(b,{x:.5,z:0,ang:0,vx:0,vz:0});setup(m,b);jostle(m,dt);return b.vx}
+ const free=push(()=>{}),own=push((m,b)=>{m.owner=b}),held=push((m,b)=>{m.owner=b;b.shield=true})
+ assert(free>own&&own>held&&held>0)}
 console.log('Bodies passed')
