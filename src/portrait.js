@@ -2,7 +2,7 @@
 // shaped after the real player, with painted skin, the middle lines of all
 // curls and the root of every short hair. No photo is used.
 import {faceSkin,hairLight} from './flesh.js'
-import {linear,paint} from './lookalike.js'
+import {growHair,linear,paint,worn} from './lookalike.js'
 import * as T from 'three'
 const {PI,cos,sin}=Math,UNIT=5e-6
 const solid=(bytes,[count,corners],uvs)=>{
@@ -31,12 +31,13 @@ function smooth(g){
 
 // Curls are ribbons that wind around their middle line. The shader splits each
 // one into fine hairs. Beard, brows and lashes are single thin hairs.
-const RIBBONS=4
+// `groups` lists [curls, width, ribbons per curl, thinning] in the order of the
+// file. Less thinning keeps the ends of long hair full.
 export function growCurls(pack){
- const [lots,K,wisps]=pack.guides,{hairs}=pack,lines=pack.block('guides'),roots=pack.block('hairs')
- const short=hairs.reduce((s,n)=>s+n,0),vertices=lots*RIBBONS*K*2+short*6
+ const [lots,K,wisps]=pack.guides,{hairs}=pack,shade=pack.shade??.3,groups=pack.groups||[[lots-wisps,1,4],[wisps,.55,4]],lines=pack.block('guides'),roots=pack.block('hairs')
+ const short=hairs.reduce((s,n)=>s+n,0),ribbons=groups.reduce((s,[n,,m])=>s+n*m,0),vertices=ribbons*K*2+short*6
  const pos=new Float32Array(3*vertices),nor=new Float32Array(3*vertices),color=new Float32Array(3*vertices),along=new Float32Array(3*vertices),card=new Float32Array(3*vertices)
- const index=new Uint32Array(lots*RIBBONS*(K-1)*6+short*12)
+ const index=new Uint32Array(ribbons*(K-1)*6+short*12)
  let count=0,corner=0,seed=1305
  const random=()=>((seed=seed*16807%2147483647)/2147483647)
  const vec=()=>new T.Vector3(),c=vec(),a=vec(),w=vec(),d=vec(),u=vec(),middle=new T.Vector3(0,.012,-.004)
@@ -49,17 +50,17 @@ export function growCurls(pack){
  const [base,tip,beard,brow]=[pack.hair,pack.tip,pack.beard,pack.brow].map(linear)
  let view=new DataView(lines.buffer,lines.byteOffset,lines.length)
  const line=[...Array(K)].map(()=>({p:vec(),n:vec(),u:vec()}))
- for(let i=0;i<lots;i++){
+ let i=0
+ for(const [n,thin,RIBBONS,thinning=1] of groups)for(const last=i+n;i<last;i++){
   line.forEach(({p,n},j)=>{
    const at=9*(i*K+j)
    p.set(view.getInt16(at,true),view.getInt16(at+2,true),view.getInt16(at+4,true)).multiplyScalar(UNIT)
    n.set(view.getInt8(at+6),view.getInt8(at+7),view.getInt8(at+8)).normalize()
   })
   line.forEach((l,j)=>l.u.subVectors(line[Math.min(j+1,K-1)].p,line[Math.max(j-1,0)].p).normalize())
-  // The last lines are loose wisps on the forehead, a few hairs each.
-  const tone=.8+.4*random(),thin=i>=lots-wisps?.55:1
+  const tone=.8+.4*random()
   for(let k=0;k<RIBBONS;k++){
-   const first=count,own=random(),half=(.0014+.0009*random())*thin,aside=((k-1.5)*.0019+(random()-.5)*.0016)*thin,off=(random()-.5)*.0036*thin,end=1-.22*random()
+   const first=count,own=random(),half=(.0014+.0009*random())*thin,aside=((k-(RIBBONS-1)/2)*.0019+(random()-.5)*.0016)*thin,off=(random()-.5)*.0036*thin,end=1-.22*random()
    for(let j=0;j<K;j++){
     const t=j/(K-1),s=t*end*(K-1),m=Math.min(K-2,Math.floor(s)),f=s-m,l=line[m],l2=line[m+1]
     c.lerpVectors(l.p,l2.p,f);d.lerpVectors(l.n,l2.n,f).normalize();u.lerpVectors(l.u,l2.u,f).normalize()
@@ -67,10 +68,10 @@ export function growCurls(pack){
     c.addScaledVector(a,aside*Math.min(1,.3+t*2)).addScaledVector(d,off)
     // Lit as part of the whole head of hair, and a little as its own curl.
     w.copy(c).sub(middle).normalize()
-    const outer=d.dot(w),deep=(.30+.70*Math.min(1,t*1.5))*(.72+.28*outer)
+    const outer=d.dot(w),deep=(shade+(1-shade)*Math.min(1,t*1.5))*(.72+.28*outer)
     w.addScaledVector(d,.55).normalize()
     const rgb=base.map((v,q)=>v+(tip[q]-v)*t*t*.8),wide=half*(.75+.45*sin(PI*Math.min(1,t*1.1)))
-    for(const e of [-1,1]){d.copy(c).addScaledVector(a,wide*e);vertex(d,w,u,rgb,tone*deep,e,t,own)}
+    for(const e of [-1,1]){d.copy(c).addScaledVector(a,wide*e);vertex(d,w,u,rgb,tone*deep,e,t*thinning,own)}
     if(j)strip(first,j)
    }
   }
@@ -105,18 +106,20 @@ export function growCurls(pack){
 }
 
 // Eyes drawn by the graphics card: white with a trace of pink, a dark ring,
-// brown fibres and the pupil, under a clear wet front.
-function eyeMaterial(iris){
+// the fibres of the iris and the pupil, under a clear wet front.
+const BROWN=[[.075,.032,.014],[.022,.009,.005]]
+function eyeMaterial(iris,tone=BROWN){
  const material=new T.MeshStandardMaterial({roughness:.08,side:T.DoubleSide})
  material.onBeforeCompile=shader=>{
   shader.uniforms.iris={value:new T.Vector3(...iris)}
+  shader.uniforms.tones={value:tone.map(c=>new T.Vector3(...c))}
   shader.vertexShader='varying vec3 vSpot;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSpot=position;')
-  shader.fragmentShader=`varying vec3 vSpot;uniform vec3 iris;\n`+shader.fragmentShader.replace('#include <color_fragment>',`
+  shader.fragmentShader=`varying vec3 vSpot;uniform vec3 iris;uniform vec3 tones[2];\n`+shader.fragmentShader.replace('#include <color_fragment>',`
    vec2 q=(vSpot.xy-vec2(sign(vSpot.x)*iris.x,iris.y))*1000.;float r=length(q),turn=atan(q.y,q.x);
    vec3 white=mix(vec3(.43,.37,.34),vec3(.36,.19,.15),smoothstep(8.,14.,abs(q.x)));
    float fibres=.5+.5*sin(turn*37.+3.*sin(turn*11.)+r*1.3);
-   vec3 brown=mix(vec3(.075,.032,.014),vec3(.022,.009,.005),smoothstep(2.2,5.9,r))*(.7+.6*fibres);
-   vec3 tone=mix(brown,vec3(.006,.004,.003),1.-smoothstep(1.7,2.1,r));
+   vec3 ring=mix(tones[0],tones[1],smoothstep(2.2,5.9,r))*(.7+.6*fibres);
+   vec3 tone=mix(ring,vec3(.006,.004,.003),1.-smoothstep(1.7,2.1,r));
    tone=mix(tone,white,smoothstep(5.7,6.4,r));
    // The upper lid and its lashes shade the ball.
    tone*=mix(1.,.38,smoothstep(1.2,5.4,q.y))*mix(1.,.72,smoothstep(3.,6.,-q.y));
@@ -129,9 +132,13 @@ function eyeMaterial(iris){
 export function portrait(pack){
  const head=new T.Group(),add=(g,m,shadow,name='')=>{const o=new T.Mesh(g,m);o.castShadow=shadow;o.name=name;head.add(o)}
  const flesh=faceSkin(new T.MeshStandardMaterial({roughness:.6,bumpScale:1.6,side:T.DoubleSide}))
- paint(flesh,'map',pack.block('skin'));paint(flesh,'bumpMap',pack.block('relief'))
+ head.userData.painted=Promise.all([paint(flesh,'map',pack.block('skin')),paint(flesh,'bumpMap',pack.block('relief'))])
  add(smooth(solid(pack.block('face'),pack.face,true)),flesh,true)
- add(smooth(solid(pack.block('eyes'),pack.eyes)),eyeMaterial(pack.iris),false)
+ add(smooth(solid(pack.block('eyes'),pack.eyes)),eyeMaterial(pack.iris,pack.tone),false)
  add(growCurls(pack),hairLight(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.9,alphaTest:.4,alphaToCoverage:true}),.9,true),true,'hair')
+ // Twisted locs are ropes, with thin hairs of the groups above around them.
+ if(pack.locks)add(growHair({...pack,hairs:[]}),new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.85}),true,'hair')
+ if(pack.extra)add(worn(pack,'extra'),new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}),true)
+ if(pack.teeth)add(worn(pack,'teeth'),new T.MeshStandardMaterial({vertexColors:true,roughness:.3,side:T.DoubleSide}),false)
  return head
 }

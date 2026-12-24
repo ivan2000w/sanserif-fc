@@ -58,7 +58,10 @@ export function heads(faces,distant,load=fetchHead){
   const file=load(id)
   file.catch(()=>{})
   queue=queue.then(()=>file).then(bytes=>{
-   entry.model=lookalike(faces,readPack(bytes))
+   const model=lookalike(faces,readPack(bytes))
+   return model.userData.painted.then(()=>model)
+  }).then(model=>{
+   entry.model=model
    for(const group of entry.waiting)show(group,entry)
    entry.waiting.clear()
    return new Promise(done=>setTimeout(done,16))

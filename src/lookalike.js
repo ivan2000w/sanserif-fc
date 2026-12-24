@@ -181,18 +181,28 @@ export function growHair(pack){
  return g
 }
 
-// Fill a material slot once its image has been decoded.
+// Fill a material slot once its image has been decoded. The promise lets the
+// head stay hidden until then: without its picture it would be plain white.
 export function paint(mat,slot,source){
- if(typeof Image==='undefined')return
+ if(typeof Image==='undefined')return Promise.resolve()
  const map=new T.Texture(),image=new Image()
  if(slot==='map')map.colorSpace=T.SRGBColorSpace
  map.anisotropy=4
  const url=typeof source==='string'?source:URL.createObjectURL(new Blob([source],{type:'image/webp'}))
- image.onload=()=>{
-  map.image=image;map.needsUpdate=true;mat[slot]=map;mat.needsUpdate=true
-  if(url!==source)URL.revokeObjectURL(url)
- }
- image.src=url
+ return new Promise(done=>{
+  image.onload=()=>{
+   map.image=image;map.needsUpdate=true;mat[slot]=map;mat.needsUpdate=true
+   if(url!==source)URL.revokeObjectURL(url)
+   done()
+  }
+  image.onerror=()=>done()
+  image.src=url
+ })
+}
+// Headwear, glasses, jewellery or teeth: a mesh with a colour at each corner.
+export function worn(pack,name){
+ const [n,corners]=pack[name],bytes=pack.block(name),tones=bytes.subarray(2*corners+6*n,2*corners+9*n)
+ return mesh(points(bytes,2*corners,n,1e-5),shorts(bytes,0,corners),Float32Array.from(tones,v=>(v/255)**2.2))
 }
 const glasses=[]
 
@@ -211,7 +221,7 @@ export function lookalike({faces,irises},pack){
  whole.dispose()
  const add=(g,m,shadow,name='')=>{const o=new T.Mesh(g,m);o.castShadow=shadow;o.name=name;head.add(o)}
  const flesh=new T.MeshStandardMaterial({color:0xffffff,roughness:.56,bumpScale:1.4,side:T.DoubleSide})
- paint(flesh,'map',pack.block('skin'));paint(flesh,'bumpMap',pack.block('relief'))
+ head.userData.painted=Promise.all([paint(flesh,'map',pack.block('skin')),paint(flesh,'bumpMap',pack.block('relief'))])
  add(face,flesh,true)
  // The sculpted eyeballs face inwards.
  if(!glasses[pack.eye]){
@@ -228,11 +238,8 @@ export function lookalike({faces,irises},pack){
  // Tightly coiled hair scatters light, so it gets no shine at all.
  const strands={vertexColors:true,side:T.DoubleSide}
  add(growHair(pack),pack.gloss>.9?new T.MeshLambertMaterial(strands):new T.MeshStandardMaterial({...strands,roughness:pack.gloss}),true,'hair')
- const [m,corners]=pack.extra
- if(m){
-  const bytes=pack.block('extra'),tones=bytes.subarray(2*corners+6*m,2*corners+9*m)
-  const worn=mesh(points(bytes,2*corners,m,1e-5),shorts(bytes,0,corners),Float32Array.from(tones,v=>(v/255)**2.2))
-  add(worn,new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}),true)
+ if(pack.extra[0]){
+  add(worn(pack,'extra'),new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}),true)
  }
  return head
 }

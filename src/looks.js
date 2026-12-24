@@ -1,16 +1,16 @@
 // Hair, skin and kit palette, with artistic proportions.
 const fittings=[
- ['crop',0xd79a78,0x4c3627,1.01,1.05,1,1.12],
- ['sweep',0xd6a27f,0x15110f,1,1,2,1.08],
- ['longband',0xe6b296,0x35241c,1.04,1.05,2,1.08],
- ['waves',0xe9b99c,0x4b2f20,1.01,1.02,2,1.08],
- ['crew',0xf0c5ad,0x5a3d2b,1,1,0,1.14],
- ['capbun',0xc98d69,0x17120f,.99,1.01,2,1.08],
- ['knot',0xdcab90,0x4c382c,1.02,1,.5,1.02],
- ['quiff',0xd2a07a,0x2a211c,1.02,1.06,2,1.08],
- ['locs',0x7d4e35,0x211713,.98,1.04,1,1.12],
- ['band',0xd9a183,0x6d4a33,1.03,.97,0,1.06],
- ['fringe',0xe4b396,0x8e5c39,.99,.96,.4,1.0],
+ ['crop',0xdc9776,0x4c3627,1.01,1.05,1,.8],
+ ['sweep',0xcb9577,0x15110f,1,1,2,.8],
+ ['longband',0xd9a68b,0x35241c,1.04,1.05,2,.8],
+ ['waves',0xd9a588,0x4b2f20,1.01,1.02,2,.8],
+ ['crew',0xd7a38a,0x5a3d2b,1,1,0,.8],
+ ['capbun',0xbb8568,0x17120f,.99,1.01,2,.8],
+ ['knot',0xcd9678,0x4c382c,1.02,1,.5,.8],
+ ['quiff',0xd59975,0x2a211c,1.02,1.06,2,.8],
+ ['locs',0x6e4836,0x211713,.98,1.04,1,.8],
+ ['band',0xd09a7b,0x6d4a33,1.03,.97,0,.8],
+ ['fringe',0xd8a68a,0x8e5c39,.99,.96,.4,.8],
  ['curls',0xe5a982,0x3f2a1f,1,1.05,.5,1.14],
  ['buzz',0xb97f5b,0x1d1714,1.02,1,1,1.1],
  ['curls',0xd6a588,0x2a1f1b,.995,1.05,2,.8],
@@ -35,6 +35,6 @@ const fittings=[
 ]
 // Players with hair of strands and detailed skin, on arms and legs too. Their
 // head file says the same.
-const fine=[13]
+const fine=[0,1,2,3,4,5,6,7,8,9,10,13]
 export const looks=fittings.map(([cut,skin,hair,height,width,beard,neck],id)=>
  ({cut,skin,hair,height,width,beard,neck,id,fine:fine.includes(id)}))
