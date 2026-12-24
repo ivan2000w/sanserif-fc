@@ -64,7 +64,7 @@ assert.equal(squad[13].no,5)
 // around the head and keeps to the triangle budget.
 const faces=readFileSync('src/faces.sfc'),shared={faces,irises:[]},packs=looks.map(l=>readFileSync('assets/tetes/'+l.id+'.bin'))
 for(const look of looks){
- const pack=readPack(packs[look.id]);assert.equal(pack.id,look.id)
+ const pack=readPack(packs[look.id]);assert.equal(pack.id,look.id);assert.equal(!!pack.fine,look.fine)
  const head=lookalike(shared,pack),box=new Box3().setFromObject(head)
  let triangles=0
  head.traverse(o=>{

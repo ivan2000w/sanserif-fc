@@ -52,7 +52,7 @@ export function createBody(rig,map,far){
  const {joints,spread}=rig,near=skin(rig),distant=far?skin(far):near
  const g=near.g
  g.setAttribute('cloth',clothOf(near.geometry,near.surface))
- const material=wearCloth(new T.MeshStandardMaterial({map,roughness:.83,vertexColors:true,side:T.DoubleSide}))
+ const flesh={value:0},material=wearCloth(new T.MeshStandardMaterial({map,roughness:.83,vertexColors:true,side:T.DoubleSide}),flesh)
  const body=new T.SkinnedMesh(g,material),bones=[]
  for(const {parent,position} of joints){
   const b=new T.Bone()
@@ -119,5 +119,5 @@ export function createBody(rig,map,far){
   }
   body.geometry=wide?distant.g:fist?fists:near.g
  }
- return {body,bones,paint,neck,detail}
+ return {body,bones,paint,neck,detail,fine:on=>{flesh.value=+!!on}}
 }

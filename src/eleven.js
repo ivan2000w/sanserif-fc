@@ -110,7 +110,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    const trim=side?0xfff3d6:0xf2f4f8
    v.paint([0xffffff,skin,vest?0xe8ebef:shirt,p.slot&&side?colours.shorts:shirt,p.slot&&side?colours.socks:shirt,
     trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],throat.shade)
-   v.neck(throat.girth)
+   v.neck(throat.girth);v.fine(look.fine)
    if(vest)printVest(v.map.image.getContext('2d'))
    else printKit(v.map.image.getContext('2d'),shirt,!tale&&roster[k],no,crest,colours,tale)
    v.map.needsUpdate=true

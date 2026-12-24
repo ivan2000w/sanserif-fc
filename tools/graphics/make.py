@@ -38,6 +38,12 @@ h=load('Fabric070_Height.png','L')
 h=h-blur(h,40);h=.5+h/(6*h.std())
 save(np.asarray(Image.fromarray((np.clip(h,0,1)*255).astype('u1')).resize((1024,1024),Image.LANCZOS))/255.,'maille.webp',45)
 
+# Skin: pores in red, the finer grain of arms and legs in green.
+def relief(name):
+    h=load(name,'L');h=h-blur(h,30);return np.clip(.5+h/(6*h.std()),0,1)
+g=[np.asarray(Image.fromarray((relief(n)*255).astype('u1')).resize((512,512),Image.LANCZOS))/255. for n in ('HumanSkin005_Height.png','HumanSkin003_Height.png')]
+save(np.stack([g[0],g[1],(g[0]+g[1])/2],-1),'peau.webp',70)
+
 # Skies: the upper half of a panorama, turned and coloured, on the dome of
 # src/weather.js, which reaches a little below the horizon.
 def sky(a,turn,name,grade,size=(2048,512)):
