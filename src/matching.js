@@ -105,9 +105,12 @@ function prepare(){
  })
  return s
 }
-export const setSkeleton=rest=>{REST=rest;base=null}
-export const library=()=>base??=prepare()
+// Read before the first kick-off, when nothing else is going on.
+const soon=f=>globalThis.requestIdleCallback?requestIdleCallback(f,{timeout:4000}):setTimeout(f,300).unref?.()
+export const setSkeleton=rest=>{REST=rest;base=null;soon(library)}
+export function library(){return base??=prepare()}
 
+let moment=0,looking=0
 const query=new Float32Array(D),other=new Float32Array(D)
 const distance=(d,o,most)=>{
  let s=0
@@ -139,7 +142,7 @@ export const fresh=()=>({at:-1,side:1,pace:0,age:0,wait:0,shift:0,turn:0,ang:0,w
 /* Choose. `easy` keeps a player far from the ball out of a deep crouch.
  `loop(shift)` gives ankles and their speeds of the even stride with
  its phase moved by `shift`. Returns true when the legs change over. */
-export function choose(m,{dt,vx,vz,wantX,wantZ,open,may,busy,phase,tied,loop,steady,easy=0}){
+export function choose(m,{dt,vx,vz,wantX,wantZ,open,may,busy,phase,tied,loop,steady,easy=0,clock}){
  const s=library()
  m.age+=dt;m.wait-=dt
  const on=m.at>=0,over=on&&m.at>=s.ends[floor(m.at)]-1.2
@@ -149,9 +152,12 @@ export function choose(m,{dt,vx,vz,wantX,wantZ,open,may,busy,phase,tied,loop,ste
  // An even run needs no search.
  if(!on&&steady)return false
  if(!over&&(m.wait>0||m.warm<3))return false
+ // At most four players look for new steps in the same frame.
+ if(clock!==moment){moment=clock;looking=0}
+ if(++looking>4&&!over)return false
  m.wait=.1
  ask(m,vx,vz,wantX,wantZ,open)
- // The loop runs straight on at this speed.
+ // The loop runs straight on at this speed. That is where an even run belongs.
  let best=1e9,shift=0,pick=-1
  const plain=(turned)=>{
   let c=0
@@ -161,7 +167,7 @@ export function choose(m,{dt,vx,vz,wantX,wantZ,open,may,busy,phase,tied,loop,ste
  }
  const way=hypot(vx,vz)>.7?abs(atan2(vx,vz)):0,even=plain(way>.5?3*min(1.5,way):0)
  for(let i=0;i<8;i++){
-  const u=near(0,m.shift+i*PI/4),l=loop(u);let c=even+(on?.6:0)+u*u*(tied?1.2:.12)
+  const u=near(0,m.shift+i*PI/4),l=loop(u);let c=even+(steady?-5:on?.6:0)+u*u*(tied?1.2:.12)
   for(let j=0;j<6;j++){const e=l[j]/SCALE[11+j]-query[11+j],g=l[6+j]/SCALE[17+j]-query[17+j];c+=e*e+g*g}
   for(const j of [0,1])c+=(l[12+j]/SCALE[23]-query[23+j])**2
   if(!on&&!i)c-=1.6

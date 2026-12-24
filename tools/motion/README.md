@@ -23,3 +23,13 @@ including commercial, but not to be resold as data), as skeletons in .glb from
 | sprint | 143_01 | trip | 127_24 |
 | stand | 143_02 | jump | 16_03 |
 | ready | 139_18 | | |
+
+## Recorded steps
+
+`python steps.py <clips> ../../src/steps.sfc` cuts starts, stops, cuts, circles
+and side steps out of 45 clips (30 frames a second, path and heading kept apart
+from the pose) and bridges moments where a marker was lost. `src/matching.js`
+compares the legs and the way ahead of each player with every second frame, left
+and right and at three paces, and goes on from the closest. An even run stays
+with the loops of moves.sfc. `tests/steps.mjs` checks when recordings are used,
+that standing feet hold the ground and that no recorded foot spins.

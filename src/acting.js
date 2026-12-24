@@ -431,7 +431,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  const may=!jump&&!spun&&!ready?.h&&dt>0&&!p.preview&&!calm&&!still&&!joy&&!extraKey&&thrown===undefined&&!(otherWeight>0)&&!p.grip&&!(o.sole>0)
  const steady=pull<2.5&&(speed<.8||abs(course)<.5)&&abs(m.turn)*speed<4
  const tied=hasBall&&p.slot?3:0
- let changed=choose(m,{dt,vx:vl,vz:vf,wantX:wx*c-wz*n,wantZ:wx*n+wz*c,open:p.open||abs(course)>.7&&speed>.7,may,busy:w>=.35,phase:p.phase,tied,steady,easy:p.slot?5*ease((hypot(ball.x-p.x,ball.z-p.z)-9)/9):0,loop:u=>loopFeet(o,p.phase+u,speed)})
+ let changed=choose(m,{dt,clock,vx:vl,vz:vf,wantX:wx*c-wz*n,wantZ:wx*n+wz*c,open:p.open||abs(course)>.7&&speed>.7,may,busy:w>=.35,phase:p.phase,tied,steady,easy:p.slot?5*ease((hypot(ball.x-p.x,ball.z-p.z)-9)/9):0,loop:u=>loopFeet(o,p.phase+u,speed)})
  if(swap&&m.at<0&&!jump){if(may)changed=true;else start(o)}
  if(m.at<0)m.shift-=clamp(m.shift,-1,1)*min(1,dt*(tied?.4:.2)*cadence(speed)/max(.05,min(1,abs(m.shift))))*min(1,abs(m.shift)*8)
  legs(p,o,s,dt,speed,course,alert,clock,0)
