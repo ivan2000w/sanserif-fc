@@ -30,7 +30,7 @@ const shots={
   place:(p,i,side)=>marching(p,i,side,-2),
   camera:(t,k,a)=>({at:[mix(-42,-24,k),mix(21,12,k),mix(33,31,k)],to:[mix(6,0,k),mix(5,2,k),mix(-16,-24,k)],fov:wide(a)?66:46})},
  tunnel:{time:4.4,place:marching,
-  camera:(t,k,a)=>{const z=front+walk*t;return wide(a)?{at:[mix(-1.6,-.9,k),1.6,z+mix(7.6,6.2,k)],to:[.1,1.15,z-2.5],fov:58}:{at:[mix(-3.4,-2.1,k),1.5,z+mix(6.6,5,k)],to:[.2,1.15,z-2.5],fov:36}}},
+  camera:(t,k,a)=>{const z=front+walk*t;return wide(a)?{at:[mix(.25,-.15,k),1.95,z+mix(7.4,6,k)],to:[0,1.05,z-2.5],fov:58}:{at:[mix(-3.4,-2.1,k),1.5,z+mix(6.6,5,k)],to:[.2,1.15,z-2.5],fov:36}}},
  line:{time:5,place:standing,
   camera:(t,k,a)=>{const x=mix(-11.2,-2.2,k);return {at:[x+1.5,1.62,lineZ+(wide(a)?4.3:3.5)],to:[x-.7,1.42,lineZ],fov:wide(a)?52:36}}}
 }
