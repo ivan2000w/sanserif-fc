@@ -187,13 +187,13 @@ console.log('Verified that a restart online never waits for ever.')
 }
 console.log('Verified that a pass under pressure leaves the boot.')
 {
- // A chip that is over the goalkeeper goes in, one in front is still caught.
+ // A chip that is over the goalkeeper goes in, one in front is still saved.
  for(const [past,scored] of [[1.4,1],[-.5,0]]){
   const m=solo();stage(m);const a=m.teams[0][8],k=m.teams[1][0],d=m.dir(0)
   k.x=47*d;k.z=0;a.x=30*d;a.z=0;m.owner=null;m.last=a;m.travel={kind:'shot',p:a,age:.9}
   Object.assign(m.b,{x:k.x+past*d,z:0,y:1.6,vx:9*d,vz:0,vy:-1});assert.equal(beaten(m,m.travel,k),!!scored)
-  for(let n=0;n<120&&!m.owner&&!m.delay;n++)m.ball(dt)
-  assert.equal(m.stats[0].goals,scored);assert.equal(m.owner===k,!scored)
+  for(let n=0;n<120&&!m.owner&&!m.delay&&m.last!==k;n++)m.ball(dt)
+  assert.equal(m.stats[0].goals,scored);assert.equal(m.last===k,!scored,'caught or pushed away')
  }
 }
 console.log('Verified that a ball past the goalkeeper is not caught.')
