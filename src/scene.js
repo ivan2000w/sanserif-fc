@@ -3,6 +3,7 @@ import {goalDelay,soloLead} from './celebrations.js'
 import {stadium} from './arena.js'
 import {buildTeam,rig,farRig,newHead,detailed,boots} from './eleven.js'
 import {touchline} from './bench.js'
+import {perform,writeBones} from './acting.js'
 import * as T from 'three'
 const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 export function view(root,people,roster){
@@ -69,7 +70,7 @@ export function view(root,people,roster){
  }
 
  const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
- const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detailed,boots,small})
+ const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detailed,boots,small,perform,writeBones})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
  let netActive=false,near=0
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
@@ -141,9 +142,12 @@ export function view(root,people,roster){
  // Close enough to know the players. Move in further as play nears a goal.
  near+=(smooth((Math.abs(b.x)-26)/17)-near)*(mix===1?1:1-Math.exp(-1.6*dt))
  const k=q*(small?.7:.77)*(1-.14*near)
- cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-1.25)}
+ // Upright screens look down more, so the pitch fills them and not the stands.
+ if(narrow){cam.position.set(cx*.8,28*k,cz*.9+34*k);cam.lookAt(cx,.8,cz+3.4)}
+ else{cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-1.25)}}
  }
- squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival)
+ const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last}:null)
+ if(held){orb.position.set(held.x,held.y,held.z);shadow.position.set(held.x,.019,held.z)}
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
  bench(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)

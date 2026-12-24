@@ -1,5 +1,7 @@
 import {cadence} from './motion.js'
-import {goalDelay,soloLead} from './celebrations.js'
+import {REGRET} from './acts.js'
+import {habit} from './pause.js'
+import {goalDelay,soloLead,KNEE_SLIDE,kneesAt} from './celebrations.js'
 
 const {sin,cos,atan2,hypot,exp,PI}=Math
 const unit=x=>Math.min(1,Math.max(0,x))
@@ -16,6 +18,42 @@ export function coast(p,t){
   slide:Math.max(0,p.slide-t),windup:0}
 }
 
+// Places around the scorer for the six nearest team-mates, side by side.
+export function around(people,{side,scorer}){
+ if(scorer?.side!==side)return null
+ const c=coast(scorer,9),far=p=>hypot(p.x-c.x,p.z-c.z)
+ const mates=people.filter(p=>p.side===side&&p.slot&&p!==scorer&&!p.off).sort((a,b)=>far(a)-far(b)).slice(0,6)
+  .map(p=>({p,at:atan2(p.x-c.x,p.z-c.z)})).sort((a,b)=>a.at-b.at)
+ for(let n=0;n<12;n++)for(let i=0;i<mates.length-1;i++){
+  const a=mates[i],b=mates[i+1],miss=.85-(b.at-a.at)
+  if(miss>0){a.at-=miss/2;b.at+=miss/2}
+ }
+ return new Map(mates.map(({p,at},i)=>{const r=1.35+.3*(i%2);return [p,{x:c.x+r*sin(at),z:c.z+r*cos(at),ang:at+PI}]}))
+}
+// Everyone outside the scorer's group: the side that conceded comes to a
+// stop, hands on head or hips, the others run to the scorer, arms up.
+export function react(p,time,{side,spots}){
+ const out=p.slot?coast(p,time):{...p},own=p.side===side,start=.2+.45*((p.phase*7.3%1+1)%1)
+ if(out.act)return out
+ const t=time-start
+ if(t<=0)return out
+ if(!own){
+  if(p.slot%4!==3)out.act={k:REGRET,t:Math.min(t,1.3),s:1,h:p.slot?habit(p):1}
+  return out
+ }
+ const spot=spots?.get(p)
+ if(spot){
+  const from=coast(p,start),dx=spot.x-from.x,dz=spot.z-from.z,d=hypot(dx,dz)
+  if(d>.5){
+   const [metres,v,left]=approach(d,t,Math.min(6.2,d/1.6)),way=turn(p.ang,atan2(dx,dz),smooth(t/.4))
+   Object.assign(out,{x:from.x+dx/d*metres,z:from.z+dz/d*metres,ang:turn(way,spot.ang,smooth(1-left/.5)),phase:from.phase+metres*cadence(5)/5})
+   out.vx=v*dx/d;out.vz=v*dz/d
+  }
+ }
+ out.act={k:REGRET,t:Math.min(t,1.3),s:1,h:p.slot%3?3:4}
+ return out
+}
+
 // Integrate a sprint with short acceleration and a longer braking zone.
 function approach(d,t,speed){
  const v=Math.min(speed,Math.sqrt(d*1.65*speed)),ramp=v/speed
@@ -29,14 +67,14 @@ function approach(d,t,speed){
 export function goalGroup(people,hero,time,style){
  const t=Math.max(0,time-soloLead),angle=hero.ang,s=sin(angle),c=cos(angle)
  const lead=coast(hero,time),end=coast(hero,goalDelay)
- const flight=style===0?4.4:0
- const u=unit(t/2.26),travel=flight*smooth(u)
+ const knees=style===KNEE_SLIDE,flight=style===0?4.4:knees?3.4:0
+ const u=knees?unit((time-kneesAt)/1.5):unit(t/2.26),travel=flight*(knees?1-(1-u)**2.4:smooth(u))
  // Shorten an airplane run near the goal line so it never runs into the net.
  const room=Math.min(1,(52.25-Math.abs(end.x))/4.4,(33.8-Math.abs(end.z))/4.4)
  const scale=unit(room)
  lead.x+=s*travel*scale;lead.z+=c*travel*scale
  end.x+=s*flight*scale;end.z+=c*flight*scale
- lead.airSpeed=flight*scale*6*u*(1-u)/2.26
+ lead.airSpeed=knees?0:flight*scale*6*u*(1-u)/2.26
  lead.airPhase=travel*scale*3.05
  lead.join=smooth((t-1.48)/.78)
  lead.ang+=lead.join*.13*sin(3*t)
@@ -67,6 +105,8 @@ export function goalGroup(people,hero,time,style){
   if(time>=wait){q.vx=v*sin(heading);q.vz=v*cos(heading)}
   group.set(p,q)
  }
+ // An inner player keeps the free arm up until the next one has arrived.
+ for(const q of group.values())if(q.sideOfGroup&&!q.outer)q.beside=[...group.values()].find(o=>o.outer&&o.sideOfGroup===q.sideOfGroup)?.join||0
  return group
 }
 
@@ -94,7 +134,8 @@ export function embrace(m,p,t){
   }else if(p.outer){
    goal=[sign*(.43+.23*lift),-.39,-1.04-.35*lift,-sign*.24]
   }else{
-   goal=[sign*1.51,.73,-.55,-sign*.38]
+   const u=p.beside??1
+   goal=[sign*blend(.75+.4*lift,1.51,u),blend(-.7-.35*lift,.73,u),blend(-1.35+.3*lift,-.55,u),-sign*.38*u]
   }
   return arm.map((a,i)=>blend(a,goal[i],f))
  }

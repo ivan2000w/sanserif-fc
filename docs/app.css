@@ -43,7 +43,7 @@
  #padState{font-size:11px;padding:9px}
  #home .modes{display:grid;grid-template-columns:1fr 1fr}
  #home .modes button{padding:13px 10px;font-size:14px}
- #online{grid-column:1/-1}#home .actions.club{gap:14px}
+ #home .modes .go{grid-column:1/-1}#home .actions.club{gap:14px}
  #home .club button{font-size:13px}
  #home .foot{font-size:11px}
  .keyGrid{grid-template-columns:1.5fr 1fr 1fr .82fr}
@@ -91,7 +91,7 @@
 #power b{color:#ffda85;font-variant-numeric:tabular-nums}
 #power span{display:block;border-radius:2px;overflow:hidden;height:8px;background:#ffffff30}
 #power i{display:block;height:100%;background:linear-gradient(90deg,#48d796 0%,#f9dc67 67%,#ff704a 100%);background-size:calc(clamp(145px,17vw,235px) - 24px) 100%}
-@media(max-height:490px),(pointer:coarse){#power{top:26%;bottom:auto;padding:7px 9px}.pk #power{top:auto;bottom:4%;left:50%;transform:translateX(-50%)}}
+@media(max-height:490px),(pointer:coarse){#power{top:36%;bottom:auto;padding:7px 9px}.pk #power{top:auto;bottom:4%;left:50%;transform:translateX(-50%)}}
 
 #pad.throwing button:not([data-act="Space"]):not([data-act="KeyX"]){visibility:hidden}
 body.celebrate #notice.goal{top:auto;bottom:5%;left:0}
@@ -257,6 +257,20 @@ body{-webkit-touch-callout:none;overscroll-behavior:none;-webkit-text-size-adjus
 #petals .left{right:var(--gap);transform:translateY(-50%)}
 #petals .right{left:var(--gap);transform:translateY(-50%)}
 #trick{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);background:#071629d9;color:var(--g);padding:7px 13px;border-radius:4px;font:700 14px Arial;pointer-events:none}
+#receiver.next:before{content:"";display:block;border:7px solid transparent;border-top:10px solid #fff;border-bottom:0;opacity:.8}
+#receiver{position:absolute;top:0;left:0;z-index:2;will-change:transform;font:700 12px Arial;text-align:center;filter:drop-shadow(0 1px 2px #07121b)}
+#receiver.to{background:#7fffd4;color:#07162a;padding:3px 8px;border-radius:3px}
+#receiver.to:after{content:"";position:absolute;top:100%;left:50%;margin-left:-6px;border:6px solid transparent;border-top:8px solid #7fffd4;border-bottom:0}
+#coach{position:absolute;left:50%;top:17%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;width:max-content;max-width:min(560px,88vw);box-sizing:border-box;background:#071629f2;border-left:4px solid var(--g);border-radius:4px;padding:10px 15px;font:600 15px/1.35 Arial;pointer-events:none;animation:coach .25s ease-out}
+#coach[hidden]{display:none}
+#coach kbd{flex:none;background:#f4f6fb;color:#0b1a33;border-radius:5px;padding:6px 10px;font:800 14px Arial;box-shadow:0 2px 0 #9fb0cb}
+button.lessons{font-size:13px;padding:10px 14px;margin:4px 0 8px}
+.advice{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#20314b;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px}.advice button{flex:none;font-size:13px;padding:10px 13px}
+#coach.done{border-color:#6fdc9a}#coach.done kbd{background:#6fdc9a;box-shadow:none}
+@keyframes coach{from{opacity:0;transform:translate(-50%,-8px)}}
+@media(prefers-reduced-motion:reduce){#coach{animation:none}}
+@media(pointer:coarse){#coach{font-size:13px;padding:8px 11px;top:26%}#coach kbd{font-size:12px;padding:5px 8px}}
+body.celebrate #coach,body.replay #coach,.pk #coach,body.celebrate #receiver,body.replay #receiver,.pk #receiver{display:none}
 body.celebrate #trick,body.replay #trick,.pk #trick{display:none}
 .guide h3{font:900 17px var(--face);color:#fff;margin:22px 0 6px;letter-spacing:-.4px}
 .guide .mini b,.guide p b{color:#fff}
