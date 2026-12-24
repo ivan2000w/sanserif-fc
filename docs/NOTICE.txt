@@ -175,7 +175,7 @@ https://ambientcg.com/ : Grass005, Fabric070, DaySkyHDRI037B, EveningSkyHDRI022B
 Skin made from Human Skin 003 and 005 by ShareTextures, CC0 1.0 Universal
 https://www.sharetextures.com/
 
-Heads of player 5 and the starting eleven (tetes/0-10.bin, tetes/13.bin, src/distance.sfc)
+Heads of all players (tetes/0-31.bin, src/distance.sfc)
 Shaped with GNM Head, Copyright 2026 Google LLC, Apache License 2.0
 https://github.com/google/GNM , https://www.apache.org/licenses/LICENSE-2.0
 The mesh was fitted, reshaped, cut and given painted skin and hair.
