@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
 import {SharedMatch,sides} from '../src/multiplayer.js'
-import {gait,jog,sprint,meet,ease,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser,reaction,beaten} from '../src/feel.js'
+import {gait,jog,sprint,meet,ease,shotPick,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser,reaction,beaten} from '../src/feel.js'
 import {Coach,lessons,keyName} from '../src/coach.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
 const solo=(skill=1)=>new Match(squad,{seconds:900,skill,fouls:0},()=>{})
@@ -187,13 +187,30 @@ console.log('Verified that a restart online never waits for ever.')
 }
 console.log('Verified that a pass under pressure leaves the boot.')
 {
- // A chip that is over the goalkeeper goes in, one in front is still caught.
+ // A chip that is over the goalkeeper goes in, one in front is still saved.
  for(const [past,scored] of [[1.4,1],[-.5,0]]){
   const m=solo();stage(m);const a=m.teams[0][8],k=m.teams[1][0],d=m.dir(0)
   k.x=47*d;k.z=0;a.x=30*d;a.z=0;m.owner=null;m.last=a;m.travel={kind:'shot',p:a,age:.9}
   Object.assign(m.b,{x:k.x+past*d,z:0,y:1.6,vx:9*d,vz:0,vy:-1});assert.equal(beaten(m,m.travel,k),!!scored)
-  for(let n=0;n<120&&!m.owner&&!m.delay;n++)m.ball(dt)
-  assert.equal(m.stats[0].goals,scored);assert.equal(m.owner===k,!scored)
+  for(let n=0;n<120&&!m.owner&&!m.delay&&m.last!==k;n++)m.ball(dt)
+  assert.equal(m.stats[0].goals,scored);assert.equal(m.last===k,!scored,'caught or pushed away')
  }
 }
 console.log('Verified that a ball past the goalkeeper is not caught.')
+{
+ // Computer players look for the open side, and score from range now and then.
+ const m=solo(1);stage(m);const p=m.teams[1][9],k=m.teams[0][0],d=m.dir(1);let open=0,inside=0
+ p.x=36*d;p.z=0;k.x=50*d;k.z=1.2
+ for(let i=0;i<400;i++){const {aim,power}=shotPick(m,p);if(aim[1]<0)open++;if(Math.abs(aim[1])<=.7&&power>.3&&power<.9)inside++}
+ assert(open>280&&open<400,open+' of 400 to the open side');assert.equal(inside,400)
+ let goals=0
+ for(let i=0;i<300;i++){
+  const m=solo(1);stage(m);const p=m.teams[1][9],k=m.teams[0][0],d=m.dir(1)
+  for(const q of m.p)if(q!==p&&q!==k){q.x=-40*d;q.z=q.slot%2?30:-30}
+  p.x=33*d;p.z=(i%11)-5;k.x=48.5*d;k.z=p.z*.2;m.claim(p);m.follow();m.shoot(p)
+  for(let n=0;n<160&&!m.owner&&!m.delay;n++){m.bot(k,dt);m.ball(dt)}
+  goals+=m.stats[1].goals
+ }
+ assert(goals>24&&goals<135,goals+' of 300 from twenty metres')
+ console.log('Verified that opponents threaten from range:',goals,'of 300.')
+}

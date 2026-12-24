@@ -18,7 +18,7 @@ import {formations,readTactic} from './formations.js'
 import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFree,release,guess,foulDelay} from './fouls.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP} from './acts.js'
-import {gait,meet,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
+import {gait,meet,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -228,6 +228,7 @@ export class Match{
  if(key==='KeyX'&&p.slot){this.fire('shot',null,shotAim(this,p,m),false,power,style);return}
  this.fire('pass',this.receiver(p,key,m,mod),m,through,power,key==='KeyX'?'':style)
  }
+ shoot(p){const {aim,power,style}=shotPick(this,p);this.fire('shot',null,aim,false,power,style)}
  // The passer keeps going after a one-two and offers the return ball.
  runOn(p,dt){
  if(!(p.go>this.elapsed)||(this.owner||this.last).side!==p.side)return false
@@ -311,7 +312,7 @@ export class Match{
  if(!p.slot){if(canRelease(this,p,p.side?.85:2.2)&&!doing(p,DIVE)&&!(p.tale&&wild(this)&&longClear(this,p)))this.fire('pass',this.passTarget(p,[0,0]));else if(!doing(p,DIVE)){this.move(p,0,0,0,dt);p.ang=dir*Math.PI/2}return}
  if(p.tale&&wild(this)&&express(this,p,dt))return
  let rim=52.5-p.x*dir,enemy=nearest(this.teams[1-p.side],p)
- if(this.time>.24&&rim<18&&Math.abs(p.z)<13){this.fire('shot');return}
+ if(this.time>.24&&rim<18&&Math.abs(p.z)<13){this.shoot(p);return}
  const pressure=D(enemy,p)
  const facing=(enemy.x-p.x)*dir>0
  const release=pressure<3.25 ? (facing ? .39 : .52) : pressure<6.3 ? .76 : 2.6
@@ -328,7 +329,7 @@ export class Match{
  if(doing(p,DIVE)&&p.act.t>.36&&p.act.t<1.05){this.move(p,0,0,0,dt);p.ang=dir*Math.PI*.5;return}
  let threat=52.5+dir*b.x,near=threat<9&&Math.abs(b.z)<6&&!attack
  let dest=keeperSpot(b.z,threat)
- if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<18)dest=range(b.z+b.vz*(threat-1.8)/Math.abs(b.vx),-3.45,3.45)
+ if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<15)dest=range(b.z+b.vz*(threat-1.8)/Math.abs(b.vx),-3.45,3.45)
  if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<6&&Math.abs(dest-p.z)>.32){p.dive=dir*Math.sign(dest-p.z)*Math.min(1,(6-threat)*.25);this.dive(p,threat/Math.abs(b.vx))}
  this.walk(p,near&&!this.travel?b.x:dir*(-51+range(threat*.06,0,4)),near&&!this.travel?b.z:dest,4.35*g,dt);p.ang=dir*Math.PI*.5;return}
  if(this.corner&&holdCorner(this,p,dt))return
