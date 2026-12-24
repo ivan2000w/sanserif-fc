@@ -286,6 +286,27 @@ for(const angle of [0,1.4]){
  }
  if(angle)assert(moved>500)
 }
+// The print is flat cloth: a round badge has to stay round on the chest and on
+// the back, and the middle of the shirt may not squeeze a letter.
+for(const mesh of [rig,farRig]){
+ const {position:at,uv}=mesh.geometry.attributes,index=mesh.geometry.index.array,ratios=[[],[]]
+ for(let t=0;t<index.length;t+=3){
+  const [a,b,c]=index.slice(t,t+3)
+  if([a,b,c].some(i=>mesh.surface[i]||Math.abs(at.getX(i))>.13||at.getY(i)<0||at.getY(i)>.45))continue
+  const p=[a,b,c].map(i=>new Vector3().fromBufferAttribute(at,i)),q=[a,b,c].map(i=>[uv.getX(i)*1024,uv.getY(i)*512])
+  const e=p[1].clone().sub(p[0]),f=p[2].clone().sub(p[0]),u=[q[1][0]-q[0][0],q[2][0]-q[0][0]],v=[q[1][1]-q[0][1],q[2][1]-q[0][1]],d=u[0]*v[1]-u[1]*v[0]
+  if(Math.abs(d)<1e-6)continue
+  const wide=e.clone().multiplyScalar(v[1]/d).addScaledVector(f,-v[0]/d).length(),high=e.clone().multiplyScalar(-u[1]/d).addScaledVector(f,u[0]/d).length()
+  ratios[+(q[0][0]>512)].push([high/wide,(p[0].x+p[1].x+p[2].x)/3])
+ }
+ for(const side of ratios){
+  const middle=list=>list.map(([r])=>r).sort((a,b)=>a-b)[list.length>>1]
+  assert(side.length>40)
+  const all=middle(side),centre=middle(side.filter(([,x])=>Math.abs(x)<.02))
+  console.log('Shirt print, height to width: '+all.toFixed(2)+', in the middle '+centre.toFixed(2)+'.')
+  assert(all>.85&&all<1.15,'print '+all);assert(centre>.8&&centre<1.2,'middle '+centre)
+ }
+}
 // No edge of the kit may stretch far in a sprint, a slide or with the arms up:
 // that is what a torn shirt or a web under the arm looks like.
 for(const mesh of [rig,farRig]){
