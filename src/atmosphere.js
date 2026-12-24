@@ -13,7 +13,7 @@ export function readPack(buffer){
 const loops=18
 const cues={
  roar:{clip:'roar',gain:.95,max:1},cheer:{clip:'cheer',gain:.6},ooh:{clip:'ooh',gain:.7},groan:{clip:'groan',gain:.6},
- applause:{clip:'cheer',gain:.55},clap:{clip:'clap',gain:.5},chant:{clip:'chant',gain:.6,gap:18},swell:{clip:'swell',gain:.5,gap:3}
+ applause:{clip:'cheer',gain:.55},clap:{clip:'clap',gain:.5},chant:{clip:'chant',gain:.6,gap:18},song:{clip:'song',gain:.75},swell:{clip:'swell',gain:.5,gap:3}
 }
 // ctx() gives the page's audio context, or nothing before the first tap.
 export function atmosphere(ctx,settings,url=name=>name+'.bin'){
@@ -88,7 +88,7 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
    if(now-(last[file]??-99)<(gap??1.5))return
    // A roar covers whatever the crowd was doing, and nobody sings on through a chance.
    if(max)fade(playing,.25)
-   else if(['ooh','groan','swell','cheer'].includes(file))fade(playing.filter(p=>p.file==='chant'),.7)
+   else if(['ooh','groan','swell','cheer'].includes(file))fade(playing.filter(p=>p.file==='chant'||p.file==='song'),.7)
    if(name==='chant'&&(chanting||playing.length))return
    last[file]=now
    // Never the same recording twice in a row.
@@ -106,31 +106,35 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
    }catch{}
   }
  }
- // The scorer's name, first name from the speaker, surname from the stand.
- // Resolves when the last shout is over, or at once if something stops it.
+ // The speaker calls the scorer and the stand shouts back, then it sings the
+ // club's song. Resolves when the last shout is over, or at once if stopped.
  let chanting=null
- crowd.echo=async(name,times=3)=>{
+ crowd.echo=async(name,times=2)=>{
   chanting?.stop()
   if(!name||!on()||!pack('foule')?.has(name))return
-  const mine=chanting={stop(){if(chanting===mine)chanting=null;if(mine.item)fade([mine.item],.2)}}
+  const mine=chanting={items:[],stop(){if(chanting===mine)chanting=null;fade(mine.items,.2)}}
+  const play=(buffer,gain,rate)=>{
+   const c=ctx(),source=c.createBufferSource(),out=c.createGain(),item={source,out}
+   source.buffer=buffer;source.playbackRate.value=rate;out.gain.value=gain
+   source.connect(out);out.connect(crowdBus);mine.items.push(item);source.start()
+   source.onended=()=>{out.disconnect();mine.items=mine.items.filter(x=>x!==item)}
+  }
+  const wait=seconds=>new Promise(done=>setTimeout(done,seconds*1000))
   try{
-   // Two recordings of the stand take turns, so no shout repeats exactly.
-   const other=name.replace('nom','nomb'),buffers=[await clip('foule',name),await clip('foule',pack('foule').has(other)?other:name)]
+   const call=await clip('foule',name)
    for(let i=0;i<times&&chanting===mine&&on();i++){
-    const buffer=buffers[i%2]
-    const c=ctx(),source=c.createBufferSource(),out=c.createGain()
-    // The first scream has died down by now, so the rest of the ground cheers on underneath.
-    if(i===1)crowd.cue('cheer')
-    // Each answer is louder than the one before.
-    source.buffer=buffer;source.playbackRate.value=1+i*.015;out.gain.value=.95+i*.2
-    source.connect(out);out.connect(crowdBus);mine.item={source,out}
-    // The tail of one shout runs under the next call.
-    const ended=new Promise(done=>{source.onended=()=>{out.disconnect();done()}})
-    source.start()
-    await Promise.race([ended,new Promise(done=>setTimeout(done,(buffer.duration-.45)*1000))])
+    // The last answer is the longest.
+    const answer=await clip('foule','hey'+(i===times-1?2:i%2))
+    if(chanting!==mine)return
+    play(call,.8+i*.1,1+i*.015)
+    // The echo of the call runs on under the answer.
+    await wait(call.duration-1.2)
+    if(chanting!==mine||!on())return
+    play(answer,.8+i*.15,.98+Math.random()*.04)
+    await wait(i===times-1?1.6:1.15)
    }
   }catch{}
-  if(chanting===mine){chanting=null;if(times>1&&on())crowd.cue('cheer')}
+  if(chanting===mine){chanting=null;if(on())crowd.cue('song')}
  }
  function fade(list,time){
   const now=ctx()?.currentTime

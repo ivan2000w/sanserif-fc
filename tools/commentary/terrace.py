@@ -1,9 +1,10 @@
-# Chants and reactions of the stand, from recordings of real supporters.
-# usage: terrace.py takes recordings out report.json
-#   takes/{sans,allez,nous,allezsans}/*.wav from: supporters.py takes chants
+# The stand: reactions, answers to the announcer, and the club's own song.
+# Every crowd voice comes from a recording of real people.
+# usage: terrace.py speaker recordings song.wav out
+#   speaker/<ID>.wav from announcer.py; song.wav: the voices of the club song, from voices.py
+import sys,os,json,pathlib,concurrent.futures as cf
 from stand import *
 import stand as S
-beat=60/116
 def fades(y,i,o):
  i,o=int(i*SR),int(o*SR);y=y.copy();y[:i]*=np.linspace(0,1,i)[:,None]**1.5;y[-o:]*=np.linspace(1,0,o)[:,None]**1.6;return y
 def norm(y,db):
@@ -46,32 +47,57 @@ def hands(rng,people=70):
  return rms(filt(z,'lowpass',5200,1),-20)
 def drum(rng):
  t=np.arange(int(.5*SR))/SR;y=np.sin(2*np.pi*(62*t+34*(1-np.exp(-t*26))/26))*np.exp(-t*8);return y*rng.uniform(.8,1.05)
-# plan: (beat, words, length in beats); claps: beats; one round lasts `bar` beats.
-chants={
- 'chant0':dict(plan=[(0,'sans',2)],claps=[3,4,5,5.5,6],bar=8,rounds=4),
- 'chant1':dict(plan=[(0,'allez',3),(4,'sans',2)],claps=[3,7],bar=8,rounds=3),
- 'chant2':dict(plan=[(0,'nous',3)],claps=[3],bar=4,rounds=6),
- 'chant3':dict(plan=[(0,'allezsans',3)],claps=[4,5,6],bar=8,rounds=4)}
-def chant(name):
- c=chants[name];rng=np.random.default_rng(int(name[-1])+20);T={w:takes(f'{S.shouts}/{w}',S.score,l*beat*.92,l*beat*.92)[0] for _,w,l in c['plan']}
- total=.8+c['bar']*c['rounds']*beat+1.6;dry=np.zeros((int(total*SR),2));loud=np.zeros_like(dry);clap=np.zeros_like(dry)
+def answers():
+ # What a stand shouts back at the announcer: real shouts of one breath, several crowds at once.
+ mixes=[[('250935',1.68,3.2,1,0),('237675',3.72,5.6,1,-3),('101310',2.33,3.75,1,-8)],
+  [('250936',1.12,2.75,1,0),('237682',6.1,8,1,-4),('35034',0,1.9,1,-9)],
+  [('250935',1.68,3.2,.94,-1),('250936',1.12,2.75,1.05,-1),('237683',4.35,7.2,1,-2),('400589',9.55,11.6,1,-8)]]
+ for i,m in enumerate(mixes):
+  rng=np.random.default_rng(40+i);long=3.4 if i==2 else 2.6
+  y=lay(long,*[(max(0,.02+rng.uniform(0,.05)),rms(real(f,a,b,r),-18+db)) for f,a,b,r,db in m])
+  y=y+rms(fades(roar('369419',9+i*2,len(y)),.2,1.2),-29)
+  save(f'hey{i}',fades(norm(wide(y,rng,.38),-15),.02,1.3))
+# The club's own song, by Ivan: the lines a whole group sings, in its three choruses.
+beat=60/129.2;first=22.94;choruses=(0,37.373,67.965)
+lines={'allez':(22.78,24.68,choruses),'nous':(24.6,26.66,choruses),'oh':(30.3,32.14,choruses),'reste':(33.8,35.05,choruses[:2])}
+def sung(line):
+ a,b,at=lines[line];t=[]
+ for o in at:
+  y,_=librosa.load(f'{S.song}',sr=SR,mono=False,offset=a+o,duration=b-a)
+  for part in (y[0],y[1],y.mean(0)):
+   z=filt(part.astype(float),'highpass',150);k=int(.02*SR);z[:k]*=np.linspace(0,1,k);k=int(.06*SR);z[-k:]*=np.linspace(1,0,k);t.append(rms(z,-20))
+ return t
+# parts: (beat, line); claps on these beats; `bar` beats a round.
+songs={
+ 'chant0':dict(parts=[(0,'allez'),(4,'nous')],claps=[1,3,5,7],bar=8,rounds=3),
+ 'chant1':dict(parts=[(0,'allez'),(4,'nous'),(8,'oh'),(12,'oh')],claps=[1,3,5,7,9,11,13,15],bar=16,rounds=2),
+ 'chant2':dict(parts=[(0,'reste')],claps=[3,3.5],bar=4,rounds=6),
+ 'song0':dict(parts=[(0,'oh')],claps=[1,3],bar=4,rounds=7)}
+offset={'allez':22.78-first,'nous':24.6-first-4*beat,'oh':30.3-first-16*beat,'reste':33.8-first-24*beat}
+def song(name):
+ c=songs[name];rng=np.random.default_rng(len(name)*10+int(name[-1]));T={l:sung(l) for _,l in c['parts']}
+ n=int((1+c['bar']*c['rounds']*beat+2)*SR);dry=np.zeros((n,2));clap=np.zeros((n,2))
  for r in range(c['rounds']):
-  # A few start, the stand joins in, and nobody sings a round twice the same way.
-  size=(.5,.8,1,1,.95,.8)[min(r+(c['rounds']<4),5)]
-  for b,w,l in c['plan']:
-   i=int((.8+(r*c['bar']+b)*beat+rng.normal(0,.018))*SR);n=int((l*beat+.5)*SR);s=rms(stand(T[w],rng,n,people=int(60+130*size),sync=.028),-20)*size
-   s=s[:len(dry)-i];dry[i:i+len(s)]+=s
+  # A few start, then everybody joins in.
+  size=min(1,.45+.3*r+.2*(c['rounds']<4)) if r<c['rounds']-1 else .9
+  for b,l in c['parts']:
+   i=int((1+(r*c['bar']+b)*beat+offset[l]+rng.normal(0,.008)-.07)*SR);m=len(T[l][0])+int(.5*SR)
+   s=rms(stand(T[l],rng,m,people=int(40+130*size),sync=.018,loose=.015),-20)*size;s=s[:n-i];dry[i:i+len(s)]+=s
   for b in c['claps']:
-   i=int((.8+(r*c['bar']+b)*beat+rng.normal(0,.01)-.07)*SR);h=hands(rng,int(30+60*size))*size*rng.uniform(.85,1.1);h=h[:len(clap)-i];clap[i:i+len(h)]+=h
-  for b in sorted({x for x,_,_ in c['plan']}|set(c['claps'])):
-   i=int((.8+(r*c['bar']+b)*beat)*SR);d=drum(rng)*.05*size;d=d[:len(clap)-i];clap[i:i+len(d)]+=d[:,None]
- n=len(dry);sung=morph(dry,carrier(rng,n));sung*=np.sqrt((dry**2).mean()/(sung**2).mean())
- y=echo(sung+dry*.75+clap*.8,bowl(rng,2.2,2,[(.03,.35,.03),(.36,.3,.1)]),.42,n)
- # The rest of the ground never goes quiet.
- under=rms(roar('369419',3+int(name[-1])*2,n),-20)+rms(throats(rng,n,4),-27);y=rms(y,-20)+under*.38
- save(name,fades(norm(filt(filt(y,'highpass',120),'lowpass',7000,1),-17),.7,1.7))
+   i=int((1+(r*c['bar']+b)*beat+rng.normal(0,.008)-.07)*SR);h=hands(rng,int(30+70*size))*size*rng.uniform(.8,1.1);h=h[:n-i];clap[i:i+len(h)]+=h
+  for b in range(0,c['bar'],2):
+   i=int((1+(r*c['bar']+b)*beat)*SR);d=(drum(rng)*.045*size)[:n-i];clap[i:i+len(d)]+=d[:,None]
+ # Rougher voices sing along: real shouting that follows the same words.
+ rough=morph(dry,carrier(rng,n));rough*=np.sqrt((dry**2).mean()/(rough**2).mean())
+ y=echo(dry+rough*.42+clap*.7,bowl(rng,2.2,2.1,[(.03,.35,.03),(.36,.32,.1)]),.36,n)
+ y=rms(y,-20)+(rms(roar('369419',3+int(name[-1])*2,n),-20)+rms(throats(rng,n,4),-27))*.36
+ save(name,fades(norm(filt(filt(y,'highpass',120),'lowpass',6500,1),-16.5),.9,2.2))
+def call(p):
+ # The announcer through the horns of the ground.
+ y=load(f"{S.speaker}/{p['id']}.wav");y=filt(np.tanh(rms(filt(y,'bandpass',[260,4200]),-13)*1.4),'bandpass',[240,4600],1);rng=np.random.default_rng(p['id']);n=len(y)+int(1.1*SR)
+ z=echo(y,bowl(rng,2,1.9,[(.17,.5,.02),(.34,.35,.05)]),.42,n);sf.write(f"{S.out}/nom{p['id']}.wav",fades(z*.6/np.abs(z).max(),.005,.8),SR)
+ return len(y)/SR
 if __name__=='__main__':
- S.setup(sys.argv[1],'',sys.argv[2],sys.argv[3],sys.argv[4])
- with cf.ProcessPoolExecutor(4) as e:
-  jobs=[e.submit(reactions)]+[e.submit(chant,c) for c in chants]
-  for j in jobs:j.result()
+ S.speaker,S.recordings,S.song,S.out=sys.argv[1:5];os.makedirs(S.out,exist_ok=True);reactions();answers()
+ with cf.ProcessPoolExecutor(4) as e:list(e.map(song,songs))
+ print([round(call(p),1) for p in json.load(open(pathlib.Path(__file__).parent/'../../src/roster.json'))])

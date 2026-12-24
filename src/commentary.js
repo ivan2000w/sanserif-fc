@@ -99,7 +99,7 @@ export class Commentator{
    this.say([own?'own':this.voice.has('tg'+who.cast)?'tg'+who.cast:'conceded',...(a===b?['levelThem']:own?[]:Math.random()<.4?['conceded']:[])],level.goal)
    return
   }
-  this.joy=this.time+15;this.gloom=-1;this.sing=this.time+16
+  this.joy=this.time+15;this.gloom=-1;this.sing=this.time+28
   this.crowd.cue('roar')
   const row=own?null:m.marks.get(who.id),n=row?.goals||0
   // The scorer is named, then speaker and stand share the name, three times.

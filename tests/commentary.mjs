@@ -21,7 +21,7 @@ const voix=seconds.voix,foule=seconds.foule
 for(const [kind,list] of Object.entries(lines))list.forEach((_,i)=>assert(voix.has(kind+i),kind+i))
 for(const p of squad)assert(voix.has('g'+p.id)&&voix.has('n'+p.id)&&foule.has('nom'+p.id),p.name)
 for(let i=0;i<11;i++)assert(voix.has('tg'+i)&&voix.has('tn'+i))
-for(const n of ['bed','roar0','ooh0','groan0','cheer0','swell0','clap0','chant0','chant3','ooh3'])assert(foule.has(n),n)
+for(const n of ['bed','roar0','ooh0','groan0','cheer0','swell0','clap0','chant0','song0','hey0','hey1','hey2','ooh3'])assert(foule.has(n),n)
 // The page may only be asked for sounds that exist.
 const source=readFileSync('./src/commentary.js','utf8')
 for(const [,kind] of source.matchAll(/say\(\[?'(\w+?)\d?'/g))assert(lines[kind],kind)
