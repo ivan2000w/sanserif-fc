@@ -378,3 +378,4 @@ body.film #hud,body.film #touch,body.film #receiver,body.film .mate{visibility:h
 @media(max-width:680px){.leagueGrid{grid-template-columns:1fr;gap:4px}.form span{width:16px}.table td,.table th{padding-left:4px;padding-right:4px}}
 #modal.league .actions{position:sticky;bottom:calc(-1*clamp(14px,2.4vw,36px));z-index:4;margin:8px 0 0;padding:10px 0 14px;background:#0d1930}
 @media(max-width:660px){#home .modes{grid-template-columns:1fr 1fr}#home .modes button:not(.go){font-size:14px}}
+.advice b{flex:none;color:var(--g);font-size:15px}
