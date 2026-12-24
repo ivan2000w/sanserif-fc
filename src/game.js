@@ -26,6 +26,7 @@ import {clockText} from './clock.js'
 import {Replay} from './replay.js'
 import {Coach,keyName} from './coach.js'
 import {Film} from './film.js'
+import {lines,cards} from './lineup.js'
 import {Contacts,contactSound,shaker} from './contact.js'
 import {best} from './report.js'
 import {COACH} from './bench.js'
@@ -577,11 +578,20 @@ function captions(){
  if(!name)return
  const skip='<em>'+(navigator.maxTouchPoints?'Touche l’écran':'Appuie sur une touche')+' pour passer</em>'
  const title=cupMatch?'Coupe &nbsp; / &nbsp; '+rounds[cup.round].name:leagueMatch?'Championnat &nbsp; / &nbsp; '+dayName(league.results.length):'Match amical &nbsp; / &nbsp; Saison 26–27'
- const [a,b]=match.stats,eleven=match.teams[0]
+ const [a,b]=match.stats
  el.innerHTML=(name==='stadium'?'<div class="title"><small>'+title+'</small><strong>Sanserif FC</strong><i>contre</i><strong>'+match.rival.name+'</strong></div>'
   :name==='tunnel'?'<div class="title low"><small>'+title+'</small><strong>L’entrée des équipes</strong></div>'
-  :name==='line'?'<div class="sheet"><small>Sanserif FC &nbsp; · &nbsp; '+match.shapes[0]+'</small><ol>'+eleven.map(p=>'<li><b>'+p.no+'</b>'+p.name+'<span>'+p.post.pos+'</span></li>').join('')+'</ol></div>'
+  :lines[name]?lineCaption(name)
   :'<div class="title low"><small>'+(name==='half'?'Mi-temps':'Coup de sifflet final')+'</small><strong>Sanserif FC &nbsp;'+a.goals+' − '+b.goals+'&nbsp; '+match.rival.name+'</strong></div>')+skip
+}
+// The names under the presented players, in the colours of their team.
+function lineCaption(name){
+ const {title,side=0}=lines[name],cast=cards(match,name,innerWidth/innerHeight),team=side?match.rival.name:'Sanserif FC'
+ const late=c=>'animation-delay:'+c.at.toFixed(2)+'s'
+ const head='<i class="wipe'+(side?' away':'')+'" style="--rival:#'+match.rival.shirt.toString(16).padStart(6,'0')+'"></i><div class="lines'+(side?' away':'')+'"><small>'+team+' &nbsp; · &nbsp; '+match.shapes[side]+'</small>'+(title?'<strong>'+title+'</strong>':'')+'</div>'
+ if(side)return head+'<div class="names">'+cast.map(({p})=>p).sort((a,b)=>a.slot-b.slot).map(p=>'<span><b>'+p.no+'</b>'+p.name+'</span>').join('')+'</div>'
+ if(cast.length===1){const [c]=cast;return head+'<div class="solo" style="'+late(c)+'"><b>'+c.p.no+'</b><span>'+(def[c.p.id]?.full||c.p.name)+'</span></div>'}
+ return head+cast.map(c=>'<div class="mark" style="left:'+c.left.toFixed(1)+'%;'+late(c)+'"><b>'+c.p.no+'</b><span>'+c.p.name+'<small>'+c.p.post.pos+'</small></span></div>').join('')
 }
 function skipFilm(){if(!film.playing)return false;film.stop();endFilm();return true}
 function endFilm(){
