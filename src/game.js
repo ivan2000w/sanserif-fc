@@ -18,6 +18,7 @@ import{Match}from'./match.js'
 import {formations,standard,spotsOf,refit,readTactic} from './formations.js'
 import{view}from'./scene.js'
 import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance,matchFacts,topScorers,otherResults} from './cup.js'
+import * as season from './league.js'
 import {clockText} from './clock.js'
 import {Replay} from './replay.js'
 import {Coach,keyName} from './coach.js'
@@ -44,6 +45,10 @@ const coach=new Coach({
 })
 let cup=readCup(null),cupMatch=false
 try{cup=readCup(localStorage.getItem(cupId))}catch{}
+const leagueId='sfc-league-1'
+let league=season.readLeague(null),leagueMatch=false
+try{league=season.readLeague(localStorage.getItem(leagueId))}catch{}
+function saveLeague(){try{localStorage.setItem(leagueId,JSON.stringify(league))}catch{}}
 function saveCup(){try{localStorage.setItem(cupId,JSON.stringify(cup))}catch{}}
 try{
  const old=JSON.parse(localStorage.getItem(storageId)||'null')
@@ -265,6 +270,11 @@ function swap(i){
 function prepare(next){prep=next;enforceBans();sel=-1;base=null;board=true;filter='';showRoster()}
 // Before a solo or cup match. The last choice is kept, so one press starts.
 function beforeMatch(inCup=false){
+ if(inCup==='league'){
+  prepare({side:0,bans:league.bans,title:'Championnat &nbsp; / &nbsp; '+dayName(league.results.length)+' contre '+season.field[season.opponent(league)].name,cta:'Coup d’envoi',
+   go:()=>play(false,null,null,'league'),back:showLeague})
+  return
+ }
  prepare({side:0,bans:inCup?cup.bans:[],title:inCup?'Coupe &nbsp; / &nbsp; '+rounds[cup.round].name+' contre '+rivals[rounds[cup.round].rival].name:'Avant le match',cta:'Coup d’envoi',
   go:()=>play(false,null,null,inCup),back:inCup?showCup:home})
 }
@@ -329,6 +339,7 @@ function advise(gap){
 function fullTime(){
  const score=finalScore(match),[a,b]=score.goals,draw=!score.pens&&a===b
  const wasCup=cupMatch,round=cup.round
+ if(leagueMatch&&!match.recorded){league=season.record(league,match,best(match));match.recorded={state:'league',league};saveLeague()}
  let note='',next='Rejouer',go=match.pk&&!match.regular?()=>play(true):()=>beforeMatch()
  if(wasCup){
   if(draw){note='Match nul. La place se joue aux tirs au but.';next='Tirs au but';go=shootout}
@@ -346,17 +357,23 @@ function fullTime(){
    next=state==='through'?'Tour suivant':'Voir la coupe';go=state==='through'?()=>beforeMatch(true):showCup
   }
  }
+ if(leagueMatch){
+  const l=match.recorded.league,at=season.rank(l),place=at===1?'Premier':at+'ᵉ'
+  note=season.over(l)?at===1?'Sanserif FC est champion !':'Saison terminée à la '+at+'ᵉ place.':(draw?'Un point.':a>b?'Trois points !':'Pas de point cette fois.')+' '+place+' du championnat.'
+  if(l.bans.length)note+=' '+l.bans.map(id=>def[id].name).join(', ')+(l.bans.length>1?' seront suspendus.':' sera suspendu.')
+  next='Voir le classement';go=showLeague
+ }
  const verdict=draw?'Match nul':(score.pens?score.pens[0]>score.pens[1]:a>b)?'Victoire !':'Défaite'
  const star=best(match),man=star&&def[star.id]
- let html='<small>'+(wasCup?'Coupe &nbsp; / &nbsp; '+rounds[match.round??round].name:'Fin du match')+'</small><h2 class="verdict">'+verdict+'</h2>'+
-  (match.recorded?.state==='champion'?trophy:'')+
+ let html='<small>'+(wasCup?'Coupe &nbsp; / &nbsp; '+rounds[match.round??round].name:leagueMatch?'Championnat &nbsp; / &nbsp; '+dayName(match.recorded.league.results.length-1):'Fin du match')+'</small><h2 class="verdict">'+verdict+'</h2>'+
+  (match.recorded?.state==='champion'||leagueMatch&&season.over(match.recorded.league)&&season.rank(match.recorded.league)===1?trophy:'')+
   '<div class="final"><span>Sanserif FC</span><b>'+score.goals.join(' − ')+'</b><span>'+match.rival.name+'</span></div>'+
   (score.pens?'<p class="pens">Tirs au but : '+score.pens.join(' − ')+'</p>':'')+(note?'<p class="note">'+note+'</p>':'')
  if(man)html+='<div class="star">'+avatar(man)+'<div><small>Homme du match</small><strong>'+man.full+'</strong><span>'+star.text+'</span></div></div>'
- const move=wasCup||match.pk?null:advise(a-b)
+ const move=wasCup||leagueMatch||match.pk?null:advise(a-b)
  if(move)html+='<div class="advice"><span>'+move.text+'</span><button id="level">Passer en '+levels[move.to]+'</button></div>'
  html+=statLines()+goalLines()+'<div class="actions"><button id="cont" class="go">'+next+'</button>'+
-  (draw&&!wasCup?'<button id="decide">Tirs au but</button>':'')+'<button id="quit">Accueil</button></div>'
+  (draw&&!wasCup&&!leagueMatch?'<button id="decide">Tirs au but</button>':'')+'<button id="quit">Accueil</button></div>'
  modal(html,'pause')
  if(move)bind('level',()=>{opts.skill=move.to;save();$('level').textContent='C’est noté';$('level').disabled=true})
  bind('quit',home);bind('cont',go);if($('decide'))bind('decide',shootout)
@@ -379,6 +396,29 @@ const trophy='<div class="trophy" aria-hidden="true"><svg viewBox="0 0 120 120">
 function scorerLine(scorers,before=''){
  const list=topScorers({scorers}).slice(0,before?1:3)
  return list.length?before+list.map(({id,goals})=>def[id].name+' ('+label(goals,'but','buts')+')').join(' · ')+(before?'.':''):''
+}
+const dayName=i=>(i?i+1+'ᵉ':'1ʳᵉ')+' journée'
+const dot=k=>'<i class="dot" style="background:#'+(k===season.US?0x15264d:season.field[k].shirt).toString(16).padStart(6,'0')+'"></i>'
+// The championship on one page: table, next opponent, scorers.
+function showLeague(){
+ before='home';if(match)home()
+ prep=null
+ const l=league,done=season.over(l),day=l.results.length,rows=season.table(l),at=season.rank(l)
+ const standings='<table class="table"><thead><tr><th></th><th>Équipe</th><th>J</th><th>Diff.</th><th>Pts</th><th class="form">Forme</th></tr></thead><tbody>'+rows.map((r,i)=>
+  '<tr class="'+(r.key===season.US?'us':'')+'"><td>'+(i+1)+'</td><td>'+dot(r.key)+season.nameOf(r.key)+'</td><td>'+r.played+'</td><td>'+(r.scored-r.against>0?'+':'')+(r.scored-r.against)+'</td><td><b>'+r.points+'</b></td><td class="form">'+r.form.slice(-5).map(f=>'<span class="'+f+'">'+f+'</span>').join('')+'</td></tr>').join('')+'</tbody></table>'
+ let next=''
+ if(!done){
+  const t=season.field[season.opponent(l)],star=tales.find(x=>x.key===t.star)
+  next='<div class="round now"><i style="background:#'+t.shirt.toString(16).padStart(6,'0')+'"></i><div><small>'+dayName(day)+' sur '+season.days+'</small><strong>'+t.name+'</strong></div><b>À jouer</b><div class="scout"><p>'+t.formation+' · '+t.style+'</p><div><div class="avatar">'+taleFace(star)+'</div><p><small>La star</small><strong>'+star.name+'</strong>'+t.starNote+'</p></div></div></div>'
+ }else next=(at===1?trophy:'')+'<p class="note">'+(at===1?'Champion ! Le trophée est à Sanserif FC.':'Saison terminée à la '+at+'ᵉ place.')+'</p>'
+ const top=season.scorers(l).slice(0,6)
+ const list=top.length?'<h3>Meilleurs buteurs</h3><ol class="tops">'+top.map(s=>'<li class="'+(s.team?'':'us')+'"><div class="avatar">'+(s.team?taleFace(tales.find(x=>x.key===s.star)):face(def[s.id]))+'</div><span><strong>'+(s.team?tales.find(x=>x.key===s.star).name:def[s.id].full)+'</strong>'+season.nameOf(s.team||season.US)+'</span><b>'+s.goals+'</b></li>').join('')+'</ol>':''
+ const last=day?'<h3>'+dayName(day-1)+'</h3><p class="mini days">'+season.gamesOn(l,day-1).map(g=>season.nameOf(g.a)+' <b>'+g.score.join(' − ')+'</b> '+season.nameOf(g.b)).join('<br>')+'</p>':''
+ const bans=l.bans.length&&!done?'<p class="mini">Suspendu pour ce match : '+l.bans.map(id=>def[id].name).join(', ')+'</p>':''
+ modal('<div class="bar"><div><small>Saison '+l.season+(l.titles?' &nbsp; ★ '+label(l.titles,'titre','titres'):'')+'</small><h2>Championnat</h2></div><button id="back">Retour</button></div><div class="leagueGrid"><section>'+next+bans+standings+'</section><section>'+(list||'<h3>Meilleurs buteurs</h3><p class="mini">Les premiers buts sont à venir. Chaque but de tes joueurs compte ici.</p>')+last+'</section></div>'+
+  '<div class="actions"><button id="cont" class="go">'+(done?'Nouvelle saison':'Jouer : '+dayName(day).toLowerCase())+' <i>→</i></button></div>','league')
+ bind('back',home)
+ bind('cont',()=>{if(done){league=season.nextSeason(league);saveLeague();showLeague()}else beforeMatch('league')})
 }
 function showCup(){
  before='home';if(match)home()
@@ -427,13 +467,13 @@ function duelLayout(){
  if(match.pk)$('netRole').hidden=true
 }
 function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
- prep=null;cupMatch=inCup;replay.clear()
+ prep=null;cupMatch=inCup===true;leagueMatch=inCup==='league';replay.clear()
  try{sound??=new AudioContext();sound.resume().catch(()=>{})}catch{}
  const selection=config?config.ids.map(([id,no])=>({...def[id],no})):roster
  // Online, the host sends both formations with the kick-off.
  const tactics=config?config.tactics:[{...tactic},rivalTactic]
  const settings=config?{...opts,weather:config.weather,seconds:config.seconds,tactics}:{...opts,tactics}
- match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,inCup?cupSettings(cup,settings):settings,fx)
+ match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,cupMatch?cupSettings(cup,settings):leagueMatch?season.leagueSettings(league,settings):settings,fx)
  $('rival').textContent=match.rival.short
  if(config){match.celebrations=config.celebrations;match.gifts=config.gifts}
  if(teams)match.active=match.humans[online.room.seat].p
@@ -444,8 +484,8 @@ function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
  if(!draw){try{draw=view($('field'),match.p,def)}catch(e){console.warn(e);draw=flatView()}}
  draw.players?.(match.p)
  $('home').hidden=true;$('hud').hidden=false;before='pause';ttl=0;goal=false;resume()
- stadium.begin(match,{round:inCup?cup.round:null})
- if(opts.walk&&!teams&&pk!==true&&!matchMedia('(prefers-reduced-motion:reduce)').matches){film.open(match,!walked||inCup);walked=true;captions();return}
+ stadium.begin(match,{round:cupMatch?cup.round:null})
+ if(opts.walk&&!teams&&pk!==true&&!matchMedia('(prefers-reduced-motion:reduce)').matches){film.open(match,!walked||!!inCup);walked=true;captions();return}
  paint(2);beep(1990,1640,.35,.035)
 }
 // Words over the scenes before and after the match.
@@ -456,7 +496,7 @@ function captions(){
  document.body.classList.toggle('film',!!name)
  if(!name)return
  const skip='<em>'+(navigator.maxTouchPoints?'Touche l’écran':'Appuie sur une touche')+' pour passer</em>'
- const title=cupMatch?'Coupe &nbsp; / &nbsp; '+rounds[cup.round].name:'Match amical &nbsp; / &nbsp; Saison 26–27'
+ const title=cupMatch?'Coupe &nbsp; / &nbsp; '+rounds[cup.round].name:leagueMatch?'Championnat &nbsp; / &nbsp; '+dayName(league.results.length):'Match amical &nbsp; / &nbsp; Saison 26–27'
  const [a,b]=match.stats,eleven=match.teams[0]
  el.innerHTML=(name==='stadium'?'<div class="title"><small>'+title+'</small><strong>Sanserif FC</strong><i>contre</i><strong>'+match.rival.name+'</strong></div>'
   :name==='tunnel'?'<div class="title low"><small>'+title+'</small><strong>L’entrée des équipes</strong></div>'
@@ -644,7 +684,7 @@ if(document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches){
  $('full').hidden=false
  $('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'});p?.catch?.(()=>{})}
 }
-bind('play',()=>{before='home';beforeMatch()});bind('cup',showCup);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop();skipFilm()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';prep=null;base=null;sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
+bind('play',()=>{before='home';beforeMatch()});bind('cup',showCup);bind('league',showLeague);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop();skipFilm()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';prep=null;base=null;sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
 function flatView(){
  let cv=document.createElement('canvas'),c=cv.getContext('2d');$('field').replaceChildren(cv)
  function render(b,a,dt,zoom){

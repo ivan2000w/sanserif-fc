@@ -362,3 +362,19 @@ body.film #hud,body.film #touch,body.film #receiver,body.film .mate{visibility:h
 .gifts label{background:#20314b;border-left:3px solid var(--g);border-radius:6px;padding:9px 11px;display:block}
 .gifts select{width:100%;font-weight:bold;margin:0 0 6px}
 .gifts span{display:block;font-size:12.5px;line-height:1.35;color:#d3def3}
+
+.leagueGrid{display:grid;grid-template-columns:1.45fr 1fr;gap:22px}
+.leagueGrid h3{font:900 17px/1.2 var(--face);margin:14px 0 8px}.leagueGrid .round{margin-bottom:12px}
+#modal.league{width:min(96vw,980px)}
+.table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.table th{font-size:11px;color:#b9c7dc;font-weight:400;text-align:right;padding:4px 6px}.table td{padding:7px 6px;text-align:right;border-top:1px solid #ffffff1c}
+.table th:nth-child(2),.table td:nth-child(2){text-align:left;white-space:nowrap}.table td:first-child{color:#b9c7dc;width:1.6em}
+.table .us{background:#f3d48922;font-weight:bold}.table .us td:first-child{box-shadow:inset 3px 0 var(--g)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1.5px solid #ffffffb0;margin-right:9px;vertical-align:-1px}
+.form span{display:inline-block;width:18px;font:bold 11px/18px Arial;text-align:center;border-radius:4px;margin-left:3px;background:#5a6780;color:#fff}.form .V{background:#2c9a5f}.form .D{background:#b04556}
+.tops{list-style:none;margin:0;padding:0}.tops li{display:flex;align-items:center;gap:11px;padding:6px 9px;border-radius:7px;margin-bottom:4px;background:#20314b}.tops .avatar{width:34px;height:34px;flex:none}
+.tops span{font-size:12px;color:#c4d2e8}.tops strong{display:block;font-size:14px;color:#fff}.tops b{margin-left:auto;font-size:19px;color:var(--g)}.tops .us{box-shadow:inset 3px 0 var(--g)}
+.days{line-height:1.75}.days b{color:#fff}
+@media(max-width:680px){.leagueGrid{grid-template-columns:1fr;gap:4px}.form span{width:16px}.table td,.table th{padding-left:4px;padding-right:4px}}
+#modal.league .actions{position:sticky;bottom:calc(-1*clamp(14px,2.4vw,36px));z-index:4;margin:8px 0 0;padding:10px 0 14px;background:#0d1930}
+@media(max-width:660px){#home .modes{grid-template-columns:1fr 1fr}#home .modes button:not(.go){font-size:14px}}
