@@ -2,6 +2,7 @@ import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.j
 import {clearCalls,organiseSupport,supportRun} from './support.js'
 import {resetPress,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
+import {gifts} from './gifts.js'
 import {strength,passSpeed} from './power.js'
 import {variant,strike,crossTarget} from './moves.js'
 import {startSkill,startFeint,endSkill,skillStep,skillBall,shieldStep,contain,protectedFrom} from './skills.js'
@@ -22,7 +23,7 @@ function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
 export class Match{
  constructor(squad,opts,fx){
- this.rival=opts.rival||rivals.rouges;this.marks=new Map();this.celebrations=choices;this.opts=opts;this.fx=fx;this.squad=squad
+ this.rival=opts.rival||rivals.rouges;this.marks=new Map();this.celebrations=choices;this.gifts=gifts;this.opts=opts;this.fx=fx;this.squad=squad
  this.p=[];this.b={x:0,y:.2,z:0,vx:0,vz:0,vy:0};this.half=1;this.elapsed=0;this.fouls=[0,0];this.sentOff=[];this.extra=0;this.lost=0;this.stats=[0,1].map(()=>({goals:0,passes:0,tries:0,shots:0,steals:0,time:0}));this.log=[]
  for(let i=0;i<22;i++){let slot=i%11,side=+(i>10),q={slot,side,slide:0,dive:0,phase:i,ang:0,kick:0,tired:0,block:0}
  this.p.push(q)}
@@ -169,6 +170,9 @@ export class Match{
  shot=strike(b,x,p.z>0?-1:1,move[1],q,style)
  if(p.side&&!penaltyKick)shot.z+=(Math.random()-.5)*3.4*ease(this)
  ;({z,speed,vy}=shot)
+ const power=trait(this,p).shot
+ // Faster, to the same spot.
+ if(power>1){speed*=power;vy=(vy-4.905*shot.flight)*power+4.905*shot.flight/power;shot.speed=speed;shot.flight/=power;shot.curl*=power*power}
  }
  if(through===2){
  x=range(target.x+target.vx*.6+(style==='lofted'?dir*(4+6*q):0),-51,51);z=range(target.z+target.vz*.6,-33,33)
@@ -189,7 +193,7 @@ export class Match{
  clearCalls(this)
  if(this.corner)this.corner.taken=true
  const penalty=!!this.free?.penalty;if(this.free)release(this,kind==='shot');this.free=null
- this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null,style,curl:shot?.curl||0,flight:shot?.flight||0,pace:shot?.speed||0,penalty}
+ this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null,style,curl:shot?.curl||0,flight:shot?.flight||0,pace:shot?.speed||0,near:!!shot&&dir*x-dir*b.x<17,penalty}
  if(style==='onetwo')p.go=this.elapsed+2.4
  if(!p.side&&kind==='pass')this.active=target
  }
@@ -202,7 +206,10 @@ export class Match{
  return true
  }
  // A keeper covers less ground against a faster shot.
- reach(t){return t.kind==='shot'?1.28-.022*range((t.pace||0)-24,0,14):1.28}
+ reach(t,p){
+ const extra=p?trait(this,p).reflex:0
+ return t.kind==='shot'?1.28-.022*range((t.pace||0)-24,0,14)+extra-(t.near?trait(this,t.p).finish:0):1.28
+ }
  // Who gets the ball for this button and direction.
  receiver(p,key,m,mod=0){
  const {through,cross}=variant(key,mod)
@@ -258,7 +265,7 @@ export class Match{
  lunge(a){
  begin(a,TACKLE,this.sideOf(a))
  const o=this.owner
- if(o&&D(o,a)<2.55&&this.canTackle(a)&&!(D(o,a)<1.9&&judge(this,a,o,'lunge'))){if(!pokeLoose(this,a,o))this.claim(a)}
+ if(o&&D(o,a)<2.55+trait(this,a).tackle&&this.canTackle(a)&&!(D(o,a)<1.9&&judge(this,a,o,'lunge'))){if(!pokeLoose(this,a,o))this.claim(a)}
  else a.block=.36
  }
  move(p,dx,dz,speed,dt){
@@ -430,8 +437,9 @@ export class Match{
  // A team-mate standing beside the passer lets the ball go by.
  if(t.kind==='pass'&&t.target&&t.target!==p&&p!==t.p&&t.p.side===p.side&&t.age<.22)continue
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
- let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):this.reach(t)
+ let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):this.reach(t,p)
  radius*=reaction(this,t,p)
+ if(t.kind==='pass'&&p.side!==t.p.side)radius*=trait(this,t.p).thread
  if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):2.08)){best=p;d=D(p,b)}
  }
  if(best){const height=b.y
@@ -514,7 +522,7 @@ export class Match{
  else if(press===2&&this.owner===p)shieldStep(this,p,m,dt)
  else if(press===2&&this.owner?.side)contain(this,p,m,dt)
  else if(press&&this.owner?.side)this.walk(p,this.b.x,this.b.z,8.65,dt)
- else this.move(p,...m,gait(m,run),dt)
+ else this.move(p,...m,gait(m,run)*pace(this,p),dt)
  }else this.bot(p,dt,hunters[p.side])
  }
  for(let i=0;i<22;i++)for(let j=0;j<i;j++){

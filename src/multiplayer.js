@@ -5,6 +5,7 @@ import {skills,SHIELD,shieldStep,contain} from './skills.js'
 import {formations} from './formations.js'
 import {firstTime} from './rebound.js'
 import {begin,packActs,readActs,validActs,SLIDE} from './acts.js'
+import {pace} from './character.js'
 import {gait,chaser,heading,queue,reliefs,receive as collect} from './feel.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -113,7 +114,7 @@ export class SharedMatch extends Match{
   else if(h.press===2&&this.owner===p)shieldStep(this,p,h.move,dt)
   else if(h.press===2&&this.owner&&this.owner.side!==p.side)contain(this,p,h.move,dt)
   else if(h.press&&this.owner?.side!==p.side)this.walk(p,this.b.x,this.b.z,8.65,dt)
-  else this.move(p,...h.move,gait(h.move,h.run),dt)
+  else this.move(p,...h.move,gait(h.move,h.run)*pace(this,p),dt)
  }
  // Nobody waits for ever for a friend who does not take a kick.
  hurry(dt){

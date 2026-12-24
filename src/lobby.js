@@ -1,4 +1,5 @@
 import {validStyle,defaultStyle} from './celebrations.js'
+import {readGifts} from './gifts.js'
 import {participant} from './relay.js'
 import {cleanCode,validCode,createRoom} from './room.js'
 import {GuestMotion} from './guest.js'
@@ -133,7 +134,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(r.host)$('startNet').onclick=()=>start()
  }
  function kickoff(m){
-  return {t:'start',n:lastSent,g:epoch,tactics:[{formation:m.shapes[0]},{formation:m.shapes[1],cast:m.cast}],celebrations:m.celebrations,seconds:m.opts.seconds,weather:m.opts.weather,ids:m.squad.map(q=>[q.id,q.no])}
+  return {t:'start',n:lastSent,g:epoch,tactics:[{formation:m.shapes[0]},{formation:m.shapes[1],cast:m.cast}],celebrations:m.celebrations,gifts:m.gifts,seconds:m.opts.seconds,weather:m.opts.weather,ids:m.squad.map(q=>[q.id,q.no])}
  }
  function presence(seat,gone){
   const m=getMatch()
@@ -197,6 +198,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
    composing=false;r.started=true;paused=false;again=null;epoch=obj.g;lastSeen=Number.isSafeInteger(obj.n)?obj.n:0;awake()
    guest=new GuestMotion();previous=null
    obj.celebrations=obj.celebrations.map((id,i)=>validStyle(id)?id:defaultStyle(i))
+   obj.gifts=readGifts(obj.gifts)
    play(r.teams,obj)
    getMatch().active=getMatch().humans[r.seat].p
    return

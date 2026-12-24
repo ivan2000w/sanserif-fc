@@ -34,7 +34,7 @@ assert(sprint('hare')<sprint('pig')&&sprint('pig')<sprint('tortoise'))
  const versus=new SharedMatch(squad,{seconds:45,skill:1},()=>{},sides(false,2)),coop=new SharedMatch(squad,{seconds:45,skill:1},()=>{},sides(true,2))
  for(const p of versus.p){assert.equal(trait(versus,p),plain);assert.equal(pace(versus,p),1)}
  assert(pace(coop,of(coop,'hare'))>1.1)
- for(const p of coop.teams[0])assert.equal(trait(coop,p),plain)
+ coop.gifts=null;for(const p of coop.teams[0])assert.equal(trait(coop,p),plain)
 }
 // Whole matches: the visitors use every kind of pass and trick.
 {

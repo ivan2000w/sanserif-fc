@@ -357,3 +357,8 @@ body.film #hud,body.film #touch,body.film #receiver,body.film .mate{visibility:h
  #modal.pause p{margin:5px 0;font-size:12px}
  #modal.pause .actions{bottom:0;margin-top:4px;padding:6px 0 9px}
 }
+.gifts{margin:12px 0 4px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gifts small{grid-column:1/3;margin:0}
+.gifts label{background:#20314b;border-left:3px solid var(--g);border-radius:6px;padding:9px 11px;display:block}
+.gifts select{width:100%;font-weight:bold;margin:0 0 6px}
+.gifts span{display:block;font-size:12.5px;line-height:1.35;color:#d3def3}

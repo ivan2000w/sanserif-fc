@@ -132,7 +132,7 @@ export function challenge(m,p){
  const o=m.owner,b=m.b,{shield}=trait(m,o)
  if(protectedFrom(m,p))return false
  if(!p.slot)return distance(o,p)<1.69
- if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)-shield
+ if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+trait(m,p).tackle-shield
  const d=distance(o,p),ball=distance(b,p)
  const level=pace(m,p.side),reach=trait(m,p).tackle-shield
  if(p.challengeAt!==undefined){
