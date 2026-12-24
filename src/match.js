@@ -16,7 +16,7 @@ import {formations,readTactic} from './formations.js'
 import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFree,guess,foulDelay} from './fouls.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP} from './acts.js'
-import {gait,meet,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose} from './feel.js'
+import {gait,meet,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -107,6 +107,8 @@ export class Match{
  passTarget(p,move,through=false){
  let best=-1e8,out,dir=this.dir(p.side),[ux,uz]=move,aim=!!(ux||uz)
  const human=this.humans?!!this.own(p):p===this.active&&!p.side
+ // Easier levels read the direction more freely, towards a mate who is free.
+ const help=human&&p.slot&&!through?ease(this):0
  if(this.corner?.p===p&&through===2)return cornerTarget(this,move)
  if(!aim){
   const runner=through&&this.teams[p.side].find(t=>t!==p&&t.go>this.elapsed)
@@ -115,7 +117,7 @@ export class Match{
  }
  for(let t of this.teams[p.side])if(t!==p&&!t.off){
  let dx=t.x-p.x,dz=t.z-p.z,d=length(dx,dz)||1,dot=aim?(dx*ux+dz*uz)/d:dir*dx/d
- let score=dot*(aim?45:13)-Math.abs(d-(through?22:13))*.6+(t.slot===0?-12:0)
+ let score=dot*(aim?45-9*help:13)-Math.abs(d-(through?22:13))*.6+(t.slot===0?-12:0)
  if(aim&&dot>.88&&t.call===(through?2:1))score+=3
  if(!aim||!p.slot)score+=Math.min(10,D(nearest(this.teams[1-p.side],t),t))*(p.slot?.8:1.9)
  if(!p.slot||p.side){for(let foe of this.teams[1-p.side]){
@@ -123,7 +125,8 @@ export class Match{
  if(v>.03&&v<1&&length(p.x+v*dx-foe.x,p.z+v*dz-foe.z)<1.9)score-=p.slot?13:80
  }}
  // Among mates in the same direction, prefer the one the ball can reach.
- if(human&&!through&&p.slot&&blocked(this,p,t))score-=8
+ if(human&&!through&&p.slot&&blocked(this,p,t))score-=12+7*help
+ if(help&&aim)score+=help*Math.min(6,D(nearest(this.teams[1-p.side],t),t))
  if(score>best){best=score;out=t}
  }return out
  }
@@ -422,6 +425,7 @@ export class Match{
  if(t.kind==='pass'&&t.target&&t.target!==p&&p!==t.p&&t.p.side===p.side&&t.age<.22)continue
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
  let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):this.reach(t)
+ radius*=reaction(this,t,p)
  if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):2.08)){best=p;d=D(p,b)}
  }
  if(best){const height=b.y
