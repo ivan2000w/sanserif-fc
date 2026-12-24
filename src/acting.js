@@ -382,7 +382,7 @@ const lend={P,G,solve,limb,turn,hands,crouch,arm,setArm,
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
  is in metres on the pitch and `size` the scale of the body.
  Returns the pose; its root is relative to the player. */
-export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,coming=null,rub=0,thrown,calm=false,meets=0,joy=null,ready=null,strike=null}={}){
+export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,coming=null,touching=1,rub=0,thrown,calm=false,meets=0,joy=null,ready=null,strike=null}={}){
  const o=v.acting??=fresh(),jump=hypot(p.x-o.x,p.z-o.z)>1.6||dt>.25||o.who!==p.id
  o.who=p.id
  const s=o.out,ang=p.ang,c=cos(ang),n=sin(ang)
@@ -404,7 +404,10 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  // Upright away from the play, low and ready close to it.
  const alert=p.preview||calm?0:p.slot?(hasBall?.22:.2+.4*ease((14-hypot(ball.x-p.x,ball.z-p.z))/10)):o.ready=mix(o.ready??.9,hasBall?.1:.9,1-exp(-dt*6))
  o.pace=jump?speed:o.pace+(speed-o.pace)*(1-exp(-dt*(speed>o.pace?9:13)))
- o.rub=jump?0:mix(o.rub||0,clamp(rub,-1,1),1-exp(-dt*9))
+ o.rub=jump?0:mix(o.rub||0,p.lean?0:clamp(rub,-1,1),1-exp(-dt*9))
+ // Shoulder to shoulder, from shoulder.js: which side, and how hard he pushes.
+ o.press=jump?0:mix(o.press||0,p.lean?p.lean.side*touching:0,1-exp(-dt*(p.lean?13:8)))
+ if(p.lean)o.force=jump?p.lean.k:mix(o.force??.5,p.lean.k,1-exp(-dt*10))
  const breath=sin(clock*2.6+(p.id||0)*2.6)*(1-clamp(speed/2))
  // Skills and shielding move the feet, hips and arms of the stride.
  const extra={bank:0,twist:0,lean:0,hip:0,windup:0,headTilt:0}
@@ -488,6 +491,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   turn(s,1,.06*k,0,-q*.16*k);turn(s,2,0,-q*.12*k,-q*.12*k);turn(s,4,0,0,q*.18*k)
   setArm(s,q,[q*.62,-.12,-.95,-q*.2],.75*k)
  }
+ if(abs(o.press)>.02&&!w)barge(s,o,hasBall,clamp(speed/3),clock,id)
  if(thrown!==undefined)throwing(s,thrown)
  if(signal>.01)setArm(s,1,[1.35+.1*sin(wave),-.45,-1.44+.15*sin(wave),-.12],signal)
  // On the ball without moving: a sole on top of it, eyes on the game.
@@ -600,6 +604,24 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  knees(s,rest*(joy?0:1),w||joy?1.7:.8)
  copy(o.last,s)
  return s
+}
+// Two players leaning on each other at a run. The hips go in and the feet stay
+// out, the near shoulder drops into the other one, the far arm keeps the
+// balance. Who is losing it gets bent away and pushes back from there. One has
+// the near arm across the other's chest, the other one has it tucked in behind,
+// so that they never go through each other.
+function barge(s,o,hasBall,fast,clock,id){
+ const q=o.press<0?-1:1,k=abs(o.press)*fast,f=clamp((o.force-.2)/.8),beat=.5+.5*sin(clock*15+(hasBall?0:.6)),give=(1-f)*(1-f)
+ // Bodies meet with every step.
+ const into=(.07+.07*f+.02*beat*f-.12*give)*k
+ crouch(s,(.05+.035*f)*k,0,(.1+.1*f)*k,q*into)
+ const roll=(.3+.2*f+.06*beat-.62*give)*k
+ turn(s,1,0,-q*(.1+.12*f)*k,-q*roll*.45);turn(s,2,.05*k,-q*(.06+.1*f)*k,-q*roll*.55)
+ // Eyes level, on the way ahead.
+ turn(s,4,-.06*k,q*(.12+.12*f)*k,q*roll*.8)
+ if(hasBall)setArm(s,q,[q*.72,-.42,-1.2,-q*.1],.9*k)
+ else setArm(s,q,[q*.34,.8,-1.0,0],.9*k)
+ setArm(s,-q,[-q*(1.05+.35*give+.12*beat),.15,-.55,0],(.75+.2*give)*k)
 }
 // The boot goes through the ball and on in the direction of the kick, also
 // when that is not where the body faces. A pass is played with the inside.

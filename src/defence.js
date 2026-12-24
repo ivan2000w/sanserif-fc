@@ -78,6 +78,23 @@ export function organise(m,dt){
  }
 }
 
+// Someone who chases a runner and has almost caught him runs up beside him,
+// shoulder against shoulder, more often than he puts in a foot from behind.
+// Decided once for every chase, and never right after the ball has been won.
+export function draws(m,p){
+ const o=m.owner
+ if(!o?.slot||o.skill||o.shield||m.opts.shoulder===0||m.guard>0||m.counterTime>0||p.challengeAt!==undefined)return null
+ const v=Math.hypot(o.vx,o.vz),w=Math.hypot(p.vx,p.vz)
+ if(v<4.4||w<3.8||(o.vx*p.vx+o.vz*p.vz)/(v*w)<.6)return null
+ const fx=o.vx/v,fz=o.vz/v,dx=p.x-o.x,dz=p.z-o.z,ahead=dx*fx+dz*fz,wide=dx*fz-dz*fx
+ if(ahead<-2.3||ahead>1||Math.abs(wide)>2.3)return null
+ if(p.chase?.touch!==m.touch||m.elapsed-p.chase.at>.4)p.chase={touch:m.touch,at:m.elapsed,go:Math.random()<(p.side?.6-.5*ease(m):.6),since:m.elapsed}
+ p.chase.at=m.elapsed
+ // He doesn't run along forever.
+ if(!p.chase.go||m.elapsed-p.chase.since>1.5)return null
+ const side=wide<0?-1:1
+ return {x:o.x+fz*side*.6+fx*.12,z:o.z-fx*side*.6+fz*.12}
+}
 // Follow a shallow interception angle rather than running at the last touch.
 // The second defender steps in when the carrier beats the first.
 export function defend(m,p,dt){
@@ -99,6 +116,12 @@ export function defend(m,p,dt){
    const lead=clamp(d*.042,.035,.44)
    m.walk(p,clamp(b.x+b.vx*lead,-52,52),clamp(b.z+b.vz*lead,-33.8,33.8),8.49+.46*level+burst,dt)
   }else{
+   const at=draws(m,p)
+   if(at){
+    const x=o.vx+(at.x-p.x)*4.5,z=o.vz+(at.z-p.z)*4.5
+    m.move(p,x,z,Math.min(Math.hypot(x,z),8.7+.5*level+burst),dt)
+    return true
+   }
    // Getting up to speed takes time, so run to where the carrier will be.
    const lead=clamp(d*(.052+.016*level)+Math.max(0,.06-(p.side?.45*ease(m):0)),.06,.78+.19*level)
    const speed=8.23+.7*level+burst-(p.side?.35*ease(m):0)
@@ -139,7 +162,7 @@ export function challenge(m,p){
  if(protectedFrom(m,p))return false
  if(!p.slot)return smother(m,p,o)
  // Level with him it is shoulder against shoulder, see shoulder.js.
- if(m.opts.shoulder!==0&&p.challengeAt===undefined&&alongside(m,p,o))return false
+ if(m.opts.shoulder!==0&&p.challengeAt===undefined&&(alongside(m,p,o)||p===m.pressPlan?.first&&draws(m,p)))return false
  if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+trait(m,p).tackle-shield
  const d=distance(o,p),ball=distance(b,p)
  const level=pace(m,p.side),reach=trait(m,p).tackle-shield
