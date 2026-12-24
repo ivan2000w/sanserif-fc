@@ -28,7 +28,7 @@ function seatToken(code){
 }
 const ids=['J1','J2','J3','J4']
 
-export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progress,clear,tactic=()=>readTactic(),compose=()=>{},notify=()=>{}}){
+export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progress,clear,tactic=()=>readTactic(),compose=()=>{},notify=()=>{},clips={row:()=>'',bind(){}}}){
  let room=null,lastInput=0,lastFrame=0,serial=0,paused=false,guest,previous,lastSent=0,lastSeen=0,epoch=0,again=null,lock=null
  let composing=false,rivalTactic=null
  // The first person on each side picks its formation and line-up.
@@ -269,8 +269,9 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
    '<h2>Sanserif FC &nbsp;'+a.goals+' − '+b.goals+'&nbsp; Les Rouges</h2>'+
    (m.interval?'<p class="ends">Changement de côté &nbsp; · &nbsp; ← Sanserif FC &nbsp; &nbsp; Les Rouges →</p>':'')+
    [['Tirs','shots'],['Passes réussies','passes'],['Ballons gagnés','steals']].map(([name,key])=>'<div class="line"><b>'+a[key]+'</b>'+name+'<b>'+b[key]+'</b></div>').join('')+
-   (m.over?composeButton():'')+
+   (m.over?clips.row()+composeButton():'')+
    (room.host?'<div class="actions"><button class="go" id="cont">'+(m.over?'Revanche':m.interval?'Deuxième mi-temps':'Reprendre')+'</button></div>':'<p>En attente de l’hôte…</p>'),'netpause')
+  if(m.over)clips.bind()
   $('leave').textContent='Quitter le salon';$('leave').onclick=leave
   if(room.host)$('cont').onclick=continueGame
   if($('compo'))$('compo').onclick=()=>choose(showPause)

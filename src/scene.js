@@ -18,7 +18,9 @@ export function view(root,people,roster){
  // Reduce only the 3D drawing buffer after sustained missed frames.
  // HUD and control hit areas always stay at native CSS resolution.
  let quality=1,slow=0,fast=0
- function resize(){ren.setPixelRatio(quality*Math.min(1.55,devicePixelRatio,1800/innerWidth));ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?52:31;cam.updateProjectionMatrix()}
+ // A video asks for a picture of its own size, then gives the screen back.
+ let fixed=null
+ function resize(){if(fixed)return;ren.setPixelRatio(quality*Math.min(1.55,devicePixelRatio,1800/innerWidth));ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?52:31;cam.updateProjectionMatrix()}
  resize();window.addEventListener('resize',resize)
  let seed=8;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
  const hemi=new T.HemisphereLight(0xfffaff,0xb8baac,2.0),sun=new T.DirectionalLight(0xfff3d6,2.15)
@@ -166,6 +168,8 @@ export function view(root,people,roster){
  }
  const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last}:null,goal||m.shot?null:deadBall(m),style)
  if(held){orb.position.set(held.x,held.y,held.z);shadow.position.set(held.x,.019,held.z)}
+ // An upright video stays closer to the scorer.
+ cam.zoom=fixed&&hero&&!view?1.35:1
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
  bench(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
@@ -204,5 +208,12 @@ export function view(root,people,roster){
  if(Math.abs(marker.x)>.98||Math.abs(marker.y)>.95||marker.z>1)return
  return [(marker.x+1)*innerWidth/2,(1-marker.y)*innerHeight/2]
  }
- render.players=ps=>people=ps;return render
+ render.players=ps=>people=ps
+ render.canvas=ren.domElement
+ render.frame=(w,h)=>{
+  fixed=w?[w,h]:null;cache=null
+  if(!w)return resize()
+  ren.setPixelRatio(1);ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()
+ }
+ return render
 }

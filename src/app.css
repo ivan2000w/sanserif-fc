@@ -345,8 +345,8 @@ body.film #hud,body.film #touch,body.film #receiver,body.film .mate{visibility:h
 @keyframes filmIn{from{opacity:0;translate:-24px 0}}
 @keyframes filmFade{from{opacity:0}}
 @media(max-height:480px){#film small{margin-bottom:5px;font-size:10px}}
-#film .lines{position:absolute;left:4%;top:12%;padding-left:16px;border-left:4px solid var(--g);animation:filmIn .5s .15s both}
-#film .lines strong{font-size:clamp(20px,3vw,44px);text-transform:uppercase}
+#film .lines{position:absolute;left:4%;top:9%;padding-left:16px;border-left:4px solid var(--g);animation:filmIn .5s .15s both}
+#film .lines small{margin-bottom:5px}#film .lines strong{font-size:clamp(18px,2.6vw,40px);text-transform:uppercase}
 #film .lines.away{border-color:#f5ead2}#film .lines.away small{color:#fff;margin:4px 0}
 #film .mark{position:absolute;bottom:11%;transform:translateX(-50%);display:flex;align-items:center;gap:clamp(5px,.8vw,12px);background:#071629eb;border-bottom:3px solid var(--g);padding:clamp(5px,.7vw,11px) clamp(7px,1vw,16px);animation:cardUp .4s both;white-space:nowrap}
 #film .mark b{font:900 clamp(17px,2.3vw,36px)/1 Arial;color:var(--g)}
@@ -356,10 +356,10 @@ body.film #hud,body.film #touch,body.film #receiver,body.film .mate{visibility:h
 #film .solo b{display:block;font:900 clamp(64px,13vw,200px)/.85 Arial;letter-spacing:-.05em;color:var(--g)}
 #film .solo span{display:block;margin-top:12px;font:900 clamp(22px,3.4vw,54px)/1.04 Arial;letter-spacing:-.02em;text-shadow:0 2px 18px #050c1a99}
 #film .names{position:absolute;left:4%;right:4%;bottom:9%;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 8px;animation:cardUp .5s .5s both}
-#film .names span{background:#2b0a10e0;padding:5px 11px;font:700 clamp(10.5px,1.2vw,18px)/1.2 Arial;white-space:nowrap}
+#film .names span{background:#12111ae0;padding:5px 11px;font:700 clamp(10.5px,1.2vw,18px)/1.2 Arial;white-space:nowrap}
 #film .names b{color:#f5ead2;margin-right:7px}
 #film .wipe{position:absolute;inset:-2% -45%;z-index:2;background:linear-gradient(100deg,#0000 6%,var(--g) 6% 9%,#fff 9% 10%,#0b2350 10% 90%,var(--g) 90% 94%,#0000 94%);animation:wipe .5s cubic-bezier(.5,0,.8,.6) both}
-#film .wipe.away{background:linear-gradient(100deg,#0000 6%,#f5ead2 6% 9%,#fff 9% 10%,#6d0f1e 10% 90%,#f5ead2 90% 94%,#0000 94%)}
+#film .wipe.away{background:linear-gradient(100deg,#0000 6%,#f5ead2 6% 9%,#fff 9% 10%,color-mix(in srgb,var(--rival,#c82137) 55%,#0b0d16) 10% 90%,#f5ead2 90% 94%,#0000 94%)}
 @keyframes wipe{to{translate:105% 0;visibility:hidden}}
 @keyframes cardUp{from{opacity:0;translate:0 26px}}
 @media(orientation:portrait){#film .mark{flex-direction:column;gap:2px;padding:6px 7px;text-align:center;bottom:15%}#film .solo{bottom:12%;width:90%}#film .solo b{font-size:88px}#film .names{bottom:12%}}
@@ -376,3 +376,49 @@ body.film #hud,body.film #touch,body.film #receiver,body.film .mate{visibility:h
 .gifts label{background:#20314b;border-left:3px solid var(--g);border-radius:6px;padding:9px 11px;display:block}
 .gifts select{width:100%;font-weight:bold;margin:0 0 6px}
 .gifts span{display:block;font-size:12.5px;line-height:1.35;color:#d3def3}
+
+.leagueGrid{display:grid;grid-template-columns:1.45fr 1fr;gap:22px}
+.leagueGrid h3{font:900 17px/1.2 var(--face);margin:14px 0 8px}.leagueGrid .round{margin-bottom:12px}
+#modal.league{width:min(96vw,980px)}
+.table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.table th{font-size:11px;color:#b9c7dc;font-weight:400;text-align:right;padding:4px 6px}.table td{padding:7px 6px;text-align:right;border-top:1px solid #ffffff1c}
+.table th:nth-child(2),.table td:nth-child(2){text-align:left;white-space:nowrap}.table td:first-child{color:#b9c7dc;width:1.6em}
+.table .us{background:#f3d48922;font-weight:bold}.table .us td:first-child{box-shadow:inset 3px 0 var(--g)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1.5px solid #ffffffb0;margin-right:9px;vertical-align:-1px}
+.form span{display:inline-block;width:18px;font:bold 11px/18px Arial;text-align:center;border-radius:4px;margin-left:3px;background:#5a6780;color:#fff}.form .V{background:#2c9a5f}.form .D{background:#b04556}
+.tops{list-style:none;margin:0;padding:0}.tops li{display:flex;align-items:center;gap:11px;padding:6px 9px;border-radius:7px;margin-bottom:4px;background:#20314b}.tops .avatar{width:34px;height:34px;flex:none}
+.tops span{font-size:12px;color:#c4d2e8}.tops strong{display:block;font-size:14px;color:#fff}.tops b{margin-left:auto;font-size:19px;color:var(--g)}.tops .us{box-shadow:inset 3px 0 var(--g)}
+.days{line-height:1.75}.days b{color:#fff}
+@media(max-width:680px){.leagueGrid{grid-template-columns:1fr;gap:4px}.form span{width:16px}.table td,.table th{padding-left:4px;padding-right:4px}}
+#modal.league .actions{position:sticky;bottom:calc(-1*clamp(14px,2.4vw,36px));z-index:4;margin:8px 0 0;padding:10px 0 14px;background:#0d1930}
+@media(max-width:660px){#home .modes{grid-template-columns:1fr 1fr}#home .modes button:not(.go){font-size:14px}}
+.advice b{flex:none;color:var(--g);font-size:15px}
+
+/* Two players on one device. */
+#seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
+.seat{display:flex;gap:12px;background:#20314b;border-radius:8px;padding:12px 14px;border-top:3px solid #4f8fc4}.seat.j2{border-top-color:#d2475d}
+.seat b{font:900 20px/1.1 var(--face)}.seat p{margin:5px 0 0;font-size:12.5px;color:#c4d2e8;line-height:2}.seat p span{white-space:nowrap;margin-right:9px;display:inline-block}.seat kbd{font-size:12px;font-weight:bold;color:#fff;padding:2px 7px;border-radius:4px;background:#0d1930;display:inline-block;line-height:1.4}
+.duo #hud .mate{min-width:26px;text-align:center}.duo .mate i{display:block;height:3px;border-radius:2px;background:var(--g);margin-top:1px}
+.duo #touch,.duo #tips,.duo #receiver,.duo #control,.duo #coach,.duo #power{display:none!important}
+#halves{display:none}.duo #halves{display:flex;position:absolute;inset:0;pointer-events:none}
+@media(pointer:coarse){.duo #map{display:none}}
+.half{position:relative;flex:1}.half.alone{flex:none;width:56%}
+.half .area{position:absolute;left:0;top:30%;bottom:0;width:50%;pointer-events:auto;touch-action:none}
+.ring{position:absolute;left:14px;bottom:max(16px,var(--b,0px));width:84px;height:84px;border-radius:50%;border:2px solid #ffffff90;background:#0b1d3638;pointer-events:none}
+.ring i{position:absolute;inset:27%;border-radius:50%;background:#ffffffc0}.ring.sprint{border-color:var(--g)}
+.half .keys{position:absolute;right:12px;bottom:max(16px,var(--b,0px));display:grid;grid-template-columns:auto auto;gap:7px;justify-items:end}
+.half .keys button{width:54px;height:54px;border-radius:50%;padding:0;font-size:12px;pointer-events:auto;touch-action:none;color:#fff;background:#1b4567d0;border:1px solid #fff6}
+.half.j2 .keys button{background:#a12035d0}.half .keys [data-a=lob]{align-self:end}.half .keys [data-a=pass]{grid-column:1/-1;width:62px;height:62px}
+body.film #halves,body.replay #halves{display:none}
+.half+.half{border-left:1px dashed #ffffff30}
+@media(max-width:660px){#seats{grid-template-columns:1fr}#home .modes button:nth-of-type(6){grid-column:auto}#home .modes button:last-child{grid-column:1/-1}}
+@media(max-width:660px) and (orientation:portrait){.ring{width:70px;height:70px;left:8px}.half .keys{right:6px;gap:5px}.half .keys button{width:44px;height:44px;font-size:11px}.half .keys [data-a=pass]{width:52px;height:52px}}
+.coop .half.j2 .keys button{background:#8c5a10d8}
+
+/* Goal videos. */
+.clips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 4px}.clips span{font-size:13px;color:#c4d2e8;margin-right:4px}.clips button{font-size:13px;padding:9px 13px}
+.reel{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;margin-top:12px}
+#reelView canvas,#reelView video{display:block;height:min(62vh,560px);aspect-ratio:9/16;border-radius:10px;background:#070e20}
+.meter{height:6px;border-radius:3px;background:#ffffff22;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--g)}
+a.button{display:inline-block;background:#20314e;color:#fff;text-decoration:none;padding:14px 21px;border-radius:7px;font-size:15px;font-weight:bold}a.button.go{background:#f3d489;color:#13213c}
+@media(max-width:660px) and (orientation:portrait){.reel{grid-template-columns:1fr;justify-items:center;text-align:center;gap:12px}#reelView canvas,#reelView video{height:52vh}.reel .actions{justify-content:center}.meter{width:70vw}}

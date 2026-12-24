@@ -37,7 +37,7 @@ function frame(cast,all,aspect){
  const wide=2*max(...cast.map(c=>abs(c.x)))+(upright(aspect)?.85:1)
  const tall=upright(aspect),h=max(all?2.2:tall?2.75:cast.length===1?1.36:1.6,wide/aspect)
  // Upright pictures keep room for the title above the heads.
- return {h,y:max(.7,(all?2.3:tall?2.4:1.99)-h/2),r:h/2/tan(fov*PI/360)}
+ return {h,y:max(.7,(all?2.3:tall?2.4:cast.length>2?2.2:1.99)-h/2),r:h/2/tan(fov*PI/360)}
 }
 // Place of a player in the picture, in percent from the left.
 export function cards(m,name,aspect){
