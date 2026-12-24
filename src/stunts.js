@@ -1,11 +1,11 @@
 import {heart as HEART} from './fist.js'
-import {FLIP,ROBOT,BOWLING,FISHING,TRAIN,ROWING,CRADLE,SELFIE,LENS,SHIRT,FRIEND,BENCH,CLAP,claps,hugged,release,rolling,pins,hooked,landed} from './parties.js'
+import {FLIP,ROBOT,BOWLING,FISHING,TRAIN,ROWING,CRADLE,SELFIE,LENS,SHIRT,FRIEND,BENCH,CLAP,claps,hugged,flight,letGo,feet,release,rolling,pins,hooked,landed} from './parties.js'
 
 // The poses of the bigger goal celebrations. `by` lends the limbs of acting.js:
 // hands() puts wrists at points seen from the chest (or from the hips), crouch()
 // lowers the body over its feet, face() turns the head, limb() puts an ankle somewhere, spin() turns the
 // whole body around its hips. role 0 is the scorer, 1 to 4 are the team-mates.
-const {sin,cos,PI,min,max,abs,floor,hypot}=Math
+const {sin,cos,PI,min,max,abs,floor,hypot,exp}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
 const ease=t=>{t=clamp(t);return t*t*(3-2*t)}
 const mix=(a,b,k)=>a+(b-a)*k
@@ -221,10 +221,40 @@ function shirt(by,s,t,role,clock){
  if(both>.9){by.crouch(s,.02+.02*sin(t*7),0,0);s.feet=3}
  return true
 }
-function bench(by,s,t,k,role,clock){
+// Off one foot, through the air with open arms, and on to the coach: legs round
+// the waist, arms round the neck, head beside head. Then down again.
+function aboard(by,s,t,clock){
+ const free=ease((t-hugged)/.3)
+ if(free<1){
+  const u=clamp(t/flight+1),off=ease((t+flight+.1)/.16),down=ease((t-letGo)/(feet-letGo)),hold=1-down
+  // How far the legs have closed, and the arms.
+  const wrap=ease((t+.17)/.26)*(1-ease((t-letGo+.04)/.2)),close=ease((t+.09)/.2)*(1-free),reach=ease((t+flight+.12)/.24)*(1-free)
+  const sag=.055*exp(-max(0,t)*7)*sin(min(1,max(0,t)*9)*PI),land=ease((t-feet+.05)/.08)*(1-ease((t-feet-.04)/.24))
+  s.root[1]+=(.27*(1-(1-u)**2)-.03*ease(t/.3)-sag)*hold*off
+  s.root[0]+=.075*close*hold
+  const lean=.16*reach*(1-close)+.1*close*hold
+  by.turn(s,0,lean,0,0);by.turn(s,1,.1*close*hold,0,0);by.turn(s,2,.12*close*hold,0,0)
+  by.solve(s)
+  const h=s.root[1]
+  for(const q of [-1,1]){
+   const i=q<0?8:14,foot=by.ankle(q)
+   // The right foot pushes off, the left knee drives up.
+   const air=q<0?[-.1,h-.72,-.34]:[.12,h-.5,.1],round=[q*-.03,h-.17+q*.045,.58],a=off*(1-wrap)*hold,w=wrap
+   const X=foot[0]*(1-a-w)+s.root[0]*w+air[0]*a+round[0]*w,Y=foot[1]*(1-a-w)+air[1]*a+round[1]*w,Z=foot[2]*(1-a-w)+air[2]*a+round[2]*w
+   if(a+w>.01)by.limb(s,i,by.at(X,Y,Z),[q*.8*w,0,1],w>.05?by.way(q*w*1.1,.1*w,1-.6*w):undefined)
+  }
+  by.hands(s,q=>[q*mix(.36,q<0?.02:.05,close),mix(.24,q<0?.03:-.06,close),mix(.36,.46,close)],q=>[q,-.35,-.1],reach)
+  by.turn(s,3,.1*close*hold,0,-.12*close*hold);by.turn(s,4,.12*close*hold-.12*reach*(1-close),0,-.2*close*hold)
+  if(off>.4&&down<.92)s.feet=0
+  if(land>.01)by.crouch(s,.09*land,.02*land,.16*land)
+ }
+ if(free)bounce(by,s,free,clock,0,.22)
+}
+function bench(by,s,t,k,role,clock,caught){
  const free=ease((t-hugged)/.3)
  if(role){bounce(by,s,k,clock,role,.16);return free>.5}
- // Into the arms of the coach, then up and down with all of them.
+ if(caught)return aboard(by,s,t,clock)||free>.5
+ // Up and down with all of them.
  const leap=sin(PI*clamp((t+.05)/.42)),hug=k*(1-free)
  if(hug>.01){
   by.crouch(s,.03*hug,.07*hug,.12*hug+.03*sin(t*8)*hug)
@@ -246,11 +276,12 @@ function clap(by,s,t,k){
  s.feet=3
 }
 // Returns whether the hands are closed.
-export function stunt(by,s,{style,t,role=0},clock){
+export function stunt(by,s,{style,t,role=0,caught},clock){
  // The bowler has carried the ball from the net.
  if(t<0){
   if(style===BOWLING&&!role)by.hands(s,q=>q<0?[-.08,-.02,.3]:[.12,-.04,.28],q=>[q,-.6,-.2],ease((t+1.8)/.2))
   if((style===SHIRT||style===FRIEND)&&!role)return shirt(by,s,t,0,clock)
+  if(caught&&t>-flight-.12)aboard(by,s,t,clock)
   return false
  }
  const k=ease(t/.3)
@@ -265,7 +296,7 @@ export function stunt(by,s,{style,t,role=0},clock){
  case SELFIE:return selfie(by,s,t,k,role)
  case LENS:return lens(by,s,t,k,role,clock)
  case SHIRT:case FRIEND:return shirt(by,s,t,role,clock)
- case BENCH:return bench(by,s,t,k,role,clock)
+ case BENCH:return bench(by,s,t,k,role,clock,caught)
  case CLAP:clap(by,s,t,k);return false
  }
  return false

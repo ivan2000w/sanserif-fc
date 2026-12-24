@@ -8,12 +8,12 @@ import {looks} from './looks.js'
 import {printKit,homeShirt,badge} from './kit.js'
 import {pose,animate,cadence} from './motion.js'
 import {smooth} from './group.js'
-import {hugged} from './parties.js'
+import {hugged,embrace,flight,letGo,COACH} from './parties.js'
+export {COACH}
 import {taleHead} from './taleHeads.js'
 
 const {sin,cos,PI,abs,exp,hypot,atan2,acos,sqrt,max,min}=Math
 
-export const COACH=21
 // World positions. The dugouts stand in front of the far stand.
 export const SEAT={top:.69,floor:.16,z:-38.2,edge:-36.8}
 // Sanserif needs two shelters side by side, the opponents one.
@@ -77,8 +77,10 @@ const arms={
  shout:b=>both(b,s=>[s*.105,.215,.2],s=>[s*.45,-1,.1],true),
  clap:(b,t)=>{const o=.035+.1*abs(sin(t*9));both(b,s=>[s*o,.08,.33],s=>[s,-.6,-.1],true)},
  // Both hands push the team up the pitch.
- // Arms round whoever comes running.
- hug:(b,t)=>both(b,s=>[s*.19,.16+.03*sin(t*8+s),.43],s=>[s,-.2,-.1],true),
+ // Arms open for whoever comes running, then closed: one hand carries, the
+ // other lies on the back.
+ open:b=>both(b,s=>[s*.34,.06,.42],s=>[s,-.5,-.15],true),
+ hold:b=>both(b,s=>s<0?[-.07,-.24,.44]:[.05,.1,.47],s=>[s,-.35,-.05],true),
  press:(b,t)=>{const k=.5+.5*sin(t*6);both(b,s=>[s*.2,.12+.06*k,.3+.19*k],s=>[s,-.7,-.1],true)},
  // The roar of the club portrait: elbows out, fists by the waist.
  roar:(b,t)=>{const k=.02*sin(t*24);both(b,s=>[s*.27,-.1+k,.25],s=>[s,-.1,-.55],true)},
@@ -283,32 +285,45 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
    if(abs(want-boss.x)<.2)boss.going=false
    if(boss.going)speed=clamp(abs(want-boss.x)*1.4,.5,1.7)*Math.sign(want-boss.x)
   }
+  // Two people meet: from here on both follow the same few lines of parties.js.
+  const held=meet?.caught&&meet.t>-.4&&meet.t<hugged?embrace(meet.t):null
   boss.vx+=(speed-boss.vx)*(1-exp(-dt*(meet?14:5)));boss.x+=boss.vx*dt
   if(k===1&&goal<0){boss.x=want;boss.vx=0;boss.going=false}
   boss.z+=(z-boss.z)*(k===1?1:1-exp(-dt*2.2))
-  const pace=abs(boss.vx),walking=pace>.35
+  boss.vz=0
+  if(held){
+   const n=meet.t<0?1-exp(-dt*14):1,was=boss.z
+   boss.x+=(held.x-boss.x)*n;boss.z=was+(held.z-was)*n;boss.vx=0;boss.vz=dt?clamp((boss.z-was)/dt,-3,3):0
+  }
+  const pace=hypot(boss.vx,boss.vz),walking=abs(boss.vx)>.35
   boss.phase+=dt*cadence(pace)
-  const face=meet&&!walking?0:walking?Math.sign(boss.vx)*1.25:clamp(atan2(b.x-boss.x,b.z-boss.z),-1.1,1.1)
-  boss.ang+=near(boss.ang,face)*(k===1?1:1-exp(-dt*5))
+  const face=held?held.ang:meet&&!walking?0:walking?Math.sign(boss.vx)*1.25:clamp(atan2(b.x-boss.x,b.z-boss.z),-1.1,1.1)
+  boss.ang+=near(boss.ang,face)*(k===1?1:1-exp(-dt*(held?16:5)))
   if(!seen(v,boss.x,boss.z,cam,12))return
   // The same steps and foot work as the players.
   const p={lean:0,headTilt:0},size=[v.body.scale.x,v.body.scale.y,v.body.scale.z],s=perform(boss,v,dt,clock,b,true,size,{calm:true})
   writeBones(v.bones,s)
-  let lift=0
-  if(goal>=0&&scored){
+  let lift=0,dip=0
+  if(held){
+   // Ready with bent knees, then the weight arrives and the back gives way.
+   const t=meet.t,ready=smooth((t+.4)/.25)*(1-smooth(t/.12)),hit=smooth(t/.12),carry=hit*(1-smooth((t-letGo)/.3))
+   dip=.04*ready+(.03+.06*exp(-max(0,t)*5))*carry
+   p.lean=.2*ready-(.13+.12*exp(-max(0,t-.05)*5)*hit)*carry;p.headTilt=-.1*carry-.1*ready
+  }else if(goal>=0&&scored){
    const roar=meet?meet.t<hugged:goal<1.9
    p.lean=roar?-.13+.03*sin(goal*25):.02;p.headTilt=roar?-.2:-.12
    if(!roar&&(meet||goal<4.6))lift=.3*abs(sin(goal*6.3))
   }else if(goal>=0){p.lean=.12+.1*smooth(goal);p.headTilt=.14*smooth(goal-.6)}
   // Knees give on the way up and down.
   if(lift)for(const j of [8,14]){v.bones[j].rotateX(-1.1*lift);v.bones[j+1].rotateX(2*lift);v.bones[j+2].rotateX(.9*lift)}
-  v.bones[1].rotateX(p.lean*.55);v.bones[2].rotateX(p.lean*.45);v.bones[4].rotateX(p.headTilt)
-  const act=goal>=0?(scored?meet?meet.t<-.25?'raised':meet.t<hugged?'hug':'raised':(goal<1.9?'roar':goal<4.6?'raised':'clap'):goal<2.3?'head':'hips'):walking?'':gesture(m,b,boss.side)
+  if(dip){const a=acos(1-dip/.84);for(const j of [8,14]){v.bones[j].rotateX(-a);v.bones[j+1].rotateX(2*a);v.bones[j+2].rotateX(-a)}}
+  v.bones[1].rotateX(p.lean*.55);v.bones[2].rotateX(p.lean*.45);v.bones[4].rotateX(p.headTilt);if(held)v.bones[4].rotateZ(-.16*smooth(meet.t/.2)*(1-smooth((meet.t-letGo)/.3)))
+  const act=goal>=0?(scored?meet?held&&meet.t<letGo+.2?meet.t<-.02?'open':'hold':'raised':(goal<1.9?'roar':goal<4.6?'raised':'clap'):goal<2.3?'head':'hips'):walking?'':gesture(m,b,boss.side)
   if(act)arms[act](v.bones,clock)
   v.walking=true
-  settle(v,v.fresh?1:k===1?1:1-exp(-dt*(goal>=0?13:7)))
+  settle(v,v.fresh?1:k===1?1:1-exp(-dt*(held?20:goal>=0?13:7)))
   const c=cos(boss.ang),n=sin(boss.ang),rx=s.root[0]*size[0],rz=s.root[2]*size[2]
-  place(v,boss.x+rx*c+rz*n,s.root[1]*size[1]+lift,boss.z-rx*n+rz*c,boss.ang,0)
+  place(v,boss.x+rx*c+rz*n,(s.root[1]-dip)*size[1]+lift,boss.z-rx*n+rz*c,boss.ang,0)
  }
  function substitute(v,seat,m,b,dt,goal,scored,cam,k,spot){
   const {look,seed}=v,ht=look.height
