@@ -8,10 +8,11 @@ import green from './eye-3.webp'
 import bodyData from './body.sfc'
 import farBody from './body-far.sfc'
 import {readRig,createBody} from './rig.js'
-import {celebrate,choices} from './celebrations.js'
+import {celebrate,choices,KNEE_SLIDE,kneesAt} from './celebrations.js'
 import {looks} from './looks.js'
 import {heads,readDistant} from './head.js'
 import {coast,embrace} from './group.js'
+import {KNEES} from './acts.js'
 import {pose,animate} from './motion.js'
 import {perform,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
 import {printKit,homeShirt} from './kit.js'
@@ -35,6 +36,23 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   return {...model,map,shadow:flat(.85,.59,.012,dark)}
  })
  let clock=0,colours=rivals.rouges,held=null
+ // How close the nearest opponent runs beside the player on the ball, from
+ // -1 on the right to 1 on the left, and the same seen by the opponent.
+ let duel=0,duelBack=0,rubbing=null
+ const beside=(p,q)=>{
+  const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz)||1,side=(dx*Math.cos(p.ang)-dz*Math.sin(p.ang))/d
+  return Math.max(0,Math.min(1,(1.35-d)/.4))*(Math.abs(side)>.5?side:0)
+ }
+ function contact(team,owner){
+  duel=duelBack=0;rubbing=null
+  if(!owner?.slot)return
+  let best=1.35
+  for(const q of team){
+   const d=q.side===owner.side||!q.slot||q.off?9:Math.hypot(q.x-owner.x,q.z-owner.z)
+   if(d<best&&Math.cos(q.ang-owner.ang)>.6){best=d;rubbing=q}
+  }
+  if(rubbing){duel=beside(owner,rubbing);duelBack=beside(rubbing,owner)}
+ }
  function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
@@ -73,18 +91,20 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   m.signal=afterGoal||p===owner?0:v.signal
   m.wave=clock*11+p.slot
   if(p.preview&&!m.gait)m.headTilt=k===13 ? -.155 : -.092
+  if(p.preview&&age<0)delete player.act
   if(age>=0){
    celebrate(m,style,age)
    planned=1
+   if(style===KNEE_SLIDE){planned=0;if(age>=kneesAt&&age<kneesAt+2.2)player.act={k:KNEES,t:age-kneesAt,s:1,h:0};else if(player.act?.k===KNEES)delete player.act}
    if(track&&style===0){
     // Arms out like wings, on the legs of a real run.
     planned=0
     player.vx=track.airSpeed*Math.sin(ang);player.vz=track.airSpeed*Math.cos(ang);player.phase=track.airPhase
    }
   }
-  const wings=age>=0&&!planned&&m.arm
+  const wings=age>=0&&!planned&&style===0&&m.arm
   if(track){embrace(m,track,afterGoal);planned=Math.max(planned,track.join||0)}
-  if(p.preview&&!m.gait)planned=1
+  if(p.preview&&!m.gait&&!player.act)planned=1
   const throwing=player.throwPhase
   if(throwing!==undefined&&throwing<=1){
    Object.assign(m,{hip:.911,windup:0,kick:0,impact:0,shift:0,breath:0,lean:0,twist:0,bank:0,gaze:0,headTilt:-.06})
@@ -94,7 +114,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   // comes from acting.js, and the two are blended where they meet.
   if(planned){animate(bones,m);if(throwing!==undefined)throwArms(bones,throwing);readBones(bones,posed,m.hip,m.shift||0)}
   const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,other:posed,otherWeight:planned,
-   watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track})
+   watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
   const c=Math.cos(ang),n=Math.sin(ang),rx=s.root[0]*v.size[0],rz=s.root[2]*v.size[2]
   const px=x+rx*c+rz*n,pz=z-rx*n+rz*c
@@ -107,12 +127,13 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   }
   v.shadow.position.set(px,.012,pz)
  }
- return (team,duel,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges)=>{
+ return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges)=>{
   colours=rival;held=null
   clock+=Math.min(dt,.1)
+  contact(team,owner)
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
-   const visible=center?track||Math.hypot(p.x-center.x,p.z-center.z)>3.8:!duel||p===duel.kicker||p===duel.keeper
+   const visible=center?track||Math.hypot(p.x-center.x,p.z-center.z)>3.8:!shootout||p===shootout.kicker||p===shootout.keeper
    draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track,camera)
   })
   return held
