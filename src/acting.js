@@ -7,7 +7,7 @@ import moves from './moves.sfc'
 import {cadence} from './motion.js'
 import {trick,brace} from './skills.js'
 import {grip} from './throwin.js'
-import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,lasts} from './acts.js'
+import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,lasts} from './acts.js'
 
 const {sin,cos,PI,hypot,atan2,sqrt,min,max,abs,exp}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
@@ -147,6 +147,7 @@ clipOf[ROLL]={c:clips.roll,from:clips.roll.mark-.1,in:.1,out:.2}
 clipOf[KNEES]={c:clips.knees,from:0,in:.12,out:.25}
 clipOf[TRAP]={c:null,in:.12,out:.16}
 clipOf[REGRET]={c:null,in:.34,out:.45}
+clipOf[WALL]={c:null,in:.3,out:.2}
 // A fouled player ends up on the ground holding a leg.
 const lying=.5
 function actPose(a,clock,out){
@@ -163,7 +164,7 @@ function actPose(a,clock,out){
  return sample(c,t,out,flip)
 }
 function fade(a,speed){
- const c=clipOf[a.k],hold=a.k===TRIP&&a.h
+ const c=clipOf[a.k],hold=a.k===WALL||a.k===TRIP&&a.h
  // On the run, the leg goes straight back into the stride.
  const lasting=a.k===SHOT||a.k===PASS?lasts[a.k]*(1-.34*clamp((speed-3)/4)):lasts[a.k]
  return min(ease(a.t/c.in),hold?1:ease((lasting-a.t)/c.out))
@@ -212,6 +213,8 @@ function crouch(s,drop,ahead,bend,over=0){
  solve(s)
  for(const i of [0,1])limb(s,i?14:8,ankles[i],[0,0,1])
 }
+// In the wall: hands low in front, chin down.
+const guarded=(s,k)=>hands(s,q=>[q*.05,-.03,.15],q=>[q,-.2,-.15],k,0)
 // A throw-in: one foot back, behind the line, the back arched, the ball from behind the head, and
 // the whole trunk behind it. The ball follows grip() in the match as well.
 function throwing(s,t){
@@ -357,6 +360,8 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    solve(s);const q=act.s,i=q<0?8:14,m=sin(PI*clamp(act.t/lasts[TRAP]))
    limb(s,i,foot.copy(P[i+2]).lerp(hold.set(q*.1,.17,.34),w*m),[0,0,1]);turn(s,i+2,-.2*m*w,q*.7*m*w,0)
    s.root[1]-=.03*w*m
+  }else if(act.k===WALL){
+   crouch(s,.03*w,0,.14*w);turn(s,4,.12*w,0,0);guarded(s,w)
   }else if(act.k===REGRET){
    // Legs keep walking underneath. Whoever sprints has other worries.
    feelings(s,act,w*(act.h>2?1:clamp((5-speed)/2)),clock)
@@ -365,9 +370,10 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    // A pass is the same swing as a shot with quieter arms.
    if(act.k===PASS){copy(A,s);blend(s,B,w);blend(s,A,.55,5,8);blend(s,A,.55,11,14)}
    else blend(s,B,w)
-   if(act.k===HEADER){
+   if(act.k===HEADER&&act.h)guarded(s,w)
+   else if(act.k===HEADER){
     // Arch the back on the way up, then whip through the ball.
-    const u=act.t-.34,whip=w*(u<0?-.42*ease(1+u/.2):mix(-.42,.62,ease(u/.09))*(1-ease((u-.12)/.25)))
+    const u=act.t-.34,whip=(p.slot?w:.25*w)*(u<0?-.42*ease(1+u/.2):mix(-.42,.62,ease(u/.09))*(1-ease((u-.12)/.25)))
     turn(s,1,whip*.55,0,0);turn(s,2,whip*.55,0,0);turn(s,4,whip*.45,0,0)
     for(const q of [-1,1])setArm(s,q,[q*(.75-whip*.3),-.1+whip*.5,-1.0,-q*.15],.8*w)
    }
@@ -395,10 +401,10 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  }
  // A goalkeeper's hands.
  if(!p.slot&&!p.preview){
-  const d=hypot(lx,lz),y=ball.y/size[1],away=w>0&&o.act.k===DIVE&&o.act.t<1.05
+  const d=hypot(lx,lz),y=ball.y/size[1]-(w>0&&o.act.k===HEADER?.25:0),away=w>0&&o.act.k===DIVE&&o.act.t<1.05
   const want=away?0:p.grip?1:watch?ease((2.6-d)/1.4):0
   o.hands=jump?want:mix(o.hands||0,want,1-exp(-dt*(away?22:p.grip?9:16)))
-  const at=p.grip?[0,1.13+.012*sin(clock*3),.36]:watch||!o.spot?[clamp(lx,-.7,.7),clamp(y,.16,2.05),clamp(lz,.25,.62)]:o.spot
+  const at=p.grip?[0,1.13+.012*sin(clock*3),.36]:watch||!o.spot?[clamp(lx,-.7,.7),clamp(y,.16,2.6),clamp(lz,.25,.62)]:o.spot
   // The ball is gathered in, it doesn't jump to the chest.
   const pull=p.grip&&o.spot&&!jump?1-exp(-dt*9):1
   o.spot=at.map((v,i)=>mix(o.spot?.[i]??v,v,pull))
