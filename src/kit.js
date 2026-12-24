@@ -20,6 +20,12 @@ function star(c,x,y,r){
  for(let i=0;i<8;i++){const a=i*Math.PI/4,q=i%2?r*.15:r;c.lineTo(x+q*Math.sin(a),y-q*Math.cos(a))}
  c.fill()
 }
+// The canvas is flat cloth, 1.2 mm to the pixel both ways: draw things in their
+// real proportions. The badge is round and its picture has dark corners.
+export function badge(c,crest){
+ if(!crest?.naturalWidth)return
+ c.save();c.beginPath();c.arc(334,107,31,0,7);c.clip();c.drawImage(crest,302,75,64,64);c.restore()
+}
 export function printKit(ctx,shirt,person,no,crest,rival,tale){
  const c=ctx
  c.fillStyle='#'+shirt.toString(16).padStart(6,'0');c.fillRect(0,0,1024,512)
@@ -30,24 +36,23 @@ export function printKit(ctx,shirt,person,no,crest,rival,tale){
   c.fillStyle='#07141f40';c.fillRect(x+2,0,3,512)
  }
  for(let i=0;i<512;i+=3){c.fillStyle='#00030c12';c.fillRect(0,i,1024,1)}
- // The cloth is printed 1.45 times narrower than the canvas, so letters are drawn wide.
- const text=(str,x,y,size,w)=>{c.save();c.textAlign='center';c.font='bold '+size+'px Arial';c.translate(x,y);c.scale(1.3,1);c.fillText(str,0,0,w/1.3);c.restore()}
+ const text=(str,x,y,size,w)=>{c.textAlign='center';c.font='bold '+size+'px Arial';c.fillText(str,x,y,w)}
  c.fillStyle=!person&&rival?.ink||'#f9f6ed'
  if(person){
-  text('SANSERIF',256,232,61,318)
-  c.strokeStyle=c.fillStyle;c.lineWidth=1.6;c.beginPath();c.ellipse(166,107,15.6,12,0,0,7);c.stroke()
+  text('SANSERIF',256,228,54,282)
+  c.strokeStyle=c.fillStyle;c.lineWidth=1.6;c.beginPath();c.arc(166,107,12,0,7);c.stroke()
   text('N',166,113,16,40);star(c,198,107,16)
-  if(crest?.naturalWidth)c.drawImage(crest,302,77,61,61)
+  badge(c,crest)
   const surname=(person.id>=1&&person.id<=10)||person.id===13
   const name=surname?person.full.split(' ').slice(1).join(' '):person.name
-  text(name.toUpperCase(),768,105,44,285)
+  text(name.toUpperCase(),768,108,36,232)
  }else{
-  text((rival?.name||'Les Rouges').slice(4).toUpperCase(),256,220,62,295)
-  if(tale)text(tale.name.toUpperCase(),768,105,44,285)
+  text((rival?.name||'Les Rouges').slice(4).toUpperCase(),256,224,56,270)
+  if(tale)text(tale.name.toUpperCase(),768,108,36,232)
  }
- text(no,768,351,267,274)
+ text(no,768,340,250,250)
  c.fillStyle='#dfbc72'
  text('S F C   •   2 0 2 2',768,422,15,155)
- c.fillRect(114,445,34,17)
+ c.fillRect(134,445,34,17)
  c.fillStyle='#ffffff';c.fillRect(0,0,18,16)
 }

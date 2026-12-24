@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {createBody} from './rig.js'
 import {looks} from './looks.js'
-import {printKit,homeShirt} from './kit.js'
+import {printKit,homeShirt,badge} from './kit.js'
 import {pose,animate,cadence} from './motion.js'
 import {smooth} from './group.js'
 
@@ -149,9 +149,9 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
     // Ribbed knit, with the club crest on the chest.
     for(let x=0;x<1024;x+=6){c.fillStyle='#ffffff0b';c.fillRect(x,0,2,512)}
     c.fillStyle='#ffffff';c.fillRect(0,0,18,16)
-    if(ready)c.drawImage(crest,302,77,61,61)
+    badge(c,crest)
     c.textAlign='center';c.font='bold 74px Arial';c.fillStyle='#f4f4f0'
-    c.save();c.translate(768,190);c.scale(1.3,1);c.fillText('COACH',0,0,225);c.restore()
+    c.fillText('COACH',768,190,290)
    }else printKit(c,shirt,{id:0,name:'',full:''},'',crest)
    map.needsUpdate=true
   }
