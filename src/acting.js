@@ -306,7 +306,7 @@ function rejoice(s,style,t,k,on){
   if(on<.5)s.feet=3
  }
 }
-const spun=new T.Vector3(),spot=new T.Vector3()
+const spun=new T.Vector3(),spot=new T.Vector3(),knee=new T.Vector3()
 const lend={solve,limb,turn,hands,crouch,
  // Look this way, whatever the neck and the back are doing.
  face(s,yaw,pitch,roll,k){solve(s);const q=s.q.slice(16,20);store(s,4,G[4].setFromEuler(eu.set(pitch,yaw,roll,'YXZ')));qb.fromArray(s.q,16);qa.fromArray(q).slerp(qb,k).toArray(s.q,16)},
@@ -315,7 +315,7 @@ const lend={solve,limb,turn,hands,crouch,
  upright(s,lean,k){solve(s);for(const q of [-1,1]){const i=q<0?7:13;qb.copy(G[2]).multiply(qa.setFromEuler(eu.set(PI,0,q*lean,'ZXY')));store(s,i,G[i].slerp(qb,k))}},
  // The chest straight above the hips.
  square(s,k){solve(s);spun.set(0,0,1).applyQuaternion(G[2]);turn(s,1,0,-atan2(spun.x,spun.z)*k,0)},
- at:(x,y,z)=>spot.set(x,y,z),ankle:q=>P[q<0?10:16].toArray(),
+ at:(x,y,z)=>spot.set(x,y,z),way:(x,y,z)=>knee.set(x,y,z).normalize(),ankle:q=>P[q<0?10:16].toArray(),
  spin(s,axis,angle){qb.setFromAxisAngle(spun.set(...axis),angle);qa.fromArray(s.q,0).premultiply(qb).toArray(s.q,0)}}
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
  is in metres on the pitch and `size` the scale of the body.
@@ -374,7 +374,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  })
  // Speeding up, the feet push from behind. Slowing down, they brake in front
  // of the body, the hips sink and the shoulders stay over the knees.
- const lean=o.push*(1-w),tilt=o.bank+extra.bank*.7,forward=lean>0?.85*lean:.34*lean,h=s.root[1]
+ const lean=joy?.caught&&joy.t>-.4?0:o.push*(1-w),tilt=o.bank+extra.bank*.7,forward=lean>0?.85*lean:.34*lean,h=s.root[1]
  const side=.5*sin(o.bank)*h,ahead=(lean<0?-.62:-.3)*sin(lean)*h
  for(const t of target){t[0]+=side;t[2]+=ahead}
  s.root[0]-=side;s.root[1]=h*cos(o.bank)+extra.hip*.8-(lean<0?.21*-lean:.07*lean)

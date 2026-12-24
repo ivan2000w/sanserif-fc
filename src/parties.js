@@ -6,7 +6,7 @@ import {soloLead} from './celebrations.js'
 // Like group.js, everything follows from the frozen goal and the shared clock.
 // The poses are in stunts.js.
 export const [FLIP,ROBOT,BOWLING,FISHING,TRAIN,ROWING,CRADLE,SELFIE,LENS,SHIRT,FRIEND,BENCH,CLAP]=[6,7,8,9,10,11,12,13,15,16,17,18,19]
-const {sin,cos,atan2,hypot,sqrt,min,max,abs,sign,PI}=Math
+const {sin,cos,atan2,hypot,sqrt,min,max,abs,sign,exp,PI}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
 const mix=(a,b,k)=>a+(b-a)*k
@@ -25,6 +25,37 @@ const file=gap=>i=>({x:0,z:-(i+1)*gap,ang:0})
 export const claps=[.75,1.85,2.65,3.25,3.7,4.05,4.35]
 // The scorer lets go of the coach and turns to the pitch.
 export const hugged=1.5
+// The leap into the coach's arms, in seconds from the moment they meet: how
+// long the flight takes, when the coach lets go and the feet are down again.
+export const COACH=21,flight=.36,letGo=1.08,feet=1.42
+const chests=.31
+// Where both are. Two bodies that meet share their speed: the coach is carried
+// half a step back, swings the scorer round a little and puts them down.
+export function embrace(t){
+ const back=.36*(1-exp(-max(0,t)/.17)),ang=-.62*smooth((t-.12)/.95),down=smooth((t-letGo)/(feet-letGo))
+ const x=-9+.12*smooth((t-.2)/.8),z=-33.62-back,gap=chests+.13*down
+ return {x,z,ang,down,scorer:{x:x+gap*sin(ang),z:z+gap*cos(ang),ang:ang+PI}}
+}
+function leap(p,from,t,at){
+ // Never from closer than a proper run-up.
+ const goal=embrace(0).scorer,dx=from.x-goal.x,dz=max(1,from.z-goal.z),d=hypot(dx,dz),far=clamp(d,5,8)
+ const sx=clamp(dx/d,-.6,.6),off={x:goal.x+sx*1.3,z:goal.z+1.3},l=hypot(sx,1),start={x:off.x+sx/l*far,z:off.z+far/l}
+ const q={...from},act=t-at,go=at-flight,v=far/(go-.17)
+ if(act<-flight){
+  const m=t<.34?v*t*t/.68:v*(t-.17),s=min(1,t/.34)*v
+  q.x=start.x-sx/l*m;q.z=start.z-m/l;q.vx=-sx/l*s;q.vz=-s/l;q.phase=from.phase+m*cadence(v)/v;q.ang=atan2(-sx,-1)
+ }else if(act<0){
+  const u=act/flight+1
+  q.x=mix(off.x,goal.x,u);q.z=mix(off.z,goal.z,u);q.vx=(goal.x-off.x)/flight;q.vz=(goal.z-off.z)/flight
+  q.ang=turn(atan2(-sx,-1),PI,smooth(u));q.phase=from.phase+far*cadence(v)/v
+ }else{
+  const e=embrace(act),n=embrace(act+.01).scorer,k=smooth((act-hugged)/.7)
+  Object.assign(q,e.scorer);q.vx=(n.x-q.x)*100;q.vz=(n.z-q.z)*100;q.phase=from.phase
+  // Out from between the arms, to the front.
+  q.z+=.55*k;q.x+=.25*k
+ }
+ return q
+}
 // `home` puts the scorer somewhere else than close by, `face` is the way they
 // look, `count` how many come along. A second `cam` in `then` takes over at `cut`.
 // The view: angle from the front, metres away, height, and the middle of it.
@@ -39,7 +70,7 @@ const plans={
  [SELFIE]:{at:1.7,mates:i=>({x:[-.56,.54,-1.06,1.04][i],z:[-.3,-.28,-.62,-.64][i],ang:[.12,-.12,.26,-.26][i]}),cam:{turn:.02,drift:.02,r:4.1,y:1.62,look:1.32,end:-.9}},
  [LENS]:{at:1.7,late:.45,behind:true,home:s=>({x:clamp(s.x,-44,44),z:clamp(s.z+5,-20,26)}),mates:i=>({x:[-.62,.6,-1.12,1.1][i],z:[-.95,-.9,-1.35,-1.4][i],ang:[.1,-.1,.2,-.2][i]}),cam:{lens:1.55,y:1.5,look:1.47}},
  [SHIRT]:{at:1.75,behind:true,mates:i=>({x:[-1.2,1.2,-1.95,1.95][i],z:[-1.1,-1.1,-1.6,-1.6][i],ang:[.35,-.35,.45,-.45][i]}),cam:{turn:.09,drift:-.035,r:4.3,y:1.25,look:1.4,end:-.5}},
- [BENCH]:{at:1.75,face:PI,home:()=>({x:-9,z:-33.1}),way:1,mates:i=>({x:[1.15,-1.3,1.95,2.7][i],z:[-.25,.45,-.65,-.05][i],ang:[-.6,.9,-.75,-.9][i]}),cam:{turn:.95,drift:-.17,r:8.2,y:1.75,look:1.02,z:-.7}},
+ [BENCH]:{at:1.75,face:PI,home:()=>({x:-9,z:-33.1}),way:1,mates:i=>({x:[1.3,-1.95,2,2.75][i],z:[.25,.75,-.4,.2][i],ang:[-1.1,1.2,-1,-1.2][i]}),cam:{turn:1.12,drift:-.13,r:6.3,y:1.5,look:1.12,z:-.75}},
  [CLAP]:{at:2,face:PI,count:6,home:s=>({x:clamp(s.x,-34,34),z:-24.5}),mates:i=>({x:[-1,1,-2,2,-3,3][i]*1.02,z:0,ang:0}),cam:{turn:.42,drift:-.07,r:8.6,y:1.35,look:1.75},cut:2.25,then:{turn:PI-.62,drift:.09,r:6.9,y:1.5,look:1.12}}
 }
 plans[FRIEND]=plans[SHIRT]
@@ -80,8 +111,10 @@ export function party(people,hero,time,style,coast){
  const way=plan.way||-sign(home.x)||1,face=plan.face||0,act=t-plan.at
  if(style===LENS){start.x=home.x-way*1.3;start.z=home.z-5.6}
  nearer(start,home)
- const lead=t<=0?coast(hero,time):run(hero,start,home,face,t,plan.at)
- lead.party={style,t:act,role:0,on:t>0}
+ // The coach may be playing, and can't catch anybody then.
+ const caught=style===BENCH&&!people.some(p=>p.id===COACH&&!p.side)
+ const lead=t<=0?coast(hero,time):caught?leap(hero,start,t,plan.at):run(hero,start,home,face,t,plan.at)
+ lead.party={style,t:act,role:0,on:t>0,caught}
  lead.join=0
  group.set(hero,lead)
  if(plan.mates){

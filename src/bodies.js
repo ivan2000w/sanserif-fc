@@ -2,7 +2,7 @@
 // the ground they are longer than that, so their trunk becomes a line, and
 // whoever comes too close is eased away from it. Legs may still meet: that is
 // what a tackle is. Nothing moves faster than a step, so no pose is cut.
-import {SLIDE,TRIP} from './acts.js'
+import {begin,SLIDE,TRIP,STUMBLE} from './acts.js'
 const {sin,cos,hypot,max,min}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
 const room=.75,push=3.5
@@ -34,6 +34,30 @@ function between([ax,az,bx,bz],[cx,cz,dx,dz]){
  return best
 }
 export function gap(a,b){return between(trunk(a),trunk(b))[2]}
+// Two players on their feet who run into each other. Shoulders touch, and the
+// speed with which they meet is shared: the one who came fast is held up, the
+// other is carried along, and a hard knock costs a step to get the balance back.
+const shoulders=.62,knock=4.4
+export function jostle(m,dt){
+ const all=m.p
+ for(let i=1;i<all.length;i++)for(let j=0;j<i;j++){
+  const a=all[i],b=all[j],dx=a.x-b.x,dz=a.z-b.z
+  if(dx>shoulders||dx<-shoulders||dz>shoulders||dz<-shoulders||a.off||b.off)continue
+  const d=hypot(dx,dz)
+  if(d>=shoulders||lying(a)||lying(b))continue
+  const x=d>.001?dx/d:1,z=d>.001?dz/d:0
+  // Who shields the ball or has it stands firmer.
+  const firm=p=>(p===m.owner?1.35:1)*(p.shield?1.8:1)*(p.slot?1:1.5),share=firm(b)/(firm(a)+firm(b))
+  const step=min(shoulders-d,(1.5+6*(shoulders-d))*dt)
+  a.x=clamp(a.x+x*step*share,-52.38,52.38);a.z=clamp(a.z+z*step*share,-33.94,33.94)
+  b.x=clamp(b.x-x*step*(1-share),-52.38,52.38);b.z=clamp(b.z-z*step*(1-share),-33.94,33.94)
+  const meet=(b.vx-a.vx)*x+(b.vz-a.vz)*z
+  if(meet<=0)continue
+  const hit=meet*1.08
+  a.vx+=x*hit*share;a.vz+=z*hit*share;b.vx-=x*hit*(1-share);b.vz-=z*hit*(1-share)
+  for(const [p,part,way] of [[a,share,1],[b,1-share,-1]])if(hit*part>knock&&!p.act&&p.slot&&p!==m.owner)begin(p,STUMBLE,(x*cos(p.ang)-z*sin(p.ang))*way)
+ }
+}
 export function makeRoom(m,dt){
  for(const a of m.p){
   if(a.off||!lying(a))continue

@@ -7,7 +7,7 @@ import * as T from 'three'
 import {Match} from '../src/match.js'
 import {goalGroup} from '../src/group.js'
 import {styles,choices,styleFor,soloLead,goalDelay,SURPRISE} from '../src/celebrations.js'
-import {isParty,rolling,release,pins,BOWLING,FLIP,ROBOT,LENS,CLAP} from '../src/parties.js'
+import {isParty,rolling,release,pins,BOWLING,FLIP,ROBOT,LENS,CLAP,BENCH,COACH,embrace,feet} from '../src/parties.js'
 const squad=JSON.parse(fs.readFileSync(new URL('../src/roster.json',import.meta.url)))
 const {hypot,abs,min,acos,PI}=Math,dt=1/60
 const parties=[...styles.keys()].filter(isParty)
@@ -61,6 +61,20 @@ for(const style of parties)for(const [x,z] of [[50,3],[-51,-20],[24,31],[-30,0]]
 }
 assert.equal(rolling(release-.01),null)
 {let z=0;for(let t=release;t<release+3;t+=dt){assert(rolling(t)>=z);z=rolling(t)}assert(z>pins.at(-1)[1],'the ball reaches the last pin')}
+{
+ // Into the arms of the coach: they stay chest to chest until the feet are down.
+ // Whoever has the coach in the team has nobody to jump at.
+ const m=new Match(squad,{seconds:600,skill:1},()=>{}),hero=m.teams[0][9]
+ for(let t=soloLead;t<goalDelay;t+=dt){
+  const q=goalGroup(m.p,hero,t,BENCH).get(hero),act=q.party.t
+  assert(q.party.caught)
+  if(act<0||act>feet)continue
+  const c=embrace(act),d=hypot(q.x-c.x,q.z-c.z)
+  assert(d>.28&&d<.5&&Math.cos(q.ang-c.ang)<-.99,'face to face at '+act.toFixed(2))
+ }
+ m.teams[0][3].id=COACH
+ assert(!goalGroup(m.p,hero,2,BENCH).get(hero).party.caught)
+}
 console.log('Verified '+parties.length+' celebrations with '+frames+' joint positions, at most '+worst.toFixed(0)+' degrees between two frames.')
 {
  // The two hands of the heart meet at the fingertips and at the thumbs, and leave a gap between.
