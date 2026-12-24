@@ -1,10 +1,10 @@
 // Short lessons during the first solo matches. Each one appears when it can
 // be used, and goes away once it has been done or read for long enough.
 const names={
- keys:{stick:'Flèches ou ZQSD',sprint:'Maj',pass:'Espace',shot:'X',through:'C',lob:'V',skill:'G',press:'C'},
- touch:{stick:'Le pouce gauche',sprint:'Le bord du cercle',pass:'Passe',shot:'Tir',through:'Appel',lob:'Lob',skill:'Dribble',press:'Presse'},
- ps:{stick:'Stick gauche',sprint:'R2',pass:'✕',shot:'○',through:'△',lob:'□',skill:'Stick droit',press:'△'},
- xbox:{stick:'Stick gauche',sprint:'RT',pass:'A',shot:'B',through:'Y',lob:'X',skill:'Stick droit',press:'Y'}
+ keys:{stick:'Flèches ou ZQSD',sprint:'Maj',pass:'Espace',shot:'X',through:'C',lob:'V',skill:'G',press:'C',change:'Espace',tackle:'X'},
+ touch:{stick:'Le pouce gauche',sprint:'Le bord du cercle',pass:'Passe',shot:'Tir',through:'Appel',lob:'Lob',skill:'Dribble',press:'Presse',change:'Changer',tackle:'Tacle'},
+ ps:{stick:'Stick gauche',sprint:'R2',pass:'✕',shot:'○',through:'△',lob:'□',skill:'Stick droit',press:'△',change:'✕',tackle:'○'},
+ xbox:{stick:'Stick gauche',sprint:'RT',pass:'A',shot:'B',through:'Y',lob:'X',skill:'Stick droit',press:'Y',change:'A',tackle:'B'}
 }
 const rim=m=>52.5-m.active.x*m.dir(m.active.side)
 const foes=(m,r)=>m.teams[1-m.active.side].some(q=>!q.off&&Math.hypot(q.x-m.active.x,q.z-m.active.z)<r)
@@ -13,8 +13,8 @@ export const lessons=[
  {id:'move',when:s=>s.ball,key:'stick',text:'pour courir vers le but adverse',done:s=>s.moved>2.4},
  {id:'shot',when:s=>s.ball&&rim(s.m)<24&&Math.abs(s.m.active.z)<20,key:'shot',text:'pour tirer. Vise un côté et maintiens pour la force',done:s=>s.used.KeyX},
  {id:'pass',when:s=>s.ball&&rim(s.m)>=20,key:'pass',text:'pour passer. Vise un coéquipier : son nom s’affiche',done:s=>s.used.Space>1},
- {id:'tackle',when:s=>!s.ball&&s.close<3.2,key:'shot',text:'pour tacler, quand tu es tout près',done:s=>s.tried.KeyX},
- {id:'switch',when:s=>!s.ball&&s.close>9,key:'pass',text:'pour prendre le défenseur marqué d’un triangle blanc',done:s=>s.tried.Space},
+ {id:'tackle',when:s=>!s.ball&&s.close<3.2,key:'tackle',text:'pour tacler, quand tu es tout près',done:s=>s.tried.KeyX},
+ {id:'switch',when:s=>!s.ball&&s.close>9,key:'change',text:'pour prendre le défenseur marqué d’un triangle blanc',done:s=>s.tried.Space},
  {id:'press',when:s=>!s.ball&&s.close>4,key:'press',text:'maintenu pour courir sur le porteur du ballon',done:s=>s.pressed>.8},
  {id:'sprint',when:s=>s.ball&&!foes(s.m,6),key:'sprint',text:'pour sprinter dans l’espace libre',done:s=>s.sprinted>1},
  {id:'through',when:s=>s.ball&&s.m.teams[0].some(q=>q.call===2),key:'through',text:'pour lancer le coureur entouré de vert sur le radar',done:s=>s.used.KeyC},

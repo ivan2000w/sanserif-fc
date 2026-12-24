@@ -137,3 +137,21 @@ export function chaser(m,side){
  }
  return best
 }
+
+// A goalkeeper with the ball gets room. Rivals run back to their shape, and
+// the ball is released once the way out is free.
+const room=9
+export const caught=m=>m.owner&&!m.owner.slot?m.owner:null
+export function giveRoom(m,p,dt){
+ const k=caught(m)
+ if(!k||k.side===p.side||hypot(p.x-k.x,p.z-k.z)>room)return false
+ const dir=m.dir(p.side),dx=p.x-k.x,dz=p.z-k.z,d=hypot(dx,dz)||1
+ m.walk(p,clamp(p.x+dx/d*3-dir*6,-47,47),clamp(p.z+dz/d*4,-31,31),7.4,dt)
+ return true
+}
+export function canRelease(m,k,wait){
+ if(m.time<wait)return false
+ return m.time>wait+1.8||!m.teams[1-k.side].some(q=>!q.off&&hypot(q.x-k.x,q.z-k.z)<5.5)
+}
+// Nobody blocks the throw or kick right in front of the goalkeeper.
+export const tooClose=(t,p)=>t.kind==='pass'&&!t.p.slot&&t.p.side!==p.side&&t.age<.4&&hypot(p.x-t.p.x,p.z-t.p.z)<4
