@@ -1,4 +1,5 @@
 import {faceSkin,hairLight} from './flesh.js'
+import {growStrands} from './strands.js'
 import * as T from 'three'
 
 // Close-up head of a player, built from one file in tetes/. The file holds the
@@ -89,33 +90,25 @@ const mesh=(position,index,color)=>{
  g.setIndex(new T.BufferAttribute(index,1));g.computeVertexNormals()
  return g
 }
-const linear=rgb=>new T.Color().setRGB(...rgb.map(v=>v/255),T.SRGBColorSpace).toArray()
+export const linear=rgb=>new T.Color().setRGB(...rgb.map(v=>v/255),T.SRGBColorSpace).toArray()
 
 // All hair of one head as a single mesh with vertex colours. Sizes are known
 // in advance, so the arrays are filled in place.
-// MOST is what all the hair of one head may cost, in triangles.
-const TUBE=4,MOST=155000
 export function growHair(pack){
  const {locks,hairs,round}=pack,sweeps=pack.block('locks'),roots=pack.block('hairs')
- const total=locks.reduce((s,[n])=>s+n,0)
- // Every lock is a bundle of loose strands over a slim dark core.
- // Heads with very many short locks get simpler ones, and fewer strands in
- // each are drawn a little wider.
- const STEPS=total>1000?4:7,left=MOST-4*hairs.reduce((s,n)=>s+n,0)-total*(STEPS-1)*2*TUBE
- const strands=Math.max(3,Math.min(33,Math.floor(left/Math.max(1,total)/(STEPS-1)/2))),fuller=Math.min(1.6,Math.sqrt(33/strands))
+ const sides=n=>n<8?6:n<12?10:12
  let vertices=0,corners=0
- for(const [n] of locks){vertices+=n*STEPS*(TUBE+2*strands);corners+=n*(STEPS-1)*6*(TUBE+strands)}
+ for(const [n,k] of locks){const m=sides(k);vertices+=n*k*m;corners+=n*(k-1)*m*6}
  for(const n of hairs){vertices+=n*6;corners+=n*12}
- const pos=new Float32Array(vertices*3),nor=new Float32Array(vertices*3),color=new Float32Array(vertices*3),along=new Float32Array(vertices*3)
+ const pos=new Float32Array(vertices*3),nor=new Float32Array(vertices*3),color=new Float32Array(vertices*3)
  const index=new Uint32Array(corners)
  let count=0,corner=0,seed=1305
  const random=()=>((seed=seed*16807%2147483647)/2147483647)
- const vec=()=>new T.Vector3(),p=vec(),n=vec(),a=vec(),b=vec(),c=vec(),q=vec(),u=vec(),w=vec(),edge=vec(),middle=new T.Vector3(0,.02,-.01)
- const vertex=(at,out,way,r,g,bl)=>{
+ const vec=()=>new T.Vector3(),p=vec(),n=vec(),a=vec(),b=vec(),c=vec(),q=vec(),u=vec(),w=vec(),edge=vec()
+ const vertex=(at,out,r,g,bl)=>{
   const i=3*count++
   pos[i]=at.x;pos[i+1]=at.y;pos[i+2]=at.z
   nor[i]=out.x;nor[i+1]=out.y;nor[i+2]=out.z
-  along[i]=way.x;along[i+1]=way.y;along[i+2]=way.z
   color[i]=r;color[i+1]=g;color[i+2]=bl
  }
  const face=(x,y,z)=>{index[corner++]=x;index[corner++]=y;index[corner++]=z}
@@ -128,58 +121,33 @@ export function growHair(pack){
   return view.getUint8(at-1)
  }
  // Sculpted locks: runs of points down the middle, holding the way out from
- // the head and half the width.
+ // the head and half the width. A grooved, flattened tube is swept along each.
  for(const [lots,K] of locks){
+  const around=sides(K),top=around<8?4:around<12?7:8
+  const ring=[...Array(around)].map((_,k)=>{
+   const h=k<top?-.15+k/(top-1)*(PI+.3):PI+.15+(k-top+1)/(around-top+1)*(PI-.3),groove=around>8&&k<top&&k%2===1
+   const x=cos(h),y=sin(h),r=groove?.86:1
+   return {x:x*r,y:y*r*(round?.95:.72),nx:x*(round?1:.72),ny:y,lit:(k<top?.35+.65*max0(y):.12)*(groove?.36:1.1)}
+  })
   const line=[...Array(K)].map(()=>({p:vec(),n:vec(),size:0}))
-  const frame=[...Array(STEPS)].map(()=>({p:vec(),n:vec(),a:vec(),b:vec(),u:vec(),size:0}))
   for(let i=0;i<lots;i++){
    for(const s of line){s.size=read()/20000;s.p.copy(p);s.n.copy(n)}
-   frame.forEach((f,j)=>{
-    const t=j/(STEPS-1)*(K-1),k=Math.min(K-2,Math.floor(t)),m=t-k
-    f.p.lerpVectors(line[k].p,line[k+1].p,m);f.n.lerpVectors(line[k].n,line[k+1].n,m).normalize();f.size=line[k].size+(line[k+1].size-line[k].size)*m
+   const tone=1.9+1*random(),first=count,grey=random()<pack.grey?.55+.4*random():0
+   line.forEach(({p:mid,n:out,size},j)=>{
+    u.subVectors(line[Math.min(j+1,K-1)].p,line[Math.max(j-1,0)].p).normalize()
+    a.crossVectors(u,out).normalize();b.crossVectors(a,u).normalize()
+    const mix=max0((j/(K-1)-pack.tipFrom)/(1-pack.tipFrom)),rgb=base.map((v,k)=>(v+(tip[k]-v)*mix)*(1-grey)+ash[k]*grey)
+    ring.forEach((s,k)=>{
+     c.copy(mid).addScaledVector(a,s.x*size).addScaledVector(b,s.y*size)
+     w.copy(a).multiplyScalar(s.nx).addScaledVector(b,s.ny).normalize()
+     const lit=tone*s.lit*(j===0?.5:.8+.35*j/K)
+     vertex(c,w,rgb[0]*lit,rgb[1]*lit,rgb[2]*lit)
+     if(j){
+      const m=first+(j-1)*around+k,m2=first+(j-1)*around+(k+1)%around
+      face(m,m2,m+around);face(m2,m2+around,m+around)
+     }
+    })
    })
-   frame.forEach((f,j)=>{
-    f.u.subVectors(frame[Math.min(j+1,STEPS-1)].p,frame[Math.max(j-1,0)].p).normalize()
-    f.a.crossVectors(f.u,f.n).normalize();f.b.crossVectors(f.a,f.u).normalize()
-   })
-   const tone=1.05+.45*random(),grey=random()<pack.grey?.55+.4*random():0
-   const widest=Math.max(...frame.map(f=>f.size))
-   const shade=(j,lit)=>{
-    const mix=max0((j/(STEPS-1)-pack.tipFrom)/(1-pack.tipFrom))
-    return base.map((v,k)=>((v+(tip[k]-v)*mix)*(1-grey)+ash[k]*grey)*lit)
-   }
-   let first=count
-   frame.forEach((f,j)=>{
-    const rgb=shade(j,.42)
-    for(let k=0;k<TUBE;k++){
-     const h=k/TUBE*2*PI,x=cos(h)*.62,y=sin(h)*.45
-     c.copy(f.p).addScaledVector(f.a,x*f.size).addScaledVector(f.b,y*f.size)
-     w.copy(f.a).multiplyScalar(x).addScaledVector(f.b,y).normalize()
-     vertex(c,w,f.u,...rgb)
-     if(j){const m=first+(j-1)*TUBE+k,m2=first+(j-1)*TUBE+(k+1)%TUBE;face(m,m2,m+TUBE);face(m2,m2+TUBE,m+TUBE)}
-    }
-   })
-   const spin=random()*6.28,turns=(random()<.5?-1:1)*(1.4+random()*1.6)
-   for(let k=0;k<strands;k++){
-    // Its place in the bundle, some way out and most often on the outside.
-    const h=random()*2*PI,r=Math.sqrt(random()),x0=cos(h)*r,y0=sin(h)*r
-    const loose=random()<.12?1.5+random():1,wide=(.00022+.00026*random())*(widest>.004?1.25:1)*fuller,lit=tone*(.62+.55*random()),end=.72+.28*random()
-    first=count
-    for(let j=0;j<STEPS;j++){
-     const t=j/(STEPS-1),s=t*end*(STEPS-1),i0=Math.min(STEPS-2,Math.floor(s)),m=s-i0,f=frame[i0],g=frame[i0+1]
-     const size=(f.size+(g.size-f.size)*m)*.35+widest*.75*Math.min(1,t*3+.35)*(1-.45*t)
-     const curl=spin+turns*t*3.1,wob=.34*Math.min(1,t*2.5)
-     const x=(x0*loose+wob*cos(curl)+(random()-.5)*.16)*size,y=(y0*loose*.8+wob*sin(curl)+(random()-.5)*.16)*size
-     c.lerpVectors(f.p,g.p,m).addScaledVector(f.a,x).addScaledVector(f.b,y)
-     // Lit as part of the whole head of hair, and a little as its own lock.
-     w.copy(c).sub(middle).normalize().multiplyScalar(.75).addScaledVector(f.b,.45+.5*y0).addScaledVector(f.a,.55*x0).normalize()
-     const deep=.5+.5*Math.min(1,max0(y0*.5+.62)),rgb=shade(j,lit*deep*(j?1:.6))
-     const half=wide*(1-.65*t*t)
-     q.crossVectors(f.u,w).normalize()
-     for(const e of [-1,1]){u.copy(c).addScaledVector(q,half*e);vertex(u,w,f.u,...rgb)}
-     if(j){const m=first+2*j;face(m-2,m-1,m);face(m-1,m+1,m)}
-    }
-   }
   }
  }
  // Beard, cropped sides, eyebrows and lashes: thin tapered hairs that bend back
@@ -193,15 +161,14 @@ export function growHair(pack){
    const length=read()/12000
    q.set(p.x,p.y*.35+.006,p.z-.01).normalize()
    edge.crossVectors(n,q).normalize()
-   const width=thin+vary*random(),curl=(random()-.5)*2*wave,warm=kind===0&&random()<.15?1.6:1
+   const width=thin+vary*random(),curl=(random()-.5)*2*wave,warm=kind===0&&random()<.22?1.9:1
    const lit=(kind<2?.55+.75*random():.6+.7*random())*warm,first=count
    for(let j=0;j<3;j++){
     const t=j/2
     c.copy(p).addScaledVector(n,t*length).addScaledVector(q,-bend*length*t*t).addScaledVector(edge,curl*length*sin(t*4))
-    b.copy(n).addScaledVector(q,-2*bend*t).normalize()
     for(const s of [-1,1]){
-     u.copy(c).addScaledVector(edge,width*(1-.8*t*t)*s);w.copy(q).addScaledVector(edge,.45*s).normalize()
-     vertex(u,w,b,tint[0]*lit,tint[1]*lit,tint[2]*lit)
+     u.copy(c).addScaledVector(edge,width*(1-.8*t*t)*s);w.copy(q).addScaledVector(edge,.7*s).normalize()
+     vertex(u,w,tint[0]*lit,tint[1]*lit,tint[2]*lit)
     }
     if(j){const m=first+2*j;face(m-2,m-1,m);face(m-1,m+1,m)}
    }
@@ -211,7 +178,6 @@ export function growHair(pack){
  g.setAttribute('position',new T.BufferAttribute(pos,3))
  g.setAttribute('normal',new T.BufferAttribute(nor,3))
  g.setAttribute('color',new T.BufferAttribute(color,3))
- g.setAttribute('along',new T.BufferAttribute(along,3))
  g.setIndex(new T.BufferAttribute(index,1))
  return g
 }
@@ -244,9 +210,11 @@ export function lookalike({faces,irises},pack){
  })
  whole.dispose()
  const add=(g,m,shadow,name='')=>{const o=new T.Mesh(g,m);o.castShadow=shadow;o.name=name;head.add(o)}
- const flesh=faceSkin(new T.MeshStandardMaterial({color:0xffffff,roughness:.6,bumpScale:1.4,side:T.DoubleSide}))
+ const flesh=new T.MeshStandardMaterial({color:0xffffff,roughness:.56,bumpScale:1.4,side:T.DoubleSide})
  // Brings the painted face to the tone of the neck and arms.
  if(pack.painted){const to=linear(pack.skin),from=linear(pack.painted);flesh.color.setRGB(...to.map((v,i)=>v/from[i]))}
+ // Players marked fine have hair of strands and skin that light enters.
+ if(pack.fine){flesh.roughness=.6;faceSkin(flesh)}
  paint(flesh,'map',pack.block('skin'));paint(flesh,'bumpMap',pack.block('relief'))
  add(face,flesh,true)
  // The sculpted eyeballs face inwards.
@@ -263,7 +231,8 @@ export function lookalike({faces,irises},pack){
  }
  // Tightly coiled hair scatters light, so it gets no shine at all.
  const strands={vertexColors:true,side:T.DoubleSide}
- add(growHair(pack),hairLight(new T.MeshStandardMaterial({...strands,roughness:.9}),pack.gloss>.9?.25:1),true,'hair')
+ if(pack.fine)add(growStrands(pack),hairLight(new T.MeshStandardMaterial({...strands,roughness:.9}),pack.gloss>.9?.25:1),true,'hair')
+ else add(growHair(pack),pack.gloss>.9?new T.MeshLambertMaterial(strands):new T.MeshStandardMaterial({...strands,roughness:pack.gloss}),true,'hair')
  const [m,corners]=pack.extra
  if(m){
   const bytes=pack.block('extra'),tones=bytes.subarray(2*corners+6*m,2*corners+9*m)

@@ -16,11 +16,12 @@ const amount={2:1,3:.75,4:.55,6:-1,7:-1}
 export function clothOf(geometry,surface){
  return geometry.userData.cloth??=new T.BufferAttribute(Float32Array.from(Array.from(surface).flatMap(s=>[amount[s]||0,+(s===1)])),2)
 }
-export function wearCloth(material){
+// flesh.value is 1 for a player whose skin is drawn in full detail.
+export function wearCloth(material,flesh){
  fetchKnit()
  material.onBeforeCompile=shader=>{
-  shader.uniforms.knit=knit;shader.uniforms.pores=skinRelief()
-  shader.vertexShader='attribute vec2 cloth;varying float vCloth,vSkin;varying vec3 vRest,vRestNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCloth=cloth.x;vSkin=cloth.y;vRest=position;vRestNormal=normal;')
+  shader.uniforms.knit=knit;shader.uniforms.pores=skinRelief();shader.uniforms.flesh=flesh
+  shader.vertexShader='attribute vec2 cloth;uniform float flesh;varying float vCloth,vSkin;varying vec3 vRest,vRestNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCloth=cloth.x;vSkin=cloth.y*flesh;vRest=position;vRestNormal=normal;')
   // The relief is laid on the body at rest, so it moves with the cloth.
   shader.fragmentShader=shader.fragmentShader.replace('void main() {',poreCode+`uniform sampler2D knit;varying float vCloth,vSkin;
   vec2 onCloth(vec3 p,vec3 n){return n.x>n.y&&n.x>n.z?p.zy:n.y>n.z?p.xz:p.xy;}

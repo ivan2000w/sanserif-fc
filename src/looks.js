@@ -33,5 +33,8 @@ const fittings=[
  ['braids',0xb67245,0x1a1411,.99,1,.4,1.08],
  ['sweep',0xd6a283,0x231a16,1.025,1.04,1.8,1.12]
 ]
+// Players with hair of strands and detailed skin, on arms and legs too. Their
+// head file says the same.
+const fine=[13]
 export const looks=fittings.map(([cut,skin,hair,height,width,beard,neck],id)=>
- ({cut,skin,hair,height,width,beard,neck,id}))
+ ({cut,skin,hair,height,width,beard,neck,id,fine:fine.includes(id)}))
