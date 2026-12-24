@@ -518,6 +518,8 @@ function showCup(){
   '<div class="actions"><button id="cont" class="go">Jouer : '+rounds[cup.round].name.toLowerCase()+' <i>→</i></button></div>','cup')
  bind('back',home);bind('cont',()=>beforeMatch(true))
 }
+// How evenly the game has run on this machine, to read out or to send.
+function smoothness(){const said=draw?.pace?.();return said?'<p class="mini" id="pace">Fluidité : '+said+'</p>':''}
 function pause(){if(online.playing){online.halt();return}hush()
  if(!match)return
  if(film.playing&&film.kind!=='open'){film.stop();captions()}
@@ -532,7 +534,7 @@ function pause(){if(online.playing){online.halt();return}hush()
  }else msg+=statLines()
  if(match.interval)msg+='<p class="ends">Changement de côté &nbsp; · &nbsp; ← Sanserif FC &nbsp; &nbsp; '+match.rival.name+' →</p>'
  msg+=goalLines()+clipRow()
- modal(msg+'<div class="actions"><button id="cont" class="go">'+(match.interval?'Deuxième mi-temps':'Reprendre')+'</button>'+(match.pk?'':'<button id="sub">Effectif</button><button id="look">Fiches 26–27</button><button id="help">Commandes</button>')+'<button id="talk">'+talkLabel()+'</button><button id="quit">Accueil</button></div>','pause')
+ modal(msg+'<div class="actions"><button id="cont" class="go">'+(match.interval?'Deuxième mi-temps':'Reprendre')+'</button>'+(match.pk?'':'<button id="sub">Effectif</button><button id="look">Fiches 26–27</button><button id="help">Commandes</button>')+'<button id="talk">'+talkLabel()+'</button><button id="quit">Accueil</button></div>'+smoothness(),'pause')
  if(!match.pk){bind('look',()=>{fromCard='pause';profile(match.active.id)});bind('sub',()=>{prep=null;base=null;sel=-1;showRoster()});bind('help',guide)}
  bind('talk',()=>{opts.voice=+!opts.voice;save();if(!opts.voice)stadium.mute();$('talk').textContent=talkLabel()})
  bindClips(pause);bind('quit',home);bind('cont',()=>{if(match.interval){match.second();fx('start',opts.zoom===2?'2ᵉ mi-temps · Changement de côté · Attaque ↑':'2ᵉ mi-temps · Sanserif attaque vers la gauche ←')}resume()})

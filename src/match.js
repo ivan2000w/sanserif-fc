@@ -299,7 +299,7 @@ export class Match{
  speed=spent(p,speed)*(p.block>0?.13:doing(p,SLIDE)&&p.act.t<1?.5:p.boost>this.elapsed?1.13:1)
  // Whoever is steered by hand answers a little quicker than the rest.
  {const d=length(dx,dz)||1;p.wx=dx/d*speed;p.wz=dz/d*speed}
- drive(p,dx,dz,speed,dt,!this.humans&&p===this.active&&!p.side?Math.max(1.25,sharp(p)):sharp(p))
+ drive(p,dx,dz,speed,dt,this.steered(p)&&(this.humans||!p.side)?1.6:sharp(p))
  p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
  let vel=length(p.vx,p.vz)
  if(vel>.6||p!==this.owner){

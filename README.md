@@ -145,3 +145,7 @@ Les joueurs de l’ordinateur comparent plusieurs fois par seconde un tir, chaqu
 Un ballon haut se dispute : les défenseurs vont au point de chute, le gardien sort sur les centres proches du but, et celui qui saute au bon moment gagne le duel (`src/aerial.js`). Un sprint vide le souffle en huit secondes environ, trottiner ou s’arrêter le rend (`src/wind.js`).
 
 La direction tenue à la réception oriente le premier contrôle, plus loin en sprintant (`src/touch.js`). Un défenseur à hauteur du porteur joue l’épaule : force, souffle, demi-pas d’avance et direction du stick décident en une demi-seconde (`src/shoulder.js`).
+
+## Fluidité
+
+Le stick gauche a une zone morte ronde (`src/stick.js`). Le joueur dirigé répond plus vite que les autres, sans dépasser 24 m/s² (`drive` dans `src/feel.js`). La caméra glisse vers l’action sans à-coup (`src/follow.js`). Si les images arrivent en retard, la 3D perd des pixels, et les retrouve quand cela n’aide pas (`src/pace.js`). Le menu Pause affiche la fluidité mesurée.
