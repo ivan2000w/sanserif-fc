@@ -87,7 +87,7 @@ function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" styl
 
 const levels={.7:'Découverte',.84:'Détente',1:'Standard',1.16:'Intense'}
 function summary(){$('setting').textContent='2 × '+opts.seconds+' s  ·  '+levels[opts.skill]+'  ·  '+['Jour','Soir','Pluie'][opts.weather]}
-summary()
+summary();welcome()
 
 const anthem=goalMusic()
 const stadium=atmosphere(()=>sound,opts,name=>$('app')?.dataset[name]||name+'.bin')
@@ -107,7 +107,14 @@ function fx(type,msg,cue=type==='goal'?goalCue(match):0){
 }
 function modal(html,mode){state=mode;$('modal').className=mode;resetKeys();$('cover').hidden=false;$('modal').innerHTML=html;$('modal').scrollTop=0}
 function bind(id,fn){$(id).onclick=fn}
-function home(){document.body.classList.remove('celebrate','replay');replay.clear();$("netRole").hidden=true;anthem.stop();stadium.leave();state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;summary()}
+// Someone who has never played sees the solo match first, with friends after.
+function welcome(){
+ const first=!coach.seen.size,lead=$(first?'play':'online'),other=$(first?'online':'play')
+ lead.innerHTML=(first?'Premier match':'Entre amis')+' <i>→</i>';other.textContent=first?'Entre amis':'Match solo'
+ lead.classList.add('go');other.classList.remove('go')
+ if(lead.nextElementSibling!==other)lead.parentElement.prepend(lead,other)
+}
+function home(){document.body.classList.remove('celebrate','replay');replay.clear();$("netRole").hidden=true;anthem.stop();stadium.leave();state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;welcome();summary()}
 function close(){if(before==='home')home();else pause()}
 function guide(){
  modal(guideHTML,'guide');bind('back',close)

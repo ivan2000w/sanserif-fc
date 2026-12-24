@@ -43,7 +43,7 @@
  #padState{font-size:11px;padding:9px}
  #home .modes{display:grid;grid-template-columns:1fr 1fr}
  #home .modes button{padding:13px 10px;font-size:14px}
- #online{grid-column:1/-1}#home .actions.club{gap:14px}
+ #home .modes .go{grid-column:1/-1}#home .actions.club{gap:14px}
  #home .club button{font-size:13px}
  #home .foot{font-size:11px}
  .keyGrid{grid-template-columns:1.5fr 1fr 1fr .82fr}
