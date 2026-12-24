@@ -1,3 +1,4 @@
+import {comeOut,stretch,smother,between} from './keeper.js'
 import {decide} from './decide.js'
 import {deflect,bounce,astray} from './deflect.js'
 import {judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
@@ -171,7 +172,7 @@ export class Match{
  s.shots++;this.mark(p,'shots');x=dir*52.6
  // Turn first: the ball leaves from the foot, not from where it was rolling.
  p.ang=Math.atan2(x-p.x,-p.z);this.follow()
- shot=strike(b,x,p.z>0?-1:1,move[1],q,style)
+ shot=strike(b,x,p.z>0?-1:1,move[1],q,style,style==='chip'?between(this,this.teams[1-p.side][0],b,x,0):0)
  if(p.side&&!penaltyKick)shot.z+=(Math.random()-.5)*3.4*ease(this)
  ;({z,speed,vy}=shot)
  const power=trait(this,p).shot
@@ -321,11 +322,15 @@ export class Match{
  if(guess(this,p,dt))return
  // On the ground after a dive.
  if(doing(p,DIVE)&&p.act.t>.36&&p.act.t<1.05){this.move(p,0,0,0,dt);p.ang=dir*Math.PI*.5;return}
+ const out=comeOut(this,p)
+ if(out){this.walk(p,out.x,out.z,out.speed*g,dt);p.ang=Math.atan2(b.x-p.x,b.z-p.z);return}
  let threat=52.5+dir*b.x,near=threat<9&&Math.abs(b.z)<6&&!attack
  let dest=keeperSpot(b.z,threat)
- if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<15)dest=range(b.z+b.vz*(threat-1.8)/Math.abs(b.vx),-3.45,3.45)
+ if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<15)dest=range(b.z+b.vz*Math.max(0,threat-Math.max(1.8,52.5+dir*p.x))/Math.abs(b.vx),-3.45,3.45)
  if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<6&&Math.abs(dest-p.z)>.32){p.dive=dir*Math.sign(dest-p.z)*Math.min(1,(6-threat)*.25);this.dive(p,threat/Math.abs(b.vx))}
- this.walk(p,near&&!this.travel?b.x:dir*(-51+range(threat*.06,0,4)),near&&!this.travel?b.z:dest,4.35*g,dt);p.ang=dir*Math.PI*.5;return}
+ // Out of the goal when the shot comes: stay there and cover the way.
+ const shot=this.travel?.kind==='shot'&&b.vx*dir<0&&dir*p.x>-48.5&&dir*(b.x-p.x)>0
+ this.walk(p,shot?p.x:near&&!this.travel?b.x:dir*(-51+range(threat*.06,0,4)),near&&!this.travel?b.z:dest,4.35*g,dt);p.ang=dir*Math.PI*.5;return}
  if(this.corner&&holdCorner(this,p,dt))return
  if(!o&&p===hunter&&this.travel?.kind==='loose'){const at=meet(this,p,7.6);this.walk(p,at.x,at.z,8.2*g,dt);return}
  if(!attack&&(caught(this)?giveRoom(this,p,dt):defend(this,p,dt)))return
@@ -435,10 +440,10 @@ export class Match{
  // A team-mate standing beside the passer lets the ball go by.
  if(t.kind==='pass'&&t.target&&t.target!==p&&p!==t.p&&t.p.side===p.side&&t.age<.22)continue
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
- let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):this.reach(t,p)
+ let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):this.reach(t,p)*stretch(t)
  radius*=reaction(this,t,p)
  if(t.kind==='pass'&&p.side!==t.p.side)radius*=trait(this,t.p).thread
- if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):2.08)){best=p;d=D(p,b);wide=radius}
+ if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):1+1.08*stretch(t))){best=p;d=D(p,b);wide=radius}
  }
  if(best&&deflect(this,best,wide)){this.outOfPlay(x0,z0);return}
  if(best){const height=b.y

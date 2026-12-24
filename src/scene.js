@@ -30,7 +30,7 @@ export function view(root,people,roster){
  scene.add(hemi,sun,sun.target)
  ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;sun.castShadow=true
  sun.shadow.mapSize.set(small?1024:2048,small?1024:2048);Object.assign(sun.shadow.camera,{left:-40,right:40,bottom:-40,top:40,near:1,far:175});sun.shadow.bias=-.00024;sun.shadow.normalBias=.025
- const basic=(c,m=null)=>new T.MeshBasicMaterial({color:c,map:m,side:T.DoubleSide})
+ const basic=(c,m=null)=>new T.MeshBasicMaterial({color:c,map:m,side:T.DoubleSide,forceSinglePass:true})
  const lit=c=>new T.MeshLambertMaterial({color:c})
  function make(geo,mat,x,y,z,group=scene){let m=new T.Mesh(geo,mat);group.add(m);m.position.set(x,y,z);return m}
  function box(x,y,z,w,h,d,mat,g){return make(new T.BoxGeometry(w,h,d),mat,x,y,z,g)}

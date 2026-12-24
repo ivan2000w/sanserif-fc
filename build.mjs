@@ -17,6 +17,7 @@ fs.appendFileSync('docs/NOTICE.txt','\n\nIvan Weiss head (tetes/13.bin)\nSculpte
 fs.appendFileSync('docs/NOTICE.txt','\n\n'+fs.readFileSync('tools/graphics/NOTICE.txt','utf8'))
 fs.appendFileSync('docs/NOTICE.txt','\n\n'+fs.readFileSync('tools/motion/NOTICE.txt','utf8'))
 fs.appendFileSync('docs/NOTICE.txt','\n\n'+fs.readFileSync('tools/commentary/NOTICE.txt','utf8'))
+fs.appendFileSync('docs/NOTICE.txt','\n\nGoalkeeper behaviour (src/keeper.js)\nIdea from Gameplay Football by Bastiaan Konings Schuiling, public domain. No code was copied.\n')
 // Head files are cached for as long as their content stays the same.
 const tetes=createHash('sha256')
 for(let i=0;i<32;i++)tetes.update(fs.readFileSync('docs/tetes/'+i+'.bin'))

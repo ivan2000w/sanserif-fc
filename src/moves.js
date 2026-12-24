@@ -43,7 +43,7 @@ export function crossTarget(m,p,[ux,uz],ground){
 // Where a shot is meant to cross the line, how fast, and how it bends.
 // The error grows with distance and with power, so a long-range rocket is
 // a gamble while a measured shot in the box is not.
-export function strike(b,x,side,aim,q,style){
+export function strike(b,x,side,aim,q,style,over=0){
  const far=abs(x-b.x),lean=abs(aim)
  const finesse=style==='finesse',chip=style==='chip',low=style==='low'
  const corner=finesse?3:low?2.8:2.88
@@ -53,11 +53,14 @@ export function strike(b,x,side,aim,q,style){
  if(lean>.15)spread=max(spread,.9+.095*far)+.9*max(0,q-.6)
  if(finesse)spread=max(.7,.125*far)+1.4*max(0,q-.65)
  if(low)spread*=1.2
- if(chip)spread=max(.5,(far-10)*.2)
+ if(chip)spread=max(.5,(far-10)*.2)+(over?2.6:0)
  z+=(random()-.5)*spread
- const speed=chip?10.5+6*q:shotSpeed(q)*(finesse?.86:low?.96:1)
- const flight=hypot(x-b.x,z-b.z)/speed
+ let speed=chip?10.5+6*q:shotSpeed(q)*(finesse?.86:low?.96:1)
  let height=chip?2.12:low?.12:finesse?.75+1.05*q:.42+1.35*q
+ // Over a goalkeeper who has come out: as slow and high as that takes.
+ if(chip&&over){height=1.5;speed=clamp(hypot(x-b.x,z-b.z)/Math.sqrt((2.5-1.3*over)/(4.905*over*(1-over))),7.5,speed)}
+ const flight=hypot(x-b.x,z-b.z)/speed
+ if(chip&&over)height+=(Math.random()-.5)*(1.5+.05*far)
  height+=(random()-.5)*2*(chip?.34+.027*far:low?.1:.16+far*(finesse?.014:.008+.026*q*q))
  // Air drag makes a long ball drop slightly less far than it would in a vacuum.
  const vy=low?min(2.2,4.905*flight):clamp((max(.15,height)-b.y)/flight+4.905*flight,0,12.5)
