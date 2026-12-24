@@ -21,7 +21,7 @@ const voix=seconds.voix,foule=seconds.foule
 for(const [kind,list] of Object.entries(lines))list.forEach((_,i)=>assert(voix.has(kind+i),kind+i))
 for(const p of squad)assert(voix.has('g'+p.id)&&voix.has('n'+p.id)&&foule.has('nom'+p.id),p.name)
 for(let i=0;i<11;i++)assert(voix.has('tg'+i)&&voix.has('tn'+i))
-for(const n of ['bed','roar0','ooh0','groan0','cheer0','swell0','clap0','chant0'])assert(foule.has(n),n)
+for(const n of ['bed','roar0','ooh0','groan0','cheer0','swell0','clap0','chant0','song0','hey0','hey1','hey2','ooh3'])assert(foule.has(n),n)
 // The page may only be asked for sounds that exist.
 const source=readFileSync('./src/commentary.js','utf8')
 for(const [,kind] of source.matchAll(/say\(\[?'(\w+?)\d?'/g))assert(lines[kind],kind)
@@ -141,6 +141,21 @@ for(const side of [0,1])for(const penalty of [false,true]){
 for(let extra=1;extra<5;extra++){
  const b=booth(),m=new Match(squad,{seconds:90,skill:1,weather:0},()=>{})
  b.c.begin(m);m.extra=extra;b.c.effect('added',extra);assert.equal(b.said.at(-1).keys[0],'added'+(extra-1))
+}
+// The ground stays loud after our goal, falls quiet after theirs, and sings when little happens.
+for(const side of [0,1]){
+ const b=booth(),m=new Match(squad,{seconds:90,skill:1,weather:0},()=>{});let mood=.5
+ b.c.crowd.mood=v=>{assert(v>=0&&v<=1);mood=v}
+ b.c.begin(m);m.wait=false;b.c.tick(dt);m.last=m.teams[side][8];m.stats[side].goals++;m.delay=2
+ for(let i=0;i<240;i++)b.c.tick(dt)
+ assert(side?mood<.1:mood>.8,'after a goal: '+mood)
+ m.delay=0;m.wait=true
+ for(let i=0;i<60*20;i++)b.c.tick(dt)
+ assert(Math.abs(mood-.25)<.01)
+ m.wait=false;m.b.x=0;m.shot=null;b.cues.length=0
+ for(let i=0;i<60*60;i++)b.c.tick(dt)
+ const songs=b.cues.filter(c=>c==='chant').length
+ assert(songs>1&&songs<5,'songs a minute: '+songs)
 }
 // Penalties: every result is called for the right side.
 for(let n=0;n<10;n++){
