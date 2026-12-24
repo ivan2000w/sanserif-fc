@@ -68,7 +68,7 @@ for(let n=0;n<14;n++){
    const {keys,p}=b.said.at(-1)
    assert(b.said.length>before&&p===level.goal,'a goal is always called')
    if(m.last.side!==side)assert(side?keys[0].startsWith('own'):!keys.some(k=>/^g\d/.test(k)))
-   else assert(side?keys[0]==='tg'+m.last.slot:keys[0]==='g'+m.last.id,'the right scorer')
+   else assert(side?keys[0]==='tg'+m.last.cast:keys[0]==='g'+m.last.id,'the right scorer')
    // The stand shouts the scorer's name, and nobody's after an own goal or a goal against.
    const shouts=b.cues.slice(cued).filter(c=>/^nom/.test(c))
    assert.deepEqual(shouts,side||m.last.side!==side?[]:['nom'+m.last.id])

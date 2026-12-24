@@ -1,5 +1,7 @@
+import {formations} from './formations.js'
 // Corner kicks: fill the box, mark each runner and wait for the delivery.
 // Offsets are metres from the goal line, then across towards the corner flag.
+// Slots are those of the 4-2-3-1. `duty` finds the same job in other shapes.
 const attack=[[10,5.5,3.4],[3,8.2,.2],[2,7,-4.6],[8,11.5,-1.4],[9,13,4.5],[7,13,-6],[5,19,1],[6,9,24],[4,47,-9],[1,47,9]]
 const markers=[2,3,5,1,6]
 const rest=[[4,2.2,4.3],[8,17,3],[9,20,-8],[7,20,10],[10,47,2]]
@@ -7,7 +9,7 @@ const rest=[[4,2.2,4.3],[8,17,3],[9,20,-8],[7,20,10],[10,47,2]]
 export function setCorner(m,p,side,x,z){
  const end=Math.sign(x),across=Math.sign(z),spots=new Map()
  const spot=(q,out,wide)=>spots.set(q,{x:end*(52.5-out),z:across*wide})
- const team=m.teams[side],foes=m.teams[1-side],box=[]
+ const [team,foes]=[side,1-side].map(i=>formations[m.shapes[i]].duty.map(slot=>m.teams[i][slot])),box=[]
  for(const [slot,out,wide] of attack){
   const q=team[slot]
   if(q===p)continue

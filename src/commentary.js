@@ -77,7 +77,7 @@ export class Commentator{
   this.shot=null
   if(side){
    this.crowd.cue('groan')
-   this.say([own?'own':this.voice.has('tg'+who.slot)?'tg'+who.slot:'conceded',...(a===b?['levelThem']:own?[]:Math.random()<.4?['conceded']:[])],level.goal)
+   this.say([own?'own':this.voice.has('tg'+who.cast)?'tg'+who.cast:'conceded',...(a===b?['levelThem']:own?[]:Math.random()<.4?['conceded']:[])],level.goal)
    return
   }
   this.crowd.cue('roar')
@@ -150,7 +150,7 @@ export class Commentator{
   const zone=near>.56&&Math.abs(m.b.z)<23?side:null
   if(zone!==null&&zone!==this.deep&&m.owner&&this.time-this.dangerAt>5){
    this.dangerAt=this.time
-   const name=side?'tn'+holder.slot:'n'+holder.id
+   const name=side?'tn'+holder.cast:'n'+holder.id
    this.say(Math.random()<.55&&this.voice.has(name)?name:side?'threat':'danger',level.play)
   }
   if(m.owner)this.deep=zone

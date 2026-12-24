@@ -1,3 +1,4 @@
+import {trick,brace} from './skills.js'
 const {cos,sin,PI,hypot,acos,atan2}=Math
 const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x))
 const lerp=(a,b,k)=>a+(b-a)*k
@@ -25,7 +26,10 @@ export function pose(p,previous,dt,clock,ball,hasBall,identity=p){
  const twist=-(.064+.073*run)*gait*sin(a+.14)-impact*.39+windup*.35
  const toBall=atan2(ball.x-p.x,ball.z-p.z)-p.ang
  const gaze=p.preview?0:clamp(atan2(sin(toBall),cos(toBall)),-.58,.58)*(hasBall?.13:.58)*(1-run*.5)+.11*sin(clock*1.4+p.id)*(1-gait)
- return {shift,windup,speed,a,run,sprint,gait,hip,lean,twist,bank,gaze,slide,dive,impact,ready,breath,kick,hasBall}
+ const m={shift,windup,speed,a,run,sprint,gait,hip,lean,twist,bank,gaze,slide,dive,impact,ready,breath,kick,hasBall}
+ if(p.skill)trick(m,p.skill)
+ else if(p.shield)brace(m)
+ return m
 }
 // Drive the ankle first. Solve the hip and knee as a two-link chain so the
 // supporting boot stays on the ground while the other heel recovers.
@@ -60,6 +64,7 @@ export function stride(m,side){
   y+=tuck;x+=(side>0?.44:-.45)*m.jump
  }
  if(side>0){x-=m.windup*.29;y+=m.windup*.23;roll+=m.windup*.8}
+ if(m.feet){const q=m.feet(side);x+=q.x;y+=q.y}
  x=lerp(x,.735,foot);y=lerp(y,.19+.35*(1-m.kick),foot)
  x=lerp(x,side>0?.822:.27,slide);y=lerp(y,.11,slide)
  let h=hip-y,len=clamp(hypot(x,h),.111,.8599)
@@ -83,7 +88,7 @@ export function animate(b,m){
   const j=side<0?5:11
   const {upper,lower,boot,wave}=stride(m,side)
   const plant=(.038+.092*ready)*(1-gait)+.012*gait
-  const cross=side*(plant+.14*slide-.064*gait*(1-slide))-tilt
+  const cross=side*((m.feet?.(side).out||0)+plant+.14*slide-.064*gait*(1-slide))-tilt
   b[j+3].rotation.set(upper,-pelvis*.74+side*(.07+.1*ready),cross,'YZX')
   b[j+4].rotation.set(lower-upper,0,-cross*.24)
   b[j+5].rotation.set(boot-lower,side*.036,-cross*.76,'XZY')
