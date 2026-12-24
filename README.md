@@ -12,7 +12,7 @@ Le jeu essaie une liaison directe par WebRTC via PeerJS. Si elle tarde, il essai
 
 À la perte du ballon, les joueurs proches tentent de le récupérer pendant quelques secondes. Un joueur attaque le porteur, un autre couvre l’intérieur et un troisième peut couper une ligne de passe. Si tu élimines le premier défenseur, surveille celui qui vient en couverture. Une remise rapide ou un changement d’aile peut libérer un coéquipier.
 
-Dans **Réglages → Difficulté**, choisis **Détente** pour avoir plus de temps sur le ballon, **Standard** pour une pression intermédiaire ou **Intense** pour des interventions plus rapides.
+Dans **Réglages → Difficulté**, choisis **Découverte** pour apprendre (c’est le niveau de départ), **Détente** pour avoir plus de temps sur le ballon, **Standard** pour une pression intermédiaire ou **Intense** pour des interventions plus rapides.
 
 ## Appels de balle
 
@@ -24,6 +24,10 @@ Les coéquipiers contrôlés par le jeu proposent une solution courte, cherchent
 | Passe en profondeur | C | △ | Y |
 
 Relâche la touche sans direction pour servir le joueur qui fait l’appel correspondant. Pour choisir une autre solution, vise avec le stick ou les touches de direction. Dose la passe selon la distance. Un adversaire peut encore couper la trajectoire.
+
+## Prise en main
+
+Pendant les premiers matchs solo, de courts conseils apparaissent au moment où ils servent, puis disparaissent une fois le geste fait. **Commandes** permet de les revoir. Une étiquette verte montre qui recevra la passe, un triangle blanc le défenseur que tu vas prendre. Une passe demandée avant de recevoir le ballon part en une touche. Après un match à sens unique, le jeu propose un autre niveau. Le code est dans `src/coach.js` et `src/feel.js`.
 
 ## Coupe, corners et ralenti
 

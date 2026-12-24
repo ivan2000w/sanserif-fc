@@ -4,6 +4,8 @@ import {validMod} from './moves.js'
 import {skills,SHIELD,shieldStep,contain} from './skills.js'
 import {formations} from './formations.js'
 import {firstTime} from './rebound.js'
+import {begin,packActs,readActs,validActs,SLIDE} from './acts.js'
+import {gait,heading,queue,reliefs,receive as collect} from './feel.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
@@ -77,21 +79,28 @@ export class SharedMatch extends Match{
   if(target&&from&&!this.own(target))from.p=target
   this.assign()
  }
+ relief(h=this.humans.find(h=>h.p===this.active)){
+  return h&&reliefs(this,h.side,q=>!!this.own(q)||q===h.passed&&h.manual>1.1)[0]
+ }
  control(index,k,m,power,mod,aim){
   if(this.delay||this.interval||this.over)return
+  m=heading(m)
   let h=this.humans[index],p=this.owner,a=h.p
   if(this.throwIn){if(a===p)beginThrow(this,k,m,power);return}
   if(a===p){
    this.play(p,k,m,power,mod,aim)
   }else if(k==='Space'){
-   const q=this.candidates(h)[0]
-   if(q&&a!==this.travel?.target){h.p=q;h.manual=2}
+   if(queue(this,a,k,m,mod))return
+   const q=this.relief(h)
+   if(q&&a!==this.travel?.target){h.passed=a;h.p=q;h.manual=2}
+  }else if((k==='KeyC'||k==='KeyV')&&queue(this,a,k,m,mod)){
+   // Played first time as well.
   }else if(!this.wait&&k==='KeyX'&&firstTime(this,a,m)){
    // The strike happens when the ball arrives.
   }else if(!this.wait&&p?.side!==h.side&&a.block<=0&&(k==='KeyX'||k==='KeyV')){
    let [x,z]=k==='KeyV'&&(m[0]||m[1])?m:[this.b.x-a.x,this.b.z-a.z],d=Math.hypot(x,z)||1
    a.vx=x*11/d;a.vz=z*11/d;a.ang=Math.atan2(x,z)
-   if(k==='KeyV'){a.slide=.57;a.block=.84}
+   if(k==='KeyV'){a.slide=.57;a.block=.84;begin(a,SLIDE)}
    else{a.kick=1;this.lunge(a)}
   }
   this.active=this.local
@@ -100,12 +109,11 @@ export class SharedMatch extends Match{
   if(!p.slot){if(this.time>3)this.fire('pass',this.passTarget(p,[0,0]));return}
   if(this.receiveRun(p,dt))return
   let t=this.travel
-  if(t?.target===p&&(t.land||t.age<1.5&&dist(p,this.b)<8))
-   this.walk(p,t.land?.x??this.b.x+this.b.vx*.12,t.land?.z??this.b.z+this.b.vz*.12,8.6,dt)
+  if(t?.target===p&&(t.land||t.age<1.5&&dist(p,this.b)<14))collect(this,p,8.6,dt)
   else if(h.press===2&&this.owner===p)shieldStep(this,p,h.move,dt)
   else if(h.press===2&&this.owner&&this.owner.side!==p.side)contain(this,p,h.move,dt)
   else if(h.press&&this.owner?.side!==p.side)this.walk(p,this.b.x,this.b.z,8.65,dt)
-  else this.move(p,...h.move,h.run?9.25:7.22,dt)
+  else this.move(p,...h.move,gait(h.move,h.run),dt)
  }
  onlineUpdate(dt){
   if(this.throwIn){super.update(dt,[0,0],false,false);this.active=this.local;return}
@@ -133,6 +141,7 @@ export function packet(m){
  const thrower=m.p.find(q=>q.throwPhase!==undefined)
  return {t:'frame',ti:thrower?[ix(thrower),thrower.throwPhase]:undefined,p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
  sk:m.p.flatMap((p,i)=>p.skill?[[i,p.skill.kind,round(p.skill.t),p.skill.side,round(p.skill.from),round(p.skill.to)]]:p.shield?[[i,SHIELD,0,0,0,0]]:[]),
+ ac:packActs(m.p),gk:m.p.findIndex(p=>p.grip),
  off:m.p.flatMap((p,i)=>p.off?[i]:[]),fk:m.free?[ix(m.free.p),+m.free.direct,+m.free.penalty]:undefined,
  calls:[1,2].map(k=>m.p.findIndex(q=>q.call===k)),
  a:m.humans.map(h=>ix(h.p)),o:ix(m.owner),last:ix(m.last),s:m.stats.flatMap(q=>stats.map(k=>round(q[k]))),
@@ -141,11 +150,12 @@ export function packet(m){
 }
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)
 export function receive(m,data,seat){
- let {p,b,a,o,last,s,clock,land,calls=[-1,-1],sk=[],off=[],fk}=data
+ let {p,b,a,o,last,s,clock,land,calls=[-1,-1],sk=[],off=[],fk,ac=[],gk=-1}=data
  const ti=data.ti
  if(ti!==undefined&&(!vector(ti,2)||!Number.isInteger(ti[0])||!m.p[ti[0]]||ti[1]<0||ti[1]>2))return
  if(!Array.isArray(sk)||sk.length>22||!sk.every(q=>vector(q,6)&&m.p[q[0]]&&Number.isInteger(q[1])&&q[1]>=0&&q[1]<=SHIELD))return
  if(!Array.isArray(off)||!off.every(i=>Number.isInteger(i)&&m.p[i])||fk!==undefined&&(!vector(fk,3)||!m.p[fk[0]]))return
+ if(!validActs(ac,m.p.length)||!Number.isInteger(gk))return
  if(typeof p==='string')p=unpackPlayers(p)
  if(!vector(calls,2)||!calls.every(i=>Number.isInteger(i)&&i>=-1&&i<22)||!vector(p,22*keys.length)||!vector(b,6)||!vector(s,12)||!vector(clock,8)||!vector(a,m.humans.length)||
     !a.every(i=>Number.isInteger(i)&&m.p[i])||!Number.isInteger(o)||!(o===-1||m.p[o])||!Number.isInteger(last)||!m.p[last])return
@@ -155,6 +165,7 @@ export function receive(m,data,seat){
  m.stats.forEach((q,i)=>stats.forEach((k,j)=>q[k]=s[i*6+j]))
  m.p.forEach((p,i)=>{p.call=calls.indexOf(i)+1;if(p.throwPhase!==undefined)delete p.throwPhase})
  for(const p of m.p){delete p.skill;p.shield=false}
+ readActs(m.p,ac);m.p.forEach((p,i)=>p.grip=i===gk)
  for(const [i,kind,t,side,from,to] of sk){
   if(kind===SHIELD)m.p[i].shield=true
   else if(skills[kind])m.p[i].skill={kind,t,side,from,to}

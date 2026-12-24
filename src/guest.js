@@ -1,6 +1,8 @@
+import {gait} from './feel.js'
 import {receive} from './multiplayer.js'
 import {cadence} from './motion.js'
 import {skills} from './skills.js'
+import {tick} from './acts.js'
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 const moving=m=>!m.wait&&!m.delay&&!m.interval&&!m.over
@@ -14,7 +16,7 @@ function copyPose(out,p){
 // player assignment and the match clock always come from the host.
 function step(m,p,move,run,ms){
  const n=Math.ceil(ms/10)
- for(let i=0;i<n;i++)m.move(p,move[0],move[1],run?9.25:7.22,ms/n/1000)
+ for(let i=0;i<n;i++)m.move(p,move[0],move[1],gait(move,run),ms/n/1000)
 }
 export class GuestMotion{
  constructor(){
@@ -92,6 +94,7 @@ export class GuestMotion{
    p.vx=q.vx;p.vz=q.vz
    if(p.skill)p.skill.t=Math.min(1,p.skill.t+drift/skills[p.skill.kind].time)
    p.ang+=angle(p.ang,q.ang)*(local?1:blend)
+   tick(p,drift)
    const rate=cadence(Math.hypot(q.vx,q.vz))
    p.phase+=rate*drift
    p.phase+=angle(p.phase,q.phase+rate*t)*k

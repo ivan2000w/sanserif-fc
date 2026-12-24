@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Match} from '../src/match.js'
+import {SharedMatch,sides} from '../src/multiplayer.js'
+import {gait,jog,sprint,meet,ease,keeperSpot,blocked} from '../src/feel.js'
+import {Coach,lessons,keyName} from '../src/coach.js'
+const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
+const solo=(skill=1)=>new Match(squad,{seconds:900,skill,fouls:0},()=>{})
+// An empty half around our player at the centre spot.
+function stage(m,side=0){
+ const d=m.dir(side)
+ for(const q of m.p)Object.assign(q,{x:q.side===side?-45*d:45*d,z:q.slot*5-25,vx:0,vz:0,block:0})
+ m.wait=false
+ return d
+}
+{
+ // A light push walks, a full one runs, whatever the direction.
+ assert.equal(gait([1,0],false),jog);assert.equal(gait([.6,.8],true),sprint)
+ assert(gait([.2,0],false)<jog*.6);assert.equal(gait([0,.7],false),jog)
+ const go=push=>{const m=solo();stage(m);const p=m.teams[0][10];Object.assign(p,{x:0,z:0});m.claim(p);for(let i=0;i<90;i++)m.update(dt,[push,0]);return p.x}
+ assert(go(.25)<go(1)*.7)
+ // Turning round at a sprint takes longer than while jogging.
+ const turn=v=>{const m=solo(),p=m.p[5];for(let i=0;i<90;i++)m.move(p,1,0,v,dt);let n=0;while(p.vx>-.9*v)m.move(p,-1,0,v,dt),n++;return n}
+ assert(turn(sprint)>turn(4))
+}
+for(const online of [false,true])for(const key of ['Space','KeyC','KeyV']){
+ // Pressed while the ball is on its way: one touch, and no change of player.
+ const m=online?new SharedMatch(squad,{seconds:900,skill:1,fouls:0},()=>{},sides(false,2)):solo()
+ stage(m)
+ const [a,b,c]=[m.teams[0][8],m.teams[0][9],m.teams[0][10]]
+ Object.assign(a,{x:-10,z:0});Object.assign(b,{x:4,z:0});Object.assign(c,{x:16,z:3})
+ m.claim(a);m.fire('pass',b,[1,0],false,.5)
+ const step=()=>online?m.onlineUpdate(dt):m.update(dt,[1,0])
+ for(let i=0;i<8;i++)step()
+ assert.equal(m.active,b)
+ online?m.control(0,key,[1,0],.5,0):m.action(key,[1,0],.5,0)
+ assert.equal(m.active,b,'still the receiver')
+ let first=0
+ for(let i=0;i<200&&m.travel?.p!==b;i++){step();if(m.owner===b)first++}
+ assert.equal(m.travel?.p,b);assert(first<=1,'played first time');assert.equal(m.travel.target,c)
+}
+{
+ // Receivers go to meet the ball rather than run after it.
+ const m=solo();stage(m);const p=m.p[5];Object.assign(p,{x:0,z:6});Object.assign(m.b,{x:-14,z:0,vx:16,vz:0})
+ const at=meet(m,p);assert(at.x>-6&&at.x<12&&at.z===0)
+}
+{
+ // A pass goes round an opponent when another mate is as well placed.
+ const m=solo();stage(m)
+ const p=m.teams[0][8],near=m.teams[0][9],open=m.teams[0][10],foe=m.teams[1][5]
+ Object.assign(p,{x:0,z:0});Object.assign(near,{x:14,z:2});Object.assign(open,{x:14,z:-3});Object.assign(foe,{x:7,z:1})
+ m.claim(p)
+ assert(blocked(m,p,near)&&!blocked(m,p,open));assert.equal(m.receiver(p,'Space',[1,0]),open)
+ foe.z=20;assert.equal(m.receiver(p,'Space',[14,2].map(v=>v/Math.hypot(14,2))),near)
+}
+{
+ // Change skips defenders already beaten, and cycles.
+ const m=solo();stage(m,1)
+ const d=m.dir(1),o=m.teams[1][8],[a,behind,ahead]=[m.teams[0][5],m.teams[0][6],m.teams[0][7]]
+ Object.assign(o,{x:0,z:0,vx:7*d});Object.assign(a,{x:-12*d,z:0});Object.assign(behind,{x:-5*d,z:0});Object.assign(ahead,{x:7*d,z:0})
+ m.claim(o);o.vx=7*d;m.active=a
+ assert.equal(m.relief(),ahead);m.action('Space',[0,0]);assert.equal(m.active,ahead)
+ m.action('Space',[0,0]);assert.notEqual(m.active,a)
+}
+{
+ assert.equal(ease(solo(1.16)),0);assert(ease(solo(.7))>ease(solo(.84)))
+ assert.equal(ease(new SharedMatch(squad,{seconds:45,skill:.7},()=>{},sides(false,2))),0)
+ assert(Math.abs(keeperSpot(10,6))>Math.abs(keeperSpot(10,25)))
+}
+{
+ // Lessons come one at a time, are kept, and stop when all are learnt.
+ let saved=[]
+ const store={read:()=>saved,write:l=>{saved=l}},c=new Coach(store),m=solo();stage(m)
+ const p=m.teams[0][10];Object.assign(p,{x:0,z:0});m.claim(p)
+ const still={move:[0,0],run:false,press:false}
+ let tip;for(let i=0;i<90;i++)tip=c.tick(m,dt,still)
+ assert.equal(tip.key,'stick')
+ let praised=false;for(let i=0;i<400;i++)praised=!!c.tick(m,dt,{...still,move:[1,0]})?.done||praised
+ assert(praised&&saved.includes('move'))
+ for(let i=0;i<200;i++)tip=c.tick(m,dt,still)
+ assert.equal(tip.key,'pass')
+ // Losing the ball takes the lesson away at once.
+ m.claim(m.teams[1][3]);assert.equal(c.tick(m,dt,still),null)
+ for(const l of lessons)c.learn(l)
+ assert.equal(new Coach(store).finished,true);assert.equal(new Coach({read:()=>['x'],write(){}}).finished,false)
+ for(const device of ['keys','touch','ps','xbox'])for(const l of lessons)assert(keyName(device,l.key))
+}
+console.log('Verified walking, first-time passes, receiving, pass and defender choice, easier levels and lessons.')

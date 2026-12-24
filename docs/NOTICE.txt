@@ -169,6 +169,13 @@ https://creativecommons.org/licenses/by/4.0/
 Changes: redrawn from scratch, without the hand and clothes.
 
 
+Player movements (src/moves.sfc)
+Partly made from motion capture. The data used in this project was obtained
+from mocap.cs.cmu.edu. The database was created with funding from NSF
+EIA-0196217.
+http://mocap.cs.cmu.edu/
+
+
 Sound
 Commentary voice generated with Qwen3-TTS (Alibaba Qwen team), Apache License 2.0. It does not imitate a real person.
 Crowd recordings from Freesound, all CC0 1.0 (public domain): _vk, blaukreuz, cgoulao, huubjeroen, FoolBoyMedia, djnicke, benfree, cognito perceptu, HowardV.

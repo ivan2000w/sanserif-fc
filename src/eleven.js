@@ -13,12 +13,15 @@ import {looks} from './looks.js'
 import {heads,readDistant} from './head.js'
 import {coast,embrace} from './group.js'
 import {pose,animate} from './motion.js'
+import {perform,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
 import {printKit,homeShirt} from './kit.js'
 import {rivals} from './cup.js'
 import {taleHead} from './taleHeads.js'
 import * as T from 'three'
 
 export const rig=readRig(bodyData),farRig=readRig(farBody)
+setRest(rig.joints)
+const posed=emptyPose(),hands=new T.Vector3()
 export const newHead=heads({faces,irises:[brown,hazel,blue,green]},readDistant(distance))
 // Shading under the jaw and neck width that suit a player's head.
 export const neckline=(id,tale)=>tale?{shade:.56,girth:1}:{shade:.1,girth:looks[id].neck}
@@ -31,7 +34,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   scene.add(model.body)
   return {...model,map,shadow:flat(.85,.59,.012,dark)}
  })
- let clock=0,colours=rivals.rouges
+ let clock=0,colours=rivals.rouges,held=null
  function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
@@ -54,7 +57,8 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   if(v.key!==identity){
    v.key=identity
    const throat=neckline(k,tale)
-   body.scale.set(build,ht,.986+.61*(width-1))
+   v.size=[build,ht,.986+.61*(width-1)]
+   body.scale.set(...v.size)
    const trim=side?0xfff3d6:0xf2f4f8
    v.paint([0xffffff,skin,shirt,p.slot&&side?colours.shorts:shirt,p.slot&&side?colours.socks:shirt,
     trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],throat.shade)
@@ -63,6 +67,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    v.map.needsUpdate=true
   }
   const m=pose(player,v,dt,clock,ball,p===owner,p)
+  let planned=0
   const calling=!!(p.call&&owner&&p.side===owner.side&&p!==owner&&!afterGoal)
   v.signal=(v.signal||0)+(+calling-(v.signal||0))*(1-Math.exp(-dt*13))
   m.signal=afterGoal||p===owner?0:v.signal
@@ -70,31 +75,46 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   if(p.preview&&!m.gait)m.headTilt=k===13 ? -.155 : -.092
   if(age>=0){
    celebrate(m,style,age)
+   planned=1
    if(track&&style===0){
-    m.speed=track.airSpeed;m.gait=Math.min(1,m.speed/1.2)
-    m.run=m.speed/6.6;m.a=track.airPhase;m.hip=.9-.027*m.gait*Math.cos(m.a*2)
+    // Arms out like wings, on the legs of a real run.
+    planned=0
+    player.vx=track.airSpeed*Math.sin(ang);player.vz=track.airSpeed*Math.cos(ang);player.phase=track.airPhase
    }
   }
-  if(track)embrace(m,track,afterGoal)
+  const wings=age>=0&&!planned&&m.arm
+  if(track){embrace(m,track,afterGoal);planned=Math.max(planned,track.join||0)}
+  if(p.preview&&!m.gait)planned=1
   const throwing=player.throwPhase
   if(throwing!==undefined&&throwing<=1){
    Object.assign(m,{hip:.911,windup:0,kick:0,impact:0,shift:0,breath:0,lean:0,twist:0,bank:0,gaze:0,headTilt:-.06})
   }
-  const lateral=m.shift||0
-  const px=x+lateral*Math.cos(ang),pz=z-lateral*Math.sin(ang)
-  body.position.set(px,m.hip*ht+(p.lift||0)+(m.jump||0),pz)
-  body.rotation.set(0,ang,m.dive*1.39,'YXZ')
-  animate(bones,m)
-  if(throwing!==undefined)throwArms(bones,throwing)
+  if(throwing!==undefined)planned=1
+  // Celebrations, hugs and throw-ins are drawn by motion.js. All the rest
+  // comes from acting.js, and the two are blended where they meet.
+  if(planned){animate(bones,m);if(throwing!==undefined)throwArms(bones,throwing);readBones(bones,posed,m.hip,m.shift||0)}
+  const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,other:posed,otherWeight:planned,
+   watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track})
+  writeBones(bones,s)
+  const c=Math.cos(ang),n=Math.sin(ang),rx=s.root[0]*v.size[0],rz=s.root[2]*v.size[2]
+  const px=x+rx*c+rz*n,pz=z-rx*n+rz*c
+  body.position.set(px,s.root[1]*ht+(p.act?0:p.lift||0)+(m.jump||0),pz)
+  body.rotation.set(0,ang,0)
+  if(p.grip&&p===owner){
+   // The ball a goalkeeper holds is drawn in the hands.
+   const [w,h,d]=v.size;palms(s,hands)
+   held={x:x+hands.x*w*c+hands.z*d*n,y:hands.y*h,z:z-hands.x*w*n+hands.z*d*c}
+  }
   v.shadow.position.set(px,.012,pz)
  }
  return (team,duel,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges)=>{
-  colours=rival
+  colours=rival;held=null
   clock+=Math.min(dt,.1)
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
    const visible=center?track||Math.hypot(p.x-center.x,p.z-center.z)>3.8:!duel||p===duel.kicker||p===duel.keeper
    draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track,camera)
   })
+  return held
  }
 }
