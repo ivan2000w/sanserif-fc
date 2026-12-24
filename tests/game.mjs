@@ -49,36 +49,55 @@ for(const coop of [false,true])for(const n of [2,3,4]){
 assert.equal(input([NaN,1,1,1,1]),undefined)
 console.log('Validated roster, human controls, team changes, full matches and snapshots.')
 
-import {headGeometry,readDetails} from '../src/head.js'
+import {Box3,Vector3} from 'three'
+import {heads,readDistant} from '../src/head.js'
+import {growHair,lookalike,readPack} from '../src/lookalike.js'
 import {looks} from '../src/looks.js'
 import {cadence,pose,stride} from '../src/motion.js'
 import {level} from '../src/power.js'
 import {setupPK,pick,advancePK} from '../src/penalties.js'
 import {Match} from '../src/match.js'
 assert.equal(looks.length,squad.length)
-const meshData=readFileSync('src/heads.sfc')
-const weiss=readFileSync('src/weiss.sfc')
-const batch=readFileSync('src/outfield.sfc'),details=readDetails(batch,weiss)
-assert.deepEqual([...details.keys()].sort((a,b)=>a-b),[1,2,3,4,5,6,7,8,9,10,13])
-assert.throws(()=>readDetails(batch.subarray(0,23),weiss))
 assert.equal(squad[13].full,'Ivan Weiss')
 assert.equal(squad[13].no,5)
+// Every player has a complete head file. Everything in it is finite, stays
+// around the head and keeps to the triangle budget.
+const faces=readFileSync('src/faces.sfc'),shared={faces,irises:[]},packs=looks.map(l=>readFileSync('assets/tetes/'+l.id+'.bin'))
 for(const look of looks){
- const mesh=headGeometry(look,meshData,details)
- if(details.has(look.id)){
-  assert(mesh.attributes.position.count===meshData.readUInt32LE(0)+details.get(look.id).readUInt32LE(0))
-  assert(mesh.index.array.every(i=>i<mesh.attributes.position.count))
-  assert(mesh.attributes.normal.array.every(Number.isFinite))
-  assert(mesh.attributes.color.array.every(Number.isFinite))
+ const pack=readPack(packs[look.id]);assert.equal(pack.id,look.id)
+ const head=lookalike(shared,pack),box=new Box3().setFromObject(head)
+ let triangles=0
+ head.traverse(o=>{
+  if(!o.isMesh)return
+  const {index,attributes}=o.geometry
+  triangles+=index.count/3
+  assert(index.array.every(k=>k<attributes.position.count))
+  for(const a of Object.values(attributes))assert(a.array.every(Number.isFinite))
+ })
+ assert(triangles>30000&&triangles<190000,look.id+': '+triangles)
+ assert(box.min.x>-.15&&box.max.x<.15&&box.min.z>-.18&&box.max.z<.19&&box.min.y>-.2&&box.max.y<.17,look.id+' '+JSON.stringify(box))
+}
+assert.throws(()=>readPack(packs[13].subarray(0,3)))
+assert.throws(()=>growHair(readPack(packs[13].subarray(0,9000))))
+{
+ // The light head shows first, the detailed one replaces it, and a missing
+ // file leaves the light one in place.
+ const distant=readDistant(readFileSync('src/distance.sfc'))
+ const getHead=heads(shared,distant,id=>id===3?Promise.reject(Error('404')):Promise.resolve(packs[id]))
+ assert.equal(distant.size,32)
+ assert.throws(()=>readDistant(readFileSync('src/distance.sfc').subarray(0,23)))
+ for(const look of looks){
+  const g=getHead(look,true).geometry
+  assert(g.index.count>0&&g.index.count<15000,look.id+' far '+g.index.count)
+  assert(g.index.array.every(i=>i<g.attributes.position.count))
+  g.computeBoundingBox()
+  assert(g.boundingBox.min.y<-.08&&g.boundingBox.max.y>.085)
  }
- assert.equal(mesh.getAttribute('uv'),undefined)
- mesh.computeBoundingBox()
- // The knot sits behind the head and the visor projects beyond the nose.
- const {min,max}=mesh.boundingBox
- assert(min.z>-.17&&max.z<(look.cut==='visor'?.18:.15)&&max.z>.09)
- assert(max.x-min.x<.24&&max.y-min.y<.38)
- for(const attr of Object.values(mesh.attributes))assert(attr.array.every(Number.isFinite))
- mesh.dispose()
+ const weiss=getHead(looks[13]),missing=getHead(looks[3])
+ assert.equal(weiss.children.length,1);assert(weiss.children[0].isMesh)
+ while(!getHead.ready(13))await new Promise(r=>setTimeout(r,5))
+ assert(weiss.children[0].isGroup);assert(getHead(looks[13]).children[0].isGroup)
+ await new Promise(r=>setTimeout(r,50));assert(missing.children[0].isMesh)
 }
 for(let v of [0,.2,1,4,7,9.25]){
  const memory={},player={id:3,vx:v,vz:0,ang:1,x:0,z:0,kick:0,slot:2}
@@ -220,18 +239,11 @@ console.log('Both squads and all active celebrations checked for approach speed,
 
 import {createHash} from 'node:crypto'
 const sculpts=new Set()
-const count=meshData.readUInt32LE(0),start=8+meshData.readUInt32LE(4)*2
-assert(count>10000)
-assert.equal(meshData.length,start+32*count*9)
-for(let id=0;id<32;id++){
- const offset=start+id*count*9
- sculpts.add(createHash('sha256').update(meshData.subarray(offset,offset+count*6)).digest('hex'))
-}
+for(const bytes of packs)sculpts.add(createHash('sha256').update(readPack(bytes).block('face')).digest('hex'))
 assert.equal(sculpts.size,32)
-console.log('Verified 32 distinct Blender head geometries without photo UVs.')
+console.log('Verified 32 distinct head shapes, their files, hair and light versions.')
 
 import {readRig,createBody} from '../src/rig.js'
-import {Vector3} from 'three'
 const bodyBytes=readFileSync('src/body.sfc')
 assert.throws(()=>readRig(bodyBytes.subarray(0,-1)))
 const rig=readRig(bodyBytes)
@@ -443,20 +455,6 @@ console.log('Verified short and deep calls, completed passes, run direction, gue
 // poses and predict their own movement without simulating goal decisions.
 import {GuestMotion} from '../src/guest.js'
 import {packPlayers} from '../src/multiplayer.js'
-import {heads} from '../src/head.js'
-{
- const distant=readDetails(readFileSync('src/distance.sfc'))
- const getHead=heads(meshData,details,distant)
- assert.equal(distant.size,32)
- for(const look of looks){
-  const g=getHead(look,true).geometry
-  assert(g.index.count>0&&g.index.count<meshData.readUInt32LE(4)*.4)
-  assert(g.index.array.every(i=>i<g.attributes.position.count))
-  g.computeBoundingBox()
-  assert(g.boundingBox.min.y<-.08&&g.boundingBox.max.y>.085)
-  assert(getHead(look,false).geometry.attributes.position.count>=meshData.readUInt32LE(0))
- }
-}
 for(const coop of [true,false]){
  const h=match(coop,2),g=match(coop,2),motion=new GuestMotion()
  const guest=h.humans[1].p

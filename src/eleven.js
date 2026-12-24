@@ -1,19 +1,21 @@
-import outfield from './outfield.sfc'
 import distance from './distance.sfc'
-import weiss from './weiss.sfc'
-import meshes from './heads.sfc'
+import faces from './faces.sfc'
+import brown from './eye-0.webp'
+import hazel from './eye-1.webp'
+import blue from './eye-2.webp'
+import green from './eye-3.webp'
 import bodyData from './body.sfc'
 import farBody from './body-far.sfc'
 import {readRig,createBody} from './rig.js'
 import {celebrate,choices,KNEE_SLIDE,kneesAt} from './celebrations.js'
 import {looks} from './looks.js'
-import {heads,readDetails} from './head.js'
+import {heads,readDistant} from './head.js'
 import {react,around,embrace} from './group.js'
 import {KNEES} from './acts.js'
 import {pose,animate} from './motion.js'
 import {runUp} from './deadball.js'
 import {perform,rejoices,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
-import {printKit} from './kit.js'
+import {printKit,homeShirt} from './kit.js'
 import {rivals} from './cup.js'
 import {taleHead} from './taleHeads.js'
 import * as T from 'three'
@@ -21,8 +23,9 @@ import * as T from 'three'
 export const rig=readRig(bodyData),farRig=readRig(farBody)
 setRest(rig.joints)
 const posed=emptyPose(),hands=new T.Vector3()
-const details=readDetails(outfield,weiss),distant=readDetails(distance)
-export const newHead=heads(meshes,details,distant),detailed=id=>details.has(id)
+export const newHead=heads({faces,irises:[brown,hazel,blue,green]},readDistant(distance))
+// Shading under the jaw and neck width that suit a player's head.
+export const neckline=(id,tale)=>tale?{shade:.56,girth:1}:{shade:.1,girth:looks[id].neck}
 export const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62]
 export function buildTeam({scene,tex,flat,dark,people,roster}){
  const crest=document.querySelector('img.crest')
@@ -72,7 +75,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const player=track||(afterGoal&&scored?react(p,afterGoal,scored):runUp(v,p,dead,dt))
   const {ang,x,z,side,id:k,no,tale}=player
   const look=tale||looks[k],{skin,height:ht,width}=look
-  const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:0x142442
+  const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:homeShirt
   const identity=[k,tale?.key,no,shirt,!!crest?.naturalWidth].join('-')
   // Use the same full sculpt in close-ups, with hysteresis near the switch.
   const wide=!!camera&&Math.hypot(camera.x-x,camera.y-1.6,camera.z-z)>(v.wide?12:15)
@@ -86,11 +89,13 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   }
   if(v.key!==identity){
    v.key=identity
+   const throat=neckline(k,tale)
    v.size=[build,ht,.986+.61*(width-1)]
    body.scale.set(...v.size)
    const trim=side?0xfff3d6:0xf2f4f8
    v.paint([0xffffff,skin,shirt,p.slot&&side?colours.shorts:shirt,p.slot&&side?colours.socks:shirt,
-    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],!!tale||detailed(k))
+    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],throat.shade)
+   v.neck(throat.girth)
    printKit(v.map.image.getContext('2d'),shirt,!tale&&roster[k],no,crest,colours,tale)
    v.map.needsUpdate=true
   }
