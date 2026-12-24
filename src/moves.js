@@ -28,7 +28,7 @@ export function crossTarget(m,p,[ux,uz],ground){
  let best=-Infinity,out
  for(const q of m.teams[p.side]){
   const dx=q.x-p.x,dz=q.z-p.z,d=hypot(dx,dz)
-  if(q===p||!q.slot||dir*q.x<30||abs(q.z)>15||d<6)continue
+  if(q===p||q.off||!q.slot||dir*q.x<30||abs(q.z)>15||d<6)continue
   let score=1.4*min(6,...foes.map(f=>hypot(f.x-q.x,f.z-q.z)))+.12*dir*q.x-.2*abs(q.z)
   if(ux||uz)score+=6*(dx*ux+dz*uz)/d
   if(ground)for(const f of foes){

@@ -44,8 +44,10 @@ function booth(){
 }
 const dt=1/60,heard=new Set()
 let goals=0
-for(let n=0;n<14;n++){
- const b=booth(),m=new Match(squad,{seconds:90,skill:[.6,1,1.3][n%3],weather:n%3},t=>b.c.effect(t))
+// Some lines are rare. Play on until each was heard, within reason.
+const kinds=['foulFor','foulAgainst','intro','introRain','introFinal','kick','second','shot','danger','saveThem','steal','lost','corner','calm','goal','g','n','tn']
+for(let n=0;n<14||n<45&&!kinds.every(k=>heard.has(k));n++){
+ const b=booth(),m=new Match(squad,{seconds:90,skill:[.6,1,1.3][n%3],weather:n%3},(t,_,code)=>b.c.effect(t,code))
  b.c.begin(m,{round:n%4===3?2:null})
  // Sometimes the player lets the introduction finish before kicking off.
  if(n%2)for(let i=0;i<400;i++)b.c.tick(dt)
@@ -86,7 +88,7 @@ for(let n=0;n<14;n++){
  assert(rate>5&&rate<26,'lines a minute: '+rate)
 }
 assert(goals>8)
-for(const kind of ['intro','introRain','introFinal','kick','second','shot','danger','saveThem','steal','lost','corner','calm','goal','g','n','tn'])assert(heard.has(kind),'never heard: '+kind)
+for(const kind of kinds)assert(heard.has(kind),'never heard: '+kind)
 
 // A guest hears the goal from the frames alone, with the same scorer.
 {
@@ -104,6 +106,41 @@ for(const kind of ['intro','introRain','introFinal','kick','second','shot','dang
   send();b.c.tick(dt)
   assert(b.said.at(-1).keys.includes(side?'tg5':'g'+p.id))
  }
+}
+// Fouls: each whistle is called for the right side, cards and penalties too.
+for(const side of [0,1])for(let code=0;code<6;code++){
+ const b=booth(),m=new Match(squad,{seconds:90,skill:1,weather:0},()=>{})
+ b.c.begin(m);b.cut();m.last=m.teams[side][8]
+ let said=0
+ for(let i=0;i<12;i++){b.cut();b.c.effect('foul',code)}
+ for(const {keys} of b.said.slice(1)){
+  said++
+  const want=[code>=3&&(side?'penAgainst':'penFor'),code%3===2&&(side?'redUs':'redThem')].filter(Boolean)
+  if(!want.length&&code%3===1)want.push(side?'yellowUs':'yellowThem')
+  if(want.length)assert.deepEqual(keys.map(k=>k.replace(/\d+$/,'')),want)
+  else assert(side?/^foulAgainst/.test(keys[0]):/^foul(?!Against)/.test(keys[0]))
+ }
+ assert(said>5)
+}
+// Before a free kick within range there is one line, and none before a penalty.
+for(const side of [0,1])for(const penalty of [false,true]){
+ const b=booth(),m=new Match(squad,{seconds:90,skill:1,weather:0},()=>{})
+ b.c.begin(m);b.cut()
+ for(let i=0;i<600;i++)b.c.tick(dt)
+ b.cut();const p=m.teams[side][8],from=b.said.length
+ m.wait=!side;m.free={p,penalty,direct:true,side,end:m.dir(side),x:0,z:0}
+ for(let i=0;i<240;i++)b.c.tick(dt)
+ const told=b.said.slice(from).map(s=>s.keys[0].replace(/\d+$/,''))
+ assert.deepEqual(told,penalty?[]:[side?'freeAgainst':'freeFor'])
+ // Our goal from it is told as such, with the scorer's name.
+ if(side)continue
+ m.free=null;b.cut();m.last=p;m.stats[side].goals++;b.c.tick(dt)
+ const {keys}=b.said.at(-1)
+ assert(keys.some(k=>typeof k==='string'&&k.startsWith(penalty?'penGoal':'freeGoal')),keys.join())
+}
+for(let extra=1;extra<5;extra++){
+ const b=booth(),m=new Match(squad,{seconds:90,skill:1,weather:0},()=>{})
+ b.c.begin(m);m.extra=extra;b.c.effect('added',extra);assert.equal(b.said.at(-1).keys[0],'added'+(extra-1))
 }
 // Penalties: every result is called for the right side.
 for(let n=0;n<10;n++){

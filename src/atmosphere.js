@@ -197,7 +197,7 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
    await Promise.race([Promise.all([packs.foule,packs.voix]),new Promise(r=>setTimeout(r,2500))])
    if(this.token===token)announcer.begin(match,context)
   },
-  effect:kind=>announcer.effect(kind),
+  effect:(kind,code)=>announcer.effect(kind,code),
   replay:()=>announcer.replay(),
   tick(dt){
    if(!bus)return

@@ -3,7 +3,7 @@ import json,sys,pathlib
 here=pathlib.Path(__file__).parent
 lines=json.load(open(here/'lines.json'));names=json.load(open(here/'names.json'))
 roster=json.load(open(here/'../../src/roster.json'))
-loud={'goal','after','level','lead','far','late','hat','brace','win','champion','pkGoal','pkSave','saveUs'}
+loud={'goal','after','level','lead','far','late','hat','brace','win','champion','pkGoal','pkSave','saveUs','redThem','penFor','freeGoal','penGoal'}
 say=lambda s:s.replace('Sanserif','Sans-Sérif')
 jobs=[[f'{k}{i}',say(t),'goal' if k in loud else 'hot'] for k,v in lines.items() for i,t in enumerate(v)]
 short={7:'Daniel Lopes',18:'Daniel Pereira'}

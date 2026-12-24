@@ -203,5 +203,76 @@
  ],
  "pkConceded": [
   "C'est dedans. Rien à dire, c'est bien tiré."
+ ],
+ "foulFor": [
+  "Faute ! L'arbitre siffle, coup franc pour Sanserif !",
+  "Oh, il l'a fauché ! Coup franc !",
+  "Là, il y a faute ! Pas de discussion !"
+ ],
+ "foulAgainst": [
+  "Faute de Sanserif. Attention au coup franc !",
+  "L'arbitre a sifflé, c'est une faute bête !",
+  "Oh, il arrive en retard ! Faute !"
+ ],
+ "foulBear": [
+  "Papa Ours a mis la grosse patte ! Faute !"
+ ],
+ "foulWolf": [
+  "Le Grand Méchant Loup a montré les crocs ! Faute !"
+ ],
+ "foulTortoise": [
+  "La Tortue est arrivée en retard, évidemment ! Faute !"
+ ],
+ "foulSanta": [
+  "Oh, le Père Noël ! Ce n'est pas sur la liste, ça ! Faute !"
+ ],
+ "yellowThem": [
+  "Carton jaune ! C'est mérité, il n'a jamais joué le ballon !",
+  "L'arbitre sort le jaune ! Il l'a bien cherché !"
+ ],
+ "yellowUs": [
+  "Carton jaune pour Sanserif ! Il va falloir se calmer !",
+  "Aïe, le carton ! Il devra faire attention jusqu'au bout !"
+ ],
+ "redThem": [
+  "Rouge ! Carton rouge ! Ils sont à dix ! Quel tournant dans ce match !",
+  "Dehors ! Il est expulsé ! Le stade est debout !"
+ ],
+ "redUs": [
+  "Oh non ! Carton rouge ! Sanserif est à dix !",
+  "Expulsé ! C'est terrible ! Il va falloir se battre à dix !"
+ ],
+ "penFor": [
+  "Penalty ! Penalty pour Sanserif ! Le stade est en fusion !",
+  "Il montre le point ! Penalty ! Oh là là, quelle occasion !"
+ ],
+ "penAgainst": [
+  "Penalty contre Sanserif ! Oh non, pas ça !",
+  "Il a sifflé penalty ! Tout repose sur notre gardien !"
+ ],
+ "freeFor": [
+  "Le mur se place. Il regarde la lucarne. Attention !",
+  "Coup franc idéal ! À cette distance, tout est possible !"
+ ],
+ "freeAgainst": [
+  "Placez bien ce mur ! Ça peut faire très mal !",
+  "Coup franc dangereux. Notre gardien règle son mur."
+ ],
+ "freeGoal": [
+  "Directement sur coup franc ! Mais quel chef-d'œuvre !"
+ ],
+ "penGoal": [
+  "Il n'a pas tremblé ! Le penalty est transformé !"
+ ],
+ "added": [
+  "Une minute de temps additionnel ! Une seule !",
+  "Deux minutes de temps additionnel !",
+  "Trois minutes de temps additionnel ! Ce n'est pas fini !",
+  "Quatre minutes de temps additionnel ! Quatre minutes, c'est énorme !"
+ ],
+ "introStar": [
+  "Méfiez-vous de La Tortue, ce soir ! On me dit qu'elle a trouvé des jambes !",
+  "Le Chat Botté est en grande forme ! Fermez bien les couloirs !",
+  "Et en face, le Père Noël ! Il frappe de loin, et il ne prévient pas !"
  ]
 }

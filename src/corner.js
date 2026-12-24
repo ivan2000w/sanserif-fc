@@ -12,7 +12,7 @@ export function setCorner(m,p,side,x,z){
  const [team,foes]=[side,1-side].map(i=>formations[m.shapes[i]].duty.map(slot=>m.teams[i][slot])),box=[]
  for(const [slot,out,wide] of attack){
   const q=team[slot]
-  if(q===p)continue
+  if(q===p||q.off)continue
   spot(q,out,wide)
   if(box.length<5&&out<14)box.push([q,out,wide])
  }

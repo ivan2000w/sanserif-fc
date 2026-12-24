@@ -27,16 +27,17 @@ export class Commentator{
   return true
  }
  begin(m,{round=null}={}){
-  Object.assign(this,{m,round,time:0,quiet:0,shot:null,corner:null,steal:null,streak:0,owner:null,deep:null,through:null,
+  Object.assign(this,{free:null,freed:-9,m,round,time:0,quiet:0,shot:null,corner:null,steal:null,streak:0,owner:null,deep:null,through:null,
    half:m.half,goals:m.stats.map(s=>s.goals),passes:m.stats[0].passes,ended:false,paused:false,late:false,turn:-1,moving:false,dangerAt:-9})
   if(m.pk){this.say('pkIntro',level.save);return}
   const cup=[ 'introQuarter','introSemi','introFinal'][round]
-  this.say(cup||(m.opts.weather===2&&Math.random()<.6?'introRain':'intro'),level.play)
+  // In the cup, the star of the rival team gets a word too.
+  this.say(cup?m.rival.star?[cup,'introStar'+round]:cup:(m.opts.weather===2&&Math.random()<.6?'introRain':'intro'),level.play)
  }
  stop(){this.m=null;this.crowd.pulse(0)}
  // Name of the scoring side, whatever the end being attacked.
  get attacker(){return this.m.attackingSide(this.m.b.x)}
- effect(kind){
+ effect(kind,code=0){
   const m=this.m
   if(!m)return
   if(m.pk){
@@ -52,6 +53,8 @@ export class Commentator{
    this.crowd.cue('swell')
    if(!side)this.say('shot',level.shot,.75)
   }else if(kind==='tackle')this.steal=this.time
+  else if(kind==='foul')this.foul(m.last.side,code%3,code>=3)
+  else if(kind==='added')this.say('added'+(Math.max(1,Math.min(4,m.extra||code))-1),level.save)
   else if(kind==='save'){
    const theirs=this.attacker
    this.shot=null
@@ -71,6 +74,20 @@ export class Commentator{
    if(!this.attacker)this.crowd.cue('clap')
   }
  }
+ // The last player on the ball is the one who was fouled.
+ foul(side,card,penalty){
+  const m=this.m,o=m.last
+  this.shot=this.steal=null
+  this.crowd.cue(side||!penalty&&card<2?'groan':'cheer')
+  if(penalty||card===2){
+   this.say([...(penalty?[side?'penAgainst':'penFor']:[]),...(card===2?[side?'redUs':'redThem']:[])],level.goal)
+   return
+  }
+  if(card){this.say(side?'yellowUs':'yellowThem',level.save);return}
+  const near=m.teams[1].reduce((a,b)=>Math.hypot(b.x-o.x,b.z-o.z)<Math.hypot(a.x-o.x,a.z-o.z)?b:a)
+  const own={0:'foulBear',2:'foulTortoise',5:'foulWolf',10:'foulSanta'}[near.cast]
+  this.say(side?'foulAgainst':own&&Math.random()<.5?own:'foulFor',level.save,.85)
+ }
  // The score is read from the match, so a lost network event changes nothing.
  scored(side){
   const m=this.m,[a,b]=m.stats.map(s=>s.goals),who=m.last,own=who.side!==side
@@ -85,8 +102,8 @@ export class Commentator{
   // The scorer is named, then speaker and stand share the name, three times.
   const echo=()=>this.crowd.echo('nom'+who.id)
   const lines=own?['goal']:['g'+who.id,echo]
-  const left=m.opts.seconds-m.elapsed
-  lines.push(n===3?'hat':n===2&&Math.random()<.7?'brace':m.half===2&&left<15&&a-b<2?'late':a===b?'level':a-b===1&&Math.random()<.6?'lead':a-b>2&&Math.random()<.6?'far':Math.random()<.4?'goal':'after')
+  const left=m.opts.seconds-m.elapsed,dead=!own&&this.time-this.freed<2.5&&this.free?.p===who&&this.free
+  lines.push(dead?dead.penalty?'penGoal':'freeGoal':n===3?'hat':n===2&&Math.random()<.7?'brace':m.half===2&&left<15&&a-b<2?'late':a===b?'level':a-b===1&&Math.random()<.6?'lead':a-b>2&&Math.random()<.6?'far':Math.random()<.4?'goal':'after')
   if(!this.say(lines,level.goal)&&!own)echo()
  }
  finish(){
@@ -121,7 +138,17 @@ export class Commentator{
    if(this.time<this.corner.until)this.say(this.corner.side?'cornerThem':'corner',level.play,.85)
    this.corner=null
   }
-  if(m.wait||m.delay||m.throwIn){this.crowd.mood(.25);return}
+  // Hold the breath over a free kick within range or a penalty.
+  if(m.free&&!m.delay){
+   if(!this.free||this.time-this.freed>.5)this.free={p:m.free.p,penalty:m.free.penalty,said:false}
+   this.freed=this.time
+   if(m.free.direct||m.free.penalty){
+    this.crowd.mood(.08);this.crowd.pulse(1.1)
+    if(!this.free.said&&!m.free.penalty&&!this.voice.busy)this.free.said=this.say(m.free.side?'freeAgainst':'freeFor',level.play)
+    return
+   }
+  }
+  if(m.wait||m.delay||m.throwIn){this.crowd.pulse(0);this.crowd.mood(.25);return}
   if(!this.moving){this.moving=true;if(m.half===1)this.say('kick',level.play)}
 
   const [a,b]=goals,left=m.opts.seconds-m.elapsed,close=Math.abs(a-b)<2,ending=m.half===2&&left<14
