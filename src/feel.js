@@ -145,9 +145,10 @@ export function tempo(m,p){
 // Holding a position: walk when it is close, run when it is far.
 export const stroll=(gap,speed)=>min(speed,1.1+gap*1.15)
 
-// A duel often leaves the ball loose, a sliding tackle most of all.
-export function pokeLoose(m,p,o,slide){
- if(m.opts.loose===0||!p.slot||!o.slot||Math.random()>(slide?.5:.3))return false
+// A duel often leaves the ball loose, a sliding tackle most of all, and a
+// standing one the more the leg has to stretch.
+export function pokeLoose(m,p,o,slide,chance=slide?.5:.3){
+ if(m.opts.loose===0||!p.slot||!o.slot||Math.random()>chance)return false
  const a=Math.atan2(m.b.x-p.x,m.b.z-p.z)+(Math.random()-.5)*2.2,v=slide?8+Math.random()*4:4.5+Math.random()*3
  m.stats[p.side].steals++;m.mark(p,'steals')
  delete o.skill

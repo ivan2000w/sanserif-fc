@@ -129,6 +129,7 @@ function fx(type,msg,cue=type==='goal'?goalCue(match):0){
  if(type==='goal')touchSound.net()
  // The boot and the ball make their own sound, see feelContacts.
  if(type==='added'||type==='tackle'||(type==='shot'||type==='pass')&&!match?.pk)return
+ if(type==='block'){touchSound.kick(.55);return}
  if(type==='save'){touchSound.save();return}
  if(type==='skill')beep(150,70,.09,.1)
  else if(type==='goal'&&cue)anthem.play(sound,cue)
