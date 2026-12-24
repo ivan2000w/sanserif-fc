@@ -7,6 +7,7 @@ import moves from './moves.sfc'
 import {cadence} from './motion.js'
 import {trick,brace} from './skills.js'
 import {grip} from './throwin.js'
+import {reach} from './boot.js'
 import {isParty} from './parties.js'
 import {stunt} from './stunts.js'
 import {folded,gazing} from './lineup.js'
@@ -152,15 +153,15 @@ function locomotion(p,pace,speed,phase,alert,clock){
 
 // Entry, exit and clip of every act. `from` starts a clip part way in.
 const clipOf=[]
-clipOf[SHOT]={c:clips.shot,from:clips.shot.mark-.055,in:.06,out:.24}
-clipOf[PASS]={c:clips.pass,from:clips.pass.mark-.05,in:.06,out:.22}
+clipOf[SHOT]={c:clips.shot,from:clips.shot.mark-reach[SHOT],in:.1,out:.24}
+clipOf[PASS]={c:clips.pass,from:clips.pass.mark-reach[PASS],in:.1,out:.22}
 clipOf[TACKLE]={c:clips.tackle,from:0,in:.07,out:.14}
 clipOf[SLIDE]={c:clips.slide,from:0,in:.07,out:.16}
 clipOf[HEADER]={c:clips.jump,from:0,in:.08,out:.2}
 clipOf[STUMBLE]={c:clips.stumble,from:0,in:.09,out:.3}
 clipOf[TRIP]={c:clips.trip,from:0,in:.09,out:.18}
 clipOf[DIVE]={c:clips.divelow,from:0,in:.07,out:.2}
-clipOf[ROLL]={c:clips.roll,from:clips.roll.mark-.1,in:.1,out:.2}
+clipOf[ROLL]={c:clips.roll,from:clips.roll.mark-reach[ROLL],in:.1,out:.2}
 clipOf[KNEES]={c:clips.knees,from:0,in:.12,out:.25}
 clipOf[TRAP]={c:null,in:.12,out:.16}
 clipOf[REGRET]={c:null,in:.34,out:.45}
@@ -315,7 +316,7 @@ const lend={solve,limb,turn,hands,crouch,
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
  is in metres on the pitch and `size` the scale of the body.
  Returns the pose; its root is relative to the player. */
-export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false,rub=0,thrown,calm=false,meets=0,joy=null,ready=null}={}){
+export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false,rub=0,thrown,calm=false,meets=0,joy=null,ready=null,strike=null}={}){
  const o=v.acting??=fresh(),jump=hypot(p.x-o.x,p.z-o.z)>1.6||dt>.25||o.who!==p.id
  o.who=p.id
  const s=o.out,ang=p.ang,c=cos(ang),n=sin(ang)
@@ -426,8 +427,9 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    feelings(s,act,w*(act.h>2?1:clamp((5-speed)/2)),clock)
   }else{
    actPose(act,clock,B)
-   // A pass is the same swing as a shot with quieter arms.
-   if(act.k===PASS){copy(A,s);blend(s,B,w);blend(s,A,.55,5,8);blend(s,A,.55,11,14)}
+   // A pass is the same swing as a shot with quieter arms. On the run the
+   // trunk keeps going as well.
+   if(act.k===PASS){copy(A,s);blend(s,B,w);blend(s,A,.6*clamp(speed/3),0,5);blend(s,A,.55,5,8);blend(s,A,.55,11,14)}
    else blend(s,B,w)
    if(act.k===HEADER&&act.h)guarded(s,w)
    else if(act.k===HEADER){
@@ -469,6 +471,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    limb(s,i,foot.set(lx*r,.1,lz*r).lerp(P[i+2],1-fit),[0,0,1])
   }
  }
+ if(strike&&w>0)meet(s,strike,p,size,c,n,w)
  // Eyes on the ball. Not while rolling over the grass.
  if(o.act?.k===ARMS)gazing(lend,s,o.act,id)
  const gaze=p.preview||joy||o.act?.k===ARMS?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:o.act?.k===REGRET?.12:.25)
@@ -506,10 +509,32 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  else if(sudden(s,o.goal,dt))start(o)
  same(s.q,o.goal.q);copy(o.goal,s)
  if(o.fresh){same(o.was.q,s.q);o.fresh=false}
- if(o.mixing>0){o.mixing=max(0,o.mixing-dt/.13);settle(s,o.was,ease(o.mixing))}
+ // Over by the time a boot has to be at the ball.
+ if(o.mixing>0){o.mixing=max(0,o.mixing-(strike&&strike.t<0?max(dt/.13,o.mixing*dt/max(dt,-strike.t)):dt/.13));settle(s,o.was,ease(o.mixing))}
  plant(s,o,p,dt,size,c,n,jump||still)
  copy(o.last,s)
  return s
+}
+// The boot goes through the ball and on in the direction of the kick, also
+// when that is not where the body faces. A pass is played with the inside.
+const ankleTo=new T.Vector3(),line=new T.Vector3()
+function meet(s,{t,x,y,z,way,side,pass},p,size,c,n,w){
+ const k=w*ease((t+.1)/.09)*(1-ease((t-.03)/(pass?.13:.16)))
+ if(k<.01)return
+ const i=side<0?8:14,X=x-p.x,Z=z-p.z,rel=near(p.ang,way)
+ line.set(sin(rel),0,cos(rel))
+ ankleTo.set((X*c-Z*n)/size[0],clamp(y-.09,.12,.95),(X*n+Z*c)/size[2])
+ // The ankle, behind the ball before contact and past it afterwards.
+ const after=max(0,t),behind=pass?.13:.19,travel=t<0?t*5.5:min(.55,after*(pass?5:7))
+ ankleTo.addScaledVector(line,travel-behind)
+ ankleTo.y+=(pass?.0:.02)+(t<0?1.6*-t:after*(pass?.8:2.2))
+ // The hips go with the ball, for a longer reach.
+ crouch(s,.045*k,.07*k,.04*k)
+ solve(s)
+ limb(s,i,foot.copy(P[i+2]).lerp(ankleTo,k),[0,0,1])
+ turn(s,i+2,pass?-.12*k:.3*k*(1-ease(after/.1)),clamp(rel+side*(pass?.95:.12),-1.3,1.3)*k,0)
+ // Hips and shoulders open towards the target.
+ turn(s,1,0,clamp(rel,-.7,.7)*.3*k,0);turn(s,2,0,clamp(rel,-.7,.7)*.25*k,0)
 }
 // No joint of a real body turns this far between two frames.
 function sudden(s,last,dt){
