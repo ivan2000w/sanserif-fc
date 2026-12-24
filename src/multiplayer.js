@@ -155,7 +155,7 @@ export function packet(m){
  const thrower=m.p.find(q=>q.throwPhase!==undefined)
  return {t:'frame',ti:thrower?[ix(thrower),thrower.throwPhase]:undefined,p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
  sk:m.p.flatMap((p,i)=>p.skill?[[i,p.skill.kind,round(p.skill.t),p.skill.side,round(p.skill.from),round(p.skill.to)]]:p.shield?[[i,SHIELD,0,0,0,0]]:[]),
- ac:packActs(m.p),gk:m.p.findIndex(p=>p.grip),
+ ac:packActs(m.p),le:m.p.some(p=>p.lean)?m.p.flatMap((p,i)=>p.lean?[[i,p.lean.side,round(p.lean.k)]]:[]):undefined,gk:m.p.findIndex(p=>p.grip),
  off:m.p.flatMap((p,i)=>p.off?[i]:[]),fk:m.free?[ix(m.free.p),+!!m.free.direct,+!!m.free.penalty]:undefined,
  calls:[1,2].map(k=>m.p.findIndex(q=>q.call===k)),
  a:m.humans.map(h=>ix(h.p)),o:ix(m.owner),last:ix(m.last),s:m.stats.flatMap(q=>stats.map(k=>round(q[k]))),
@@ -168,11 +168,12 @@ export function packet(m){
 const kinds=['goal','foul','penalty','offside','throw','corner','clear']
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)
 export function receive(m,data,seat){
- let {p,b,a,o,last,s,clock,land,calls=[-1,-1],sk=[],off=[],fk,ac=[],gk=-1}=data
+ let {p,b,a,o,last,s,clock,land,calls=[-1,-1],sk=[],off=[],fk,ac=[],le=[],gk=-1}=data
  const ti=data.ti
  if(ti!==undefined&&(!vector(ti,2)||!Number.isInteger(ti[0])||!m.p[ti[0]]||ti[1]<0||ti[1]>2))return
  if(!Array.isArray(sk)||sk.length>22||!sk.every(q=>vector(q,6)&&m.p[q[0]]&&Number.isInteger(q[1])&&q[1]>=0&&q[1]<=SHIELD))return
  if(!Array.isArray(off)||!off.every(i=>Number.isInteger(i)&&m.p[i])||fk!==undefined&&(!vector(fk,3)||!m.p[fk[0]]))return
+ if(!Array.isArray(le)||le.length>4||!le.every(q=>vector(q,3)&&m.p[q[0]]&&Math.abs(q[1])===1&&q[2]>=0&&q[2]<=1))return
  if(!validActs(ac,m.p.length)||!Number.isInteger(gk))return
  if(typeof p==='string')p=unpackPlayers(p)
  if(!vector(calls,2)||!calls.every(i=>Number.isInteger(i)&&i>=-1&&i<22)||!vector(p,22*keys.length)||!vector(b,6)||!vector(s,12)||!vector(clock,8)||!vector(a,m.humans.length)||
@@ -182,7 +183,8 @@ export function receive(m,data,seat){
  m.humans.forEach((h,i)=>h.p=m.p[a[i]])
  m.stats.forEach((q,i)=>stats.forEach((k,j)=>q[k]=s[i*6+j]))
  m.p.forEach((p,i)=>{p.call=calls.indexOf(i)+1;if(p.throwPhase!==undefined)delete p.throwPhase})
- for(const p of m.p){delete p.skill;p.shield=false}
+ for(const p of m.p){delete p.skill;delete p.lean;p.shield=false}
+ for(const [i,side,k] of le)m.p[i].lean={side,k}
  readActs(m.p,ac);m.p.forEach((p,i)=>p.grip=i===gk)
  for(const [i,kind,t,side,from,to] of sk){
   if(kind===SHIELD)m.p[i].shield=true
