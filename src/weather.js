@@ -1,4 +1,5 @@
 // Sky, wet grass and raindrops hitting the pitch.
+import {decor} from './decor.js'
 import * as T from 'three'
 
 // A dome painted once per kind of weather, and only when it is first needed.
@@ -38,8 +39,20 @@ export function skies({scene,tex,rand}){
  const maps=[],mat=new T.MeshBasicMaterial({side:T.BackSide,fog:false,depthWrite:false})
  const dome=new T.Mesh(new T.SphereGeometry(170,32,12,0,Math.PI*2,0,Math.PI*.53),mat)
  dome.renderOrder=-10;dome.frustumCulled=false;scene.add(dome)
+ let shown
  return {
-  show(k){mat.map=maps[k]||=tex(2048,512,paint[k]);mat.needsUpdate=true},
+  show(k){
+   shown=k
+   if(!maps[k]){
+    maps[k]=tex(2048,512,paint[k])
+    // A real sky takes over as soon as it has arrived.
+    decor('ciel-'+k,t=>{
+     t.colorSpace=T.SRGBColorSpace;t.wrapS=T.RepeatWrapping;maps[k].dispose();maps[k]=t
+     if(shown===k){mat.map=t;mat.needsUpdate=true}
+    })
+   }
+   mat.map=maps[k];mat.needsUpdate=true
+  },
   follow(cam){dome.position.set(cam.position.x,0,cam.position.z)}
  }
 }
@@ -51,7 +64,7 @@ export const wetTurf=source=>'uniform float wet;\n'+source.replace('#include <op
   vec2 q=vMapUv*vec2(112.,74.);
   float pool=.5+.5*sin(q.x*.31+2.1*sin(q.y*.17))*sin(q.y*.43+1.7*sin(q.x*.13));
   float graze=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.6);
-  float grain=.55+.9*texture2D(blades,vMapUv*vec2(33.,22.)).g;
+  float grain=.55+.9*texture2D(blades,vMapUv*vec2(50.9,33.6)).g;
   outgoingLight=outgoingLight*(1.-.13*pool)+vec3(.46,.54,.58)*graze*grain*(.03+.13*pool);
  }
 #include <opaque_fragment>`)

@@ -4,28 +4,28 @@ import {bowl,FRONT,CORNER} from './bowl.js'
 import {feelings} from './mood.js'
 import {seats,shelters,SEAT} from './bench.js'
 import {skies,splashes,wetTurf} from './weather.js'
+import {decor,plain} from './decor.js'
+import {blades as upright} from './blades.js'
 import * as T from 'three'
-export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun}){
+export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun,small,reflect}){
  const night=[],shade=[],stands=[]
  const turf=new T.MeshLambertMaterial({map:grass}),wet={value:0}
  const sky=skies({scene,tex,rand}),splash=splashes({scene,tex,rand})
- // A repeating detail layer keeps the turf sharp up close. Mipmaps filter it in TV view.
- const blades=tex(512,512,c=>{
-  c.fillStyle='#c5c5c5';c.fillRect(0,0,512,512)
-  for(let i=0;i<43000;i++){
-   const x=rand()*512,y=rand()*512
-   c.strokeStyle=rand()<.5?'#ffffff94':'#24242452'
-   c.beginPath();c.moveTo(x,y);c.lineTo(x+rand()*4-2,y-2-rand()*6);c.stroke()
-  }
- })
- blades.wrapS=blades.wrapT=T.RepeatWrapping
+ // Scanned lawn over the painted pitch: 2.2 m of real blades, laid twice (once on phones) at
+ // different sizes and angles so that no pattern shows. Mipmaps calm it in TV view.
+ const lawn={value:plain(128,128,128,255)}
+ decor('herbe',t=>{t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?1:4;lawn.value=t})
  turf.onBeforeCompile=shader=>{
-  shader.uniforms.blades={value:blades};shader.uniforms.wet=wet
+  shader.uniforms.blades=lawn;shader.uniforms.wet=wet
   shader.fragmentShader='uniform sampler2D blades;\n'+wetTurf(shader.fragmentShader).replace('#include <map_fragment>',
-   '#include <map_fragment>\ndiffuseColor.rgb*=0.75+0.5*texture2D(blades,vMapUv*vec2(33.,22.)).r;')
+   `#include <map_fragment>
+   vec2 lawnAt=vMapUv*vec2(50.9,33.6);
+   diffuseColor.rgb*=mix(vec3(1.),texture2D(blades,lawnAt).rgb*2.,.8);
+   ${small?'':'diffuseColor.rgb*=mix(vec3(1.),texture2D(blades,mat2(.8,-.6,.6,.8)*lawnAt*.31).rgb*2.,.45);'}`)
  }
  const pitch=flat(112,74,0,turf);pitch.receiveShadow=true
  flat(240,200,-.055,lit(0x324344))
+ const standing=small?null:upright({scene,ground:turf,rand})
  // The roof opening, thrown on to the grass by the afternoon sun.
  const fieldShade=tex(1024,680,(c,w,h)=>{
   const drop=25/57,x=-39*drop,z=-23*drop
@@ -96,7 +96,7 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  let lines=new T.BufferGeometry();lines.setAttribute('position',new T.BufferAttribute(droplets,3))
  let rain=new T.LineSegments(lines,new T.LineBasicMaterial({color:0xe0f5ff,transparent:true,depthWrite:false,opacity:.41}));scene.add(rain)
  let current=-1
- return (cam,weather,dt,chase,side,close,m,goal,ball,roar)=>{
+ return (cam,weather,dt,chase,side,close,m,goal,ball,roar,quick)=>{
  updateScreens(m,goal,cam)
  dusk.value=weather?1:0
  banners.time.value+=Math.min(dt,.1)*(goal?5.3:3.2)
@@ -115,12 +115,12 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  current=weather;night.forEach(glow=>glow.visible=!!weather);rain.visible=weather===2
  shade.forEach(m=>m.visible=!weather)
  scene.background.set(weather?0x081426:0x9ec3e0);fog.color.copy(scene.background);fog.density=weather?.005:.0038
- hemi.color.set(weather?0xeaf0fa:0xfffffc);hemi.intensity=weather?1.54:1.84
- sun.color.set(weather?0xf3f3fb:0xfff7dc);sun.intensity=weather?1.92:2.31
+ hemi.color.set(weather?0xe2ebfa:0xeef5ff);hemi.groundColor.set(weather?0x8f9f8c:0x9dab84);hemi.intensity=weather?1.4:1.5
+ sun.color.set(weather?0xf6f6ff:0xfff0cf);sun.intensity=weather?2.15:2.75
  turf.color.set(weather===2?0xb9cdb6:weather?0xdde6c8:0xffffff)
-  wet.value=weather===2?1:0;splash.show(weather===2);sky.show(weather)
+  wet.value=weather===2?1:0;splash.show(weather===2);sky.show(weather);reflect?.(weather)
  }
- sky.follow(cam)
+ sky.follow(cam);standing?.(cam,quick)
  if(rain.visible){
  splash.tick(dt,cam)
  let delta=17*Math.min(.1,dt)

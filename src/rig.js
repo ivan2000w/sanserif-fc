@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {clenched} from './fist.js'
+import {clothOf,wearCloth} from './cloth.js'
 
 // Body and kit from tools/body. The bare anatomy is the MakeHuman base mesh
 // (CC0); the shirt and shorts are smooth solids drawn round it.
@@ -50,7 +51,8 @@ function skin({geometry,shade,surface}){
 export function createBody(rig,map,far){
  const {joints,spread}=rig,near=skin(rig),distant=far?skin(far):near
  const g=near.g
- const material=new T.MeshStandardMaterial({map,roughness:.83,vertexColors:true,side:T.DoubleSide})
+ g.setAttribute('cloth',clothOf(near.geometry,near.surface))
+ const material=wearCloth(new T.MeshStandardMaterial({map,roughness:.83,vertexColors:true,side:T.DoubleSide}))
  const body=new T.SkinnedMesh(g,material),bones=[]
  for(const {parent,position} of joints){
   const b=new T.Bone()
