@@ -35,4 +35,12 @@ assert(stretch({kind:'shot',age:.1})<.6);assert.equal(stretch({kind:'shot',age:.
  for(let i=0;i<N;i++){const b={x:38,z:0,y:.2},m={},k={x:43.5,z:.2},r=between(m,k,b,52.6,0);assert(r>.3&&r<.45)
   const s=strike(b,52.6,1,.3,.5,'chip',r),t=s.flight*r,y=T=>.2+s.vy*T-4.905*T*T;if(y(t)>2.08)over++;if(y(s.flight)<2.44)under++}
  assert(over>N*.75,'over him '+over);assert(under>N*.6,'under the bar '+under)}
+// A shot just under the bar, straight at him, goes over it; one beside him does not
+{let over=0,wide=0
+ for(const off of [0,1.2])for(let i=0;i<60;i++){const {m,d,a,k}=scene(30);k.x=d*(51.4-Math.random()*1.4);m.owner=null;m.last=a
+  const y=2.15+Math.random()*.2,v=24,t=(k.x*d-34)/v;Object.assign(m.b,{x:d*34,z:off,y:.3,vx:d*v,vz:0,vy:(y-.3)/t+4.905*t});m.travel={kind:'shot',p:a,age:.05,target:null,pace:v,flight:t}
+  let tipped=false,fx=m.fx;m.fx=function(kind,text){if(/barre !$/.test(text||'')&&kind==='save')tipped=true;return fx?.apply(this,arguments)}
+  for(let j=0;j<200&&!m.delay;j++){k.z=0;k.dive=0;m.ball(dt)}
+  if(tipped){assert.equal(m.stats[0].goals,0);assert.equal(m.verdict.kind,'corner');off?wide++:over++}}
+ assert(over>45,'tipped over '+over);assert.equal(wide,0)}
 console.log('keeper ok')

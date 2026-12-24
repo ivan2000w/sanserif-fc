@@ -1,5 +1,6 @@
 // Loose balls around goal: parries, the woodwork and first-time finishes.
 import {begin,doing,HEADER} from './acts.js'
+import {missed} from './pause.js'
 const range=(v,a,b)=>Math.max(a,Math.min(b,v))
 const post=3.66,bar=2.44,touch=.18
 
@@ -40,6 +41,22 @@ export function parry(m,keeper){
  }
  m.last=keeper;loose(m,'parry',keeper)
  m.fx('save','Repoussé par le gardien !')
+ return true
+}
+// Straight at him but too high to hold: over the bar with the fingertips. He
+// needs the time to get his arms up.
+export function tip(m){
+ const {b,travel:t}=m,end=Math.sign(b.vx)
+ if(t?.kind!=='shot'||t.age<.25||b.y<1.9||b.y>2.62)return false
+ const k=m.teams[1-t.p.side][0],flight=(k.x-b.x)/b.vx
+ if(k.off||k.block>.1||Math.sign(k.x)!==end||flight<-.01||flight>.03||Math.abs(b.z+b.vz*flight-k.z)>.5)return false
+ const left=Math.max(.1,52.5-Math.abs(b.x))
+ b.vx=end*Math.max(4,Math.abs(b.vx)*.45);b.vz*=.5
+ const time=left/Math.abs(b.vx)
+ // High enough to clear the bar when it gets to the line.
+ b.vy=Math.max(2,(2.75-b.y)/time+4.905*time)
+ m.last=k;loose(m,'parry',k);m.mark(k,'saves');missed(t.p)
+ m.fx('save','Claquée au-dessus de la barre !')
  return true
 }
 // Shoot pressed before the ball arrives: strike it at first touch.
