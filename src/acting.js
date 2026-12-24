@@ -11,6 +11,7 @@ import {reach} from './boot.js'
 import {isParty} from './parties.js'
 import {stunt} from './stunts.js'
 import {folded,gazing} from './lineup.js'
+import {fresh as steps,setSkeleton,ankle,toes,choose,follow,ease as glide,land} from './matching.js'
 import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS,lasts} from './acts.js'
 
 const {sin,cos,PI,hypot,atan2,sqrt,min,max,abs,exp}=Math
@@ -94,7 +95,7 @@ const copy=(a,b)=>{a.q.set(b.q);for(let i=0;i<3;i++)a.root[i]=b.root[i];a.feet=b
 const G=Array.from({length:N},()=>new T.Quaternion()),P=Array.from({length:N},()=>new T.Vector3())
 const qa=new T.Quaternion(),qb=new T.Quaternion(),va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3(),vd=new T.Vector3(),eu=new T.Euler(),ZERO=new T.Vector3()
 let REST=null
-export const setRest=joints=>{REST=joints.map(({parent,position},i)=>parent<0?position.clone():position.clone().sub(joints[parent].position))}
+export const setRest=joints=>{REST=joints.map(({parent,position},i)=>parent<0?position.clone():position.clone().sub(joints[parent].position));setSkeleton(REST);for(const g of gaits)g.ankles=null}
 function solve(s,from=0){
  for(let i=from;i<N;i++){
   const p=PARENT[i];qa.fromArray(s.q,i*4)
@@ -133,7 +134,7 @@ function limb(s,a,target,fallback,elbow){
 // The steps between standing still and a sprint. All loops start in the
 // middle of a step on the left foot, like `phase`.
 const gaits=[['walk',1.6],['jog',3],['run',4.6],['sprint',8]].map(([k,speed])=>({clip:clips[k],speed,stride:clips[k].mark*clips[k].length}))
-const S=blank(),A=blank(),B=blank()
+const S=blank(),A=blank(),B=blank(),L=blank()
 // `pace` picks the gait and follows the real speed with a short delay, as
 // arms and hips do in life.
 function locomotion(p,pace,speed,phase,alert,clock){
@@ -149,6 +150,65 @@ function locomotion(p,pace,speed,phase,alert,clock){
  if(low){sample(low.clip,phase,A,false,true);blend(A,B,k);copy(B,A);stride=mix(low.stride,g.stride,k)}
  blend(S,B,low?1:ease(pace/g.speed))
  return clamp(2*PI*speed/(cadence(speed)*stride)*(low?1:1/max(.3,ease(pace/g.speed))),.3,1.5)
+}
+
+// Ankles of the loops and how fast they move against the hips, for the search
+// in matching.js. Same blending as above, without the arms.
+const strideFeet=new Float32Array(14)
+function footAt(g,phase,i,a){
+ if(!g.ankles){
+  const {count,q,root}=g.clip;g.ankles=new Float32Array(count*6);g.tips=new Float32Array(count*2)
+  for(let f=0;f<count;f++)for(const e of [0,1]){g.ankles.set(ankle(q,f*N*4,[root[f*3],root[f*3+1],root[f*3+2]],e?1:-1),f*6+e*3);g.tips[f*2+e]=toes(q,f*N*4,e?1:-1)}
+ }
+ const n=g.clip.count,f=((phase%1)+1)%1*n,j=Math.floor(f)%n,k=f-Math.floor(f)
+ if(a>2)return g.tips[j*2+i]
+ return mix(g.ankles[j*6+i*3+a],g.ankles[(j+1)%n*6+i*3+a],k)
+}
+function loopFeet(o,phase,speed){
+ const pace=max(o.pace,.05),dir=o.back?-1:1,beat=cadence(speed)/(2*PI)*dir
+ let n=0;while(n<gaits.length-1&&pace>gaits[n].speed)n++
+ const g=gaits[n],low=gaits[n-1]||g,k=low===g?1:clamp((pace-low.speed)/(g.speed-low.speed)),calm=low===g?ease(pace/g.speed):1
+ const stride=mix(low.stride,g.stride,k),q=clamp(2*PI*speed/(cadence(speed)||1)/stride/max(.3,calm),.3,1.5),u=dir*phase/(2*PI),c=cos(o.yaw),s=sin(o.yaw)
+ const at=(i,a,u)=>mix(a===1?.08:a?-.02:(i?.1:-.1),mix(footAt(low,u,i,a),footAt(g,u,i,a),k),calm)
+ for(const i of [0,1]){
+  const x=at(i,0,u),z=at(i,2,u)*q,e=.02
+  const vx=(at(i,0,u+e)-x)/e*beat,vy=(at(i,1,u+e)-at(i,1,u))/e*beat,vz=(at(i,2,u+e)*q-z)/e*beat,b=i?.105:-.105
+  strideFeet[i*3]=b+(x-b)*c+z*s;strideFeet[i*3+1]=at(i,1,u);strideFeet[i*3+2]=z*c-(x-b)*s
+  strideFeet[12+i]=mix(-.1,mix(footAt(low,u,i,3),footAt(g,u,i,3),k),calm)
+  strideFeet[6+i*3]=vx*c+vz*s;strideFeet[7+i*3]=vy;strideFeet[8+i*3]=vz*c-vx*s
+ }
+ return strideFeet
+}
+// The legs without any lean: recorded steps, or the even stride turned towards
+// the way the player runs.
+const boots=[new T.Quaternion(),new T.Quaternion()],soles=new Float32Array(6),onward=new Float32Array(6)
+const goals=[new T.Vector3(),new T.Vector3()]
+function legs(p,o,out,dt,speed,way,alert,clock,later){
+ const m=o.step
+ if(m.at>=0){
+  const at=m.at,aim=m.aim,far=follow(m,out,dt,speed,way),u=m.aim
+  if(later){m.at=at;m.aim=aim}
+  solve(out)
+  for(const i of [0,1]){const a=P[i?16:10],b=i?.09:-.09,x=(a.x-b)*far,z=a.z*far;goals[i].set(b+x*cos(u)+z*sin(u),a.y,z*cos(u)-x*sin(u))}
+  // The side steps come from a guard in basketball: less deep, arms lower.
+  const deep=clamp((.82-out.root[1])/.16)
+  if(deep>0){
+   sample(clips.ready,.3,A);blend(out,A,.62*deep,5,8);blend(out,A,.62*deep,11,14);blend(out,A,.4*deep,1,3)
+   out.root[1]+=.5*(.82-out.root[1])
+  }
+  turn(out,0,0,u*.42,0);turn(out,1,0,-u*.22,0);turn(out,2,0,-u*.2,0);solve(out)
+ }else{
+  const phase=p.phase+m.shift+later*cadence(speed)*dt
+  const q=locomotion(p,o.pace,speed,(o.back?-1:1)*phase/(2*PI),alert,clock)||1
+  copy(out,S);solve(out);m.lean=null
+  for(const i of [0,1]){
+   const a=P[i?16:10],b=i?1:-1,x=a.x-b*.105,z=(a.z+.02)*q
+   goals[i].set(b*(.105+.025*clamp(speed))+x*cos(o.yaw)+z*sin(o.yaw),a.y,z*cos(o.yaw)-x*sin(o.yaw)-.02)
+  }
+  if(o.yaw){turn(out,0,0,o.yaw*.42,0);turn(out,1,0,-o.yaw*.22,0);turn(out,2,0,-o.yaw*.2,0);solve(out)}
+ }
+ for(const i of [0,1])limb(out,i?14:8,goals[i],[0,0,1])
+ return out
 }
 
 // Entry, exit and clip of every act. `from` starts a clip part way in.
@@ -190,7 +250,7 @@ function fade(a,speed){
 }
 
 const foot=new T.Vector3(),hold=new T.Vector3()
-const fresh=()=>({out:blank(),last:blank(),goal:blank(),was:blank(),mixing:0,steps:[-1,1].map(()=>({on:false,x:0,z:0,ox:0,oz:0,rest:0})),w:0,x:0,z:0,bank:0,push:0,yaw:0,back:false})
+const fresh=()=>({out:blank(),last:blank(),goal:blank(),was:blank(),mixing:0,steps:[-1,1].map(()=>({on:false,x:0,z:0,ox:0,oz:0,rest:0})),w:0,x:0,z:0,bank:0,push:0,yaw:0,back:false,step:steps(),boot:[new T.Quaternion(),new T.Quaternion()],boots:[new T.Quaternion(),new T.Quaternion()]})
 // Angles in the manner of motion.js: outwards, forwards, elbow, inwards.
 function setArm(s,side,[spread,swing,bend,inward],k,run=0){
  const j=side<0?5:11
@@ -331,20 +391,17 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  const ax=jump||!dt?0:(p.vx-(o.vx??p.vx))/dt,az=jump||!dt?0:(p.vz-(o.vz??p.vz))/dt
  const across=clamp(ax*c-az*n,-18,18),gain=clamp(ax*n+az*c,-20,18)
  o.vx=p.vx;o.vz=p.vz;o.x=p.x;o.z=p.z
- o.bank=jump?0:mix(o.bank,clamp(-.58*atan2(across,9.81),-.4,.4),1-exp(-dt*11))
- o.push=jump?0:mix(o.push,.58*atan2(gain,9.81),1-exp(-dt*(gain<0?14:11)))
  // Side and back steps while the body faces the ball.
  let way=speed>.4?atan2(vl,vf):0
- const back=abs(way)>(o.back?1.5:1.9)
- if(back!==o.back&&!jump)start(o)
+ const m=o.step,back=abs(way)>(o.back?1.5:1.9),swap=back!==o.back
+ const course=way
  o.back=back
  if(o.back)way=near(PI,way)
- o.yaw=jump?way:o.yaw+clamp(near(o.yaw,way),-dt*9,dt*9)
+ // Nobody sees the even stride while recorded steps are on.
+ o.yaw=jump||m.at>=0||swap?way:o.yaw+clamp(near(o.yaw,way),-dt*9,dt*9)
  // Upright away from the play, low and ready close to it.
  const alert=p.preview||calm?0:p.slot?(hasBall?.22:.2+.4*ease((14-hypot(ball.x-p.x,ball.z-p.z))/10)):o.ready=mix(o.ready??.9,hasBall?.1:.9,1-exp(-dt*6))
  o.pace=jump?speed:o.pace+(speed-o.pace)*(1-exp(-dt*(speed>o.pace?9:13)))
- const stretch=locomotion(p,o.pace,speed,(o.back?-1:1)*p.phase/(2*PI),alert,clock)
- copy(s,S)
  o.rub=jump?0:mix(o.rub||0,clamp(rub,-1,1),1-exp(-dt*9))
  const breath=sin(clock*2.6+(p.id||0)*2.6)*(1-clamp(speed/2))
  // Skills and shielding move the feet, hips and arms of the stride.
@@ -364,13 +421,44 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   if(o.w<=0||jump){o.w=0;o.act=null}
  }
  const w=o.w,free=1-w
- // Where the stride wants the ankles, before the body leans.
+ // Recorded steps for whatever is not an even run.
+ const spun=abs(near(o.ang??ang,ang))>1,rate=jump||spun||!dt?0:near(o.ang??ang,ang)/dt;o.ang=ang
+ m.turn=jump?0:mix(m.turn,rate,1-exp(-dt*14))
+ m.ax=jump?0:mix(m.ax||0,ax,1-exp(-dt*22));m.az=jump?0:mix(m.az||0,az,1-exp(-dt*22))
+ let wx=p.wx,wz=p.wz;const pull=hypot(m.ax,m.az)
+ // Online and in replays only the change of speed tells where it goes.
+ if(wx===undefined||pull>3&&(wx-p.vx)*m.ax+(wz-p.vz)*m.az<0){const u=pull>8?.26:.1;wx=p.vx+m.ax*u;wz=p.vz+m.az*u}
+ const may=!jump&&!spun&&!ready?.h&&dt>0&&!p.preview&&!calm&&!still&&!joy&&!extraKey&&thrown===undefined&&!(otherWeight>0)&&!p.grip&&!(o.sole>0)
+ const steady=pull<2.5&&(speed<.8||abs(course)<.5)&&abs(m.turn)*speed<4
+ const tied=hasBall&&p.slot?3:0
+ let changed=choose(m,{dt,clock,vx:vl,vz:vf,wantX:wx*c-wz*n,wantZ:wx*n+wz*c,open:p.open||abs(course)>.7&&speed>.7,may,busy:w>=.35,phase:p.phase,tied,steady,easy:p.slot?5*ease((hypot(ball.x-p.x,ball.z-p.z)-9)/9):0,loop:u=>loopFeet(o,p.phase+u,speed)})
+ if(swap&&m.at<0&&!jump){if(may)changed=true;else start(o)}
+ if(m.at<0)m.shift-=clamp(m.shift,-1,1)*min(1,dt*(tied?.4:.2)*cadence(speed)/max(.05,min(1,abs(m.shift))))*min(1,abs(m.shift)*8)
+ legs(p,o,s,dt,speed,course,alert,clock,0)
+ let next=null
+ for(const i of [0,1])for(const a of [0,1,2])soles[i*3+a]=goals[i].getComponent(a)
+ if(changed&&!jump&&!spun&&dt){next=legs(p,o,L,dt,speed,course,alert,clock,1);for(const i of [0,1])for(const a of [0,1,2])onward[i*3+a]=goals[i].getComponent(a)}
+ solve(s);boots[0].copy(G[10]);boots[1].copy(G[16])
+ if(changed&&next)for(const i of [0,1])o.boot[i].copy(o.boots[i]).multiply(qa.copy(boots[i]).invert())
+ const moved=land(m,soles,onward,dt,changed&&!!next)
+ glide(m,s,dt,changed,jump||spun,()=>next)
  solve(s)
+ o.since=changed?dt:(o.since||0)+dt
+ if(moved)for(const i of [0,1])limb(s,i?14:8,foot.set(soles[i*3],max(.07,soles[i*3+1]),soles[i*3+2]),[0,0,1])
+ for(const i of [0,1]){
+  const e=i?16:10
+  if(moved){store(s,e,G[e].identity().slerp(o.boot[i],m.gap>0?(1+17*o.since)*exp(-17*o.since):0).multiply(boots[i]))}
+  o.boots[i].copy(G[e]);m.tips[i]=foot.set(0,0,1).applyQuaternion(G[e]).y
+ }
+ for(const i of [0,1])for(const [a,e] of [[0,P[i?16:10].x],[1,P[i?16:10].y],[2,P[i?16:10].z]]){const j=i*3+a;m.speeds[j]=jump||!dt||m.warm<2?0:mix(m.speeds[j],(e-m.feet[j])/dt,.6);m.feet[j]=e}
+ // Lean from the change of speed, less what the recorded body does already.
+ const [la,lg]=m.lean||[0,0]
+ o.bank=jump?0:mix(o.bank,clamp(-.58*atan2(across,9.81)+.7*atan2(la,9.81),-.4,.4),1-exp(-dt*11))
+ o.push=jump?0:mix(o.push,clamp(.58*atan2(gain,9.81)-.7*atan2(lg,9.81),-.6,.6),1-exp(-dt*(gain<0?14:11)))
+ // Where the stride wants the ankles, before the body leans.
  const target=[-1,1].map(side=>{
-  const j=side<0?10:16,x=P[j].x-side*.105,z=P[j].z+.02,q=stretch||1
-  const X=x*cos(o.yaw)+z*q*sin(o.yaw),Z=-x*sin(o.yaw)+z*q*cos(o.yaw)
-  const u=extra.feet?.(side)
-  return [side*(.105+.025*clamp(speed))+X+(u?side*(u.out||0)*.8:0),P[j].y+(u?.y||0),Z-.02+(u?.x||0)]
+  const a=P[side<0?10:16],u=extra.feet?.(side)
+  return [a.x+(u?side*(u.out||0)*.8:0),a.y+(u?.y||0),a.z+(u?.x||0)]
  })
  // Speeding up, the feet push from behind. Slowing down, they brake in front
  // of the body, the hips sink and the shoulders stay over the knees.
@@ -378,9 +466,9 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  const side=.5*sin(o.bank)*h,ahead=(lean<0?-.62:-.3)*sin(lean)*h
  for(const t of target){t[0]+=side;t[2]+=ahead}
  s.root[0]-=side;s.root[1]=h*cos(o.bank)+extra.hip*.8-(lean<0?.21*-lean:.07*lean)
- turn(s,0,forward*.6+extra.lean*.4,o.yaw*.42,o.bank+tilt*.15)
- turn(s,1,forward*(lean<0?-.25:.4)+extra.lean*.4+.012*breath,-o.yaw*.22+extra.twist*.5,-tilt*.25)
- turn(s,2,extra.lean*.3+.01*breath,-o.yaw*.2+extra.twist*.5,-tilt*.2)
+ turn(s,0,forward*.6+extra.lean*.4,0,o.bank+tilt*.15)
+ turn(s,1,forward*(lean<0?-.25:.4)+extra.lean*.4+.012*breath,extra.twist*.5,-tilt*.25)
+ turn(s,2,extra.lean*.3+.01*breath,extra.twist*.5,-tilt*.2)
  turn(s,4,-forward*.7,0,-tilt*.35)
  solve(s)
  for(const i of [0,1])limb(s,i?14:8,foot.set(...target[i]),[0,0,1])
@@ -486,7 +574,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(gaze>.02){
   const aware=ease((o.sole||0))*(hasBall?1:0),own=p.grip||thrown!==undefined&&thrown<1,yaw=own?0:aware>.5?.75*sin(clock*1.15+id):clamp(atan2(lx,lz),-1.15,1.15)*(abs(atan2(lx,lz))>2.5?0:1),far=hypot(lx,lz),pitch=own||aware>.5?.08:clamp(atan2(1.6-ball.y,max(1.6,far)),-.5,.6)
   o.look=jump?yaw:mix(o.look??yaw,yaw,1-exp(-dt*7));o.nod=jump?pitch:mix(o.nod??pitch,pitch,1-exp(-dt*7))
-  const rel=clamp(o.look-o.yaw*.1,-1.1,1.1)*gaze*.8
+  const rel=clamp(o.look-(m.at<0?o.yaw*.1:0),-1.1,1.1)*gaze*.8
   turn(s,3,o.nod*.16*gaze,rel*.42,0);turn(s,4,o.nod*.26*gaze+(extra.headTilt||0)*.6,rel*.5,0)
  }
  // A goalkeeper's hands.
@@ -515,13 +603,15 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  // Ease over a sudden change of movement.
  if(jump)o.mixing=0
  // A leg on its way to the ball may be quick: holding it back only makes it jump later.
- else if(!(strike&&w>0&&strike.t>-.075&&strike.t<.02)&&sudden(s,o.goal,dt))start(o)
+ else if(!(strike&&w>0&&strike.t>-.075&&strike.t<.02)&&!(m.gap>0&&!w)&&sudden(s,o.goal,dt))start(o)
  same(s.q,o.goal.q);copy(o.goal,s)
  if(o.fresh){same(o.was.q,s.q);o.fresh=false}
  // Over by the time a boot has to be at the ball.
  if(o.mixing>0){o.mixing=max(0,o.mixing-(strike&&strike.t<0?max(dt/.13,o.mixing*dt/max(dt,-strike.t)):dt/.13));settle(s,o.was,ease(o.mixing))}
+ if(!jump&&m.gap>0&&!(strike&&w>.3))bendable(s,o.last,dt)
  plant(s,o,p,dt,size,c,n,jump||still)
- knees(s,rest*(joy?0:1))
+ // While the legs change over, no knee may swing out to the side.
+ knees(s,rest*(joy?0:1),w||joy?1.7:.8)
  copy(o.last,s)
  return s
 }
@@ -545,6 +635,19 @@ function meet(s,{t,x,y,z,way,side,pass},p,size,c,n,w){
  turn(s,i+2,pass?-.12*k:.3*k*(1-ease(after/.1)),clamp(rel+side*(pass?.95:.12),-1.15,1.15)*min(k,w*ease((t+.115)/.14)),0)
  // Hips and shoulders open towards the target.
  turn(s,1,0,clamp(rel,-.7,.7)*.3*k,0);turn(s,2,0,clamp(rel,-.7,.7)*.25*k,0)
+}
+// Close to a straight leg, a small change of reach is a large one of the knee.
+// Between two recorded steps the foot rather comes a little late.
+function bendable(s,last,dt){
+ const most=max(.3,31*dt)
+ solve(s)
+ for(const a of [8,14]){
+  const l1=REST[a+1].length(),l2=REST[a+2].length(),b=(a+1)*4
+  const d=foot.copy(P[a+2]).sub(P[a]).length(),now=PI-Math.acos(clamp((l1*l1+l2*l2-d*d)/(2*l1*l2),-1,1)),before=2*Math.acos(min(1,abs(last.q[b+3])))
+  if(abs(now-before)<=most)continue
+  const bend=now>before?before+most:before-most
+  limb(s,a,foot.multiplyScalar(sqrt(l1*l1+l2*l2+2*l1*l2*cos(bend))/d).add(P[a]),[0,0,1])
+ }
 }
 // No joint of a real body turns this far between two frames.
 function sudden(s,last,dt){
@@ -572,6 +675,8 @@ function start(o){copy(o.was,o.last);o.mixing=1;o.fresh=true}
 // the stride and the ground covered go into the leg instead of into a slide.
 function plant(s,o,p,dt,size,c,n,jump){
  solve(s)
+ // Recorded steps already land where they should, within a stride.
+ const steps=o.step.at>=0&&!o.w,far=steps?.34:.27
  for(const i of [0,1]){
   const side=i?1:-1,j=i?14:8,e=j+2,f=o.steps[i],P2=P[e]
   const wx=p.x+(P2.x*c*size[0]+P2.z*n*size[2]),wz=p.z+(-P2.x*n*size[0]+P2.z*c*size[2])
@@ -585,12 +690,12 @@ function plant(s,o,p,dt,size,c,n,jump){
    // Out of reach: take a small step to where the foot belongs.
    // Standing still, a foot left behind is brought back under the body.
    const other=o.steps[1-i],stray=d>.07&&!other.rest&&hypot(p.vx,p.vz)<.3&&d>=hypot(other.ox,other.oz)
-   if(d>.27||stray){f.on=false;f.rest=.16;if(d>.27){f.ox*=.27/d;f.oz*=.27/d}}
+   if(d>far||stray){f.on=false;f.rest=.16;if(d>far){f.ox*=far/d;f.oz*=far/d}}
   }else f.on=false
   if(!f.on){const k=exp(-dt*16);f.ox*=k;f.oz*=k}
   const lx=(f.ox*c-f.oz*n)/size[0],lz=(f.ox*n+f.oz*c)/size[2]
   foot.copy(P2);foot.x+=lx;foot.z+=lz
-  if(f.rest&&hypot(p.vx,p.vz)<2)foot.y+=.07*sin(PI*f.rest/.16)
+  if(f.rest&&(steps||hypot(p.vx,p.vz)<2))foot.y+=.07*sin(PI*f.rest/.16)
   // Never let a boot sink into the grass.
   const toe=hold.set(0,-.062,.16).applyQuaternion(G[e]).y+foot.y,heel=hold.set(0,-.066,-.06).applyQuaternion(G[e]).y+foot.y
   foot.y+=max(0,-toe,-heel)
@@ -607,7 +712,8 @@ function bone(s,i,from,to){
  vb.copy(from).sub(to).normalize();va.copy(hinge).addScaledVector(vb,-hinge.dot(vb)).normalize()
  store(s,i,G[i].setFromRotationMatrix(basis.makeBasis(va,vb,vc.crossVectors(va,vb))))
 }
-function knees(s,rest){
+const was1=new T.Quaternion(),was2=new T.Quaternion()
+function knees(s,rest,wide=1.7){
  solve(s)
  for(const q of [-1,1]){
   const a=q<0?8:14,H=P[a],K=P[a+1],F=P[a+2]
@@ -623,13 +729,23 @@ function knees(s,rest){
   // Where the knee is now, as an angle around the leg. Positive is outwards.
   bends.copy(K).sub(H);const along=bends.dot(shaft);bends.addScaledVector(shaft,-along)
   const out=bends.length(),at=out>.004?atan2(bends.dot(hinge)*q,bends.dot(fore)):0
-  const straight=ease((.09-out)/.07),right=mix(max(at>1.7?(PI-at)*1.18:at,-inside),0,straight)
+  const straight=ease((.09-out)/.07),right=mix(max(at>wide?(PI-at)*wide/(PI-wide):at,-inside),0,straight)
   K.copy(H).addScaledVector(shaft,along).addScaledVector(fore,out*cos(right)).addScaledVector(hinge,out*sin(right)*q)
   // Thigh, kneecap and shin face the way the knee bends.
   hinge.multiplyScalar(cos(right)).addScaledVector(fore,-q*sin(right))
   qb.copy(G[a+2])
   const keep=foot.set(qb.x,qb.y,qb.z),w=qb.w
+  // The less the hinge can be trusted, with a leg far out to the side, the
+  // more thigh and shin stay as they were.
+  const trust=wide>1?1:ease((firm-.25)/.3);was1.copy(G[a]);was2.copy(G[a+1])
   bone(s,a,H,K);bone(s,a+1,K,F)
+  if(trust<1){
+   G[a].slerp(was1,1-trust);store(s,a,G[a])
+   K.copy(REST[a+1]).applyQuaternion(G[a]).add(H)
+   G[a+1].slerp(was2,1-trust)
+   va.copy(REST[a+2]).applyQuaternion(G[a+1]).normalize();vb.copy(F).sub(K).normalize()
+   G[a+1].premultiply(qa.setFromUnitVectors(va,vb));store(s,a+1,G[a+1])
+  }
   G[a+2].set(keep.x,keep.y,keep.z,w)
   // Whoever stands has the whole sole on the grass.
   if(rest>0&&s.feet&(q<0?1:2)&&F.y<.13){
