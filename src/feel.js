@@ -31,6 +31,30 @@ export function facing(p,dx,dz,speed){
  if(!d||speed<.6)return Math.atan2(p.vx,p.vz)
  return Math.atan2(p.vx+dx/d*speed*.5,p.vz+dz/d*speed*.5)
 }
+// Without the ball nobody turns their back on it for a few metres. Up to a jog
+// the body stays open to the play and steps sideways or back; a longer run
+// goes face first, and only the head looks round.
+export function watching(m,p,vel){
+ const {x,z}=m.b
+ p.open=vel<(p.open?4.7:3.5)&&!p.act&&!p.skill
+ return p.open?Math.atan2(x-p.x,z-p.z):null
+}
+// Where the play is, for a team that holds its shape: a quick pass out and back
+// doesn't send twenty players running there and back.
+export function centre(m,dt){
+ const {x,z}=m.b,c=m.pivot
+ if(!c||hypot(c.x-x,c.z-z)>22){m.pivot={x,z};return}
+ const k=1-Math.exp(-dt/.65);c.x+=(x-c.x)*k;c.z+=(z-c.z)*k
+}
+// Holding a position. Whoever is there stays there and watches, until the play
+// has moved on so far that it is worth going.
+const there=.7,worth=2.4
+export function station(m,p,x,z,speed,dt){
+ const gap=hypot(p.x-x,p.z-z)
+ if(p.settled?gap<worth:gap<there){p.settled=true;m.move(p,0,0,0,dt);return}
+ p.settled=false
+ m.walk(p,x,z,speed,dt)
+}
 // The fastest anyone can still go and stop within d metres.
 export const arrive=d=>min(d*3.2,Math.sqrt(22*d))
 

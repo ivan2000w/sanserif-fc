@@ -1,3 +1,4 @@
+import {fill} from './flesh.js'
 import * as T from 'three'
 import {lookalike,readPack} from './lookalike.js'
 
@@ -42,6 +43,8 @@ export const fetchHead=id=>fetch('tetes/'+id+'.bin'+version).then(r=>{
 
 export function heads(faces,distant,load=fetchHead){
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.77,side:T.DoubleSide})
+ // Same light on the skin as in close-ups.
+ mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+fill())}
  const light=new Map(),near=new Map()
  const far=id=>{
   if(!light.has(id))light.set(id,readMesh(distant.get(id)))
