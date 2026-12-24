@@ -115,7 +115,16 @@ export class SharedMatch extends Match{
   else if(h.press&&this.owner?.side!==p.side)this.walk(p,this.b.x,this.b.z,8.65,dt)
   else this.move(p,...h.move,gait(h.move,h.run),dt)
  }
+ // Nobody waits for ever for a friend who does not take a kick.
+ hurry(dt){
+  if(!this.wait||this.throwIn||!this.owner||this.delay||this.interval||this.over){this.waited=0;return}
+  this.waited=(this.waited||0)+dt
+  if(this.waited<patience)return
+  this.waited=0;this.wait=false;this.time=9
+  this.bot(this.owner,dt)
+ }
  onlineUpdate(dt){
+  this.hurry(dt)
   if(this.throwIn){super.update(dt,[0,0],false,false);this.active=this.local;return}
   if(this.wait&&!this.corner&&!this.free&&this.owner?.slot&&this.own(this.owner)?.move.some(Boolean))this.wait=false
   for(let side of [0,1]){
@@ -133,6 +142,7 @@ export class SharedMatch extends Match{
  }
 }
 
+const patience=12
 const keys=['x','z','ang','phase','vx','vz','kick','slide','dive']
 const ballKeys=['x','y','z','vx','vy','vz']
 const stats=['goals','shots','passes','tries','steals','time']
@@ -143,7 +153,7 @@ export function packet(m){
  return {t:'frame',ti:thrower?[ix(thrower),thrower.throwPhase]:undefined,p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
  sk:m.p.flatMap((p,i)=>p.skill?[[i,p.skill.kind,round(p.skill.t),p.skill.side,round(p.skill.from),round(p.skill.to)]]:p.shield?[[i,SHIELD,0,0,0,0]]:[]),
  ac:packActs(m.p),gk:m.p.findIndex(p=>p.grip),
- off:m.p.flatMap((p,i)=>p.off?[i]:[]),fk:m.free?[ix(m.free.p),+m.free.direct,+m.free.penalty]:undefined,
+ off:m.p.flatMap((p,i)=>p.off?[i]:[]),fk:m.free?[ix(m.free.p),+!!m.free.direct,+!!m.free.penalty]:undefined,
  calls:[1,2].map(k=>m.p.findIndex(q=>q.call===k)),
  a:m.humans.map(h=>ix(h.p)),o:ix(m.owner),last:ix(m.last),s:m.stats.flatMap(q=>stats.map(k=>round(q[k]))),
  clock:[m.half,m.elapsed,+!!m.wait,m.delay,+!!m.interval,+!!m.over,+(m.restart?.type==='goal'),m.extra],

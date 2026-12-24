@@ -118,7 +118,8 @@ export function updateThrow(m,dt,move,run){
   const {mate,x,z}=option
   if(!human(m,mate))m.walk(mate,x,z,4.8,dt)
  }
- if(!human(m,p)&&!r.target&&r.age>1.05){
+ // Online, nobody waits for ever for a friend who does not throw.
+ if((human(m,p)?m.humans&&r.age>12:r.age>1.05)&&!r.target){
   const safe=q=>Math.min(...m.teams[1-p.side].map(foe=>distance(q.mate,foe)))
   const deep=r.options[1]&&safe(r.options[1])>safe(r.options[0])+1
   beginThrow(m,deep?'KeyC':'Space',[0,0],.52)
