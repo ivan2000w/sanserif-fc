@@ -16,7 +16,7 @@ import {rebound,parry,firstTime,finish} from './rebound.js'
 import {takeOn,carried,age,sharp} from './touch.js'
 import {shoulders,letGo} from './shoulder.js'
 import {breathe,spent,rest} from './wind.js'
-import {contest,duel,jumpFor,jumps,landing} from './aerial.js'
+import {crowded,contest,duel,jumpFor,jumps,landing} from './aerial.js'
 import {linger,missed,missDelay} from './pause.js'
 import {rivals} from './cup.js'
 import {tales} from './tales.js'
@@ -25,7 +25,7 @@ import {formations,readTactic} from './formations.js'
 import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFree,release,guess,foulDelay} from './fouls.js'
 import {makeRoom,jostle} from './bodies.js'
 import {timeUp,stoppage} from './clock.js'
-import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP} from './acts.js'
+import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,PUNCH,contact} from './acts.js'
 import {gait,meet,drive,facing,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
@@ -387,7 +387,11 @@ export class Match{
   // A keeper goes up for a ball over the head, even one out of reach.
   if(!p.slot&&!p.act&&b.vx&&(p.x-b.x)*b.vx>0){
    const away=(p.x-b.x)/b.vx,y=b.y+b.vy*away-4.905*away*away
-   if(away<.34&&away>.08&&y>1.95&&y<3.3&&Math.abs(b.z+b.vz*away-p.z)<1.5){begin(p,HEADER,1);p.act.t=.36-away}
+   if(away<.34&&away>.08&&y>1.95&&y<3.3&&Math.abs(b.z+b.vz*away-p.z)<1.5){
+    // With others around him he makes up his mind on the way up: hands or fists.
+    const aside=b.z+b.vz*away-p.z,fists=t?.kind!=='shot'&&crowded(this,p,b.x+b.vx*away,b.z+b.vz*away)&&Math.random()<.5
+    begin(p,fists?PUNCH:HEADER,aside*Math.sin(p.ang)<0?1:-1,fists&&Math.abs(aside)>.55?1:0);p.act.t=contact-away
+   }
   }
   if(cocked||p.cocked)p.windup=cocked
   p.cocked=cocked>0

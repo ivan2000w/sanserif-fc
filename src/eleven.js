@@ -16,6 +16,7 @@ import {isParty,rolling,BOWLING,SELFIE,SHIRT,FRIEND} from './parties.js'
 import {holding} from './stunts.js'
 import {jersey,printVest} from './jersey.js'
 import {pose,animate} from './motion.js'
+import {arrival} from './gloves.js'
 import {runUp} from './deadball.js'
 import {COACH} from './bench.js'
 import {striker} from './boot.js'
@@ -45,6 +46,12 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
  let clock=0,colours=rivals.rouges,held=null
  // How close the nearest opponent runs beside the player on the ball, from
  // -1 on the right to 1 on the left, and the same seen by the opponent.
+ // How fast the ball really went since the last picture, also in a replay.
+ let drift=null,before=null,last=null,pace=0,catching=null
+ function follow(ball,dt){
+  const q=before&&dt>0&&dt<.1?{x:(ball.x-before.x)/dt,y:(ball.y-before.y)/dt,z:(ball.z-before.z)/dt}:null
+  drift=q&&Math.hypot(q.x,q.y,q.z)<60?q:null
+ }
  let duel=0,duelBack=0,rubbing=null
  const beside=(p,q)=>{
   const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz)||1,side=(dx*Math.cos(p.ang)-dz*Math.sin(p.ang))/d
@@ -143,7 +150,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   // comes from acting.js, and the two are blended where they meet.
   if(planned){animate(bones,m);readBones(bones,posed,m.hip,m.shift||0)}
   const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,joy,ready:track||afterGoal?null:v.ready,other:posed,otherWeight:planned,calm:player.act?.k===ARMS,
-   watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,thrown,strike:track||afterGoal&&scored?null:boot.swing(p),meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
+   coming:!p.slot&&!owner&&!p.off&&drift?arrival(p,ball,drift):null,still:!!track,thrown,strike:track||afterGoal&&scored?null:boot.swing(p),meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
   v.cocked=p.windup>.05&&!p.act?v.acting.leg:0
   if(v.fist!==s.fist||v.wide!==v.drawn){v.fist=s.fist;v.drawn=v.wide;v.detail(v.wide,v.fist)}
@@ -155,6 +162,15 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    // The ball a goalkeeper holds is drawn in the hands.
    const [w,h,d]=v.size;palms(s,hands)
    held={x:x+hands.x*w*c+hands.z*d*n,y:hands.y*h,z:z-hands.x*w*n+hands.z*d*c}
+   // The last stretch into the gloves is flown, not skipped.
+   if(p.grip){
+    if(catching?.p!==p){
+     const gap=last?Math.hypot(last.x-held.x,last.y-held.y,last.z-held.z):9
+     catching={p,from:last,t:0,time:gap<2.4?Math.max(.03,Math.min(.14,gap/Math.max(9,pace))):0}
+    }else catching.t+=dt
+    const k=catching.time?Math.min(1,(catching.t+dt)/catching.time):1
+    if(k<1)for(const a of ['x','y','z'])held[a]=catching.from[a]+(held[a]-catching.from[a])*k
+   }
   }
   if(joy?.style===BOWLING&&!joy.role&&track){
    // The ball: in the right hand, then on its way to the pins.
@@ -183,6 +199,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const shift=boot.update(team,vs,ball,dt,owner)
   contact(team,owner)
   expect(team,ball,shootout?ball:owner)
+  follow(ball,dt)
   if(scored&&!group)scored={...scored,spots:around(team,scored)}
   if(shift)ball={...ball,x:ball.x+shift.x,y:ball.y+shift.y,z:ball.z+shift.z}
   team.forEach((p,i)=>{
@@ -190,6 +207,9 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    const visible=center?track||Math.hypot(p.x-(center.view||center).x,p.z-(center.view||center).z)>(center.view?8:3.8):!shootout||p===shootout.kicker||p===shootout.keeper
    draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,p===hero?style??styles[p.id]:1,afterGoal,track,camera,scored,dead)
   })
+  if(!owner?.grip)catching=null
+  if(drift&&!owner)pace=Math.hypot(drift.x,drift.y,drift.z)
+  before={x:ball.x,y:ball.y,z:ball.z};last=held||before
   return held||(shift?{shift}:null)
  }
 }
