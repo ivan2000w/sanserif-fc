@@ -67,7 +67,7 @@ Adonis dirige l’équipe depuis la ligne de touche, en pull noir avec son brass
 
 Un commentateur suit le match en français : occasions, arrêts, buts, séances de tirs au but et fins de match serrées. Il connaît les 32 joueurs et le onze des contes. Le public monte quand Sanserif approche du but, gronde, applaudit, tape des mains au corner et chante quand le jeu se calme.
 
-Le bouton **Commentaires** du menu pause coupe la voix. **Réglages → Commentaires** fait la même chose avant le match, et **Son du match** coupe tout. Les sons se chargent au premier match, après l’affichage du jeu. En ligne, chaque appareil garde son propre choix.
+Le bouton **Commentaires** du menu pause coupe la voix. **Réglages → Commentaires** fait la même chose avant le match, et **Son du match** coupe tout. Les sons se chargent au premier match, après l’affichage du jeu. En ligne, chaque appareil garde son propre choix. Les coups dans le ballon, les tacles et les filets ont leur propre son. **Réglages → Vibrations** coupe les vibrations du téléphone ou de la manette.
 
 La voix est inventée et les phrases sont originales. Les bruits de foule sont des enregistrements du domaine public. Les sources, les licences et la méthode pour ajouter une phrase sont dans [tools/commentary](tools/commentary/README.md).
 
