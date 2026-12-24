@@ -46,7 +46,7 @@ function plan(m,o,old){
  const limit=Math.min(49,Math.max(0,line-1,dir*origin.x))
  const runs=[]
  for(let role=0;role<options.length;role++){
-  const deep=role===2,last=old?.runs.find(r=>r.role===role)
+  const deep=role===2
   let best=-Infinity,choice
   for(const [forward,wide] of options[role])for(const side of [-1,1]){
    const x=dir*Math.min(dir*origin.x+forward,limit),z=origin.z+wide*side
@@ -63,9 +63,14 @@ function plan(m,o,old){
     const cost=dist(p,spot)
     const range=deep?23:coop&&line===2&&push===undefined?26:19
     if(cost>range)continue
-    const continuity=p===last?.p?5-Math.min(4,dist(last,spot)*.45):0
+    // Finish the run that has begun, towards the same place, unless another
+    // one is clearly better. Nobody trades jobs with a team-mate on the way.
+    const last=old?.runs.find(r=>r.p===p)
+    const continuity=last?6.5-Math.min(6,dist(last,spot)*.6)+(last.role===role?2:-3):0
+    // Turning round costs him his speed.
+    const pace=Math.hypot(p.vx,p.vz),back=cost>1?pace-(p.vx*(x-p.x)+p.vz*(z-p.z))/cost:0
     const crowded=team.some(q=>q!==p&&q!==o&&dist(q,spot)<4)
-    const score=value-cost*.92+continuity-(crowded?6:0)
+    const score=value-cost*.92-back+continuity-(crowded?6:0)
      -(line===1?3:0)+(deep&&push!==undefined?3:0)
     if(score>best){
      best=score
@@ -73,7 +78,12 @@ function plan(m,o,old){
     }
    }
   }
-  if(choice)runs.push(choice)
+  if(choice){
+   // The spot glides instead of jumping when the ball changes direction.
+   const last=old?.runs.find(r=>r.p===choice.p)
+   if(last&&dist(choice,last)<7){choice.x=last.x+(choice.x-last.x)*.45;choice.z=last.z+(choice.z-last.z)*.45}
+   runs.push(choice)
+  }
  }
  return {o,runs,until:m.elapsed+.24}
 }

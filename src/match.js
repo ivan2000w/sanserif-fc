@@ -1,3 +1,5 @@
+import {decide} from './decide.js'
+import {deflect,bounce,astray} from './deflect.js'
 import {judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
 import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
@@ -269,7 +271,7 @@ export class Match{
  lunge(a){
  begin(a,TACKLE,this.sideOf(a))
  const o=this.owner
- if(o&&D(o,a)<2.55+trait(this,a).tackle&&this.canTackle(a)&&!(D(o,a)<1.9&&judge(this,a,o,'lunge'))){if(!pokeLoose(this,a,o))this.claim(a)}
+ if(o&&D(o,a)<2.55+trait(this,a).tackle&&this.canTackle(a)&&!(D(o,a)<1.9&&judge(this,a,o,'lunge'))){if(!pokeLoose(this,a,o,false,.2+.55*range((D(this.b,a)-1.1)/1.2,0,1)))this.claim(a)}
  else a.block=.36
  }
  move(p,dx,dz,speed,dt){
@@ -314,18 +316,7 @@ export class Match{
  if(p===o){
  if(!p.slot){if(canRelease(this,p,p.side?.85:2.2)&&!doing(p,DIVE)&&!(p.tale&&wild(this)&&longClear(this,p)))this.fire('pass',this.passTarget(p,[0,0]));else if(!doing(p,DIVE)){this.move(p,0,0,0,dt);p.ang=dir*Math.PI/2}return}
  if(p.tale&&wild(this)&&express(this,p,dt))return
- let rim=52.5-p.x*dir,enemy=nearest(this.teams[1-p.side],p)
- if(this.time>.24&&rim<18&&Math.abs(p.z)<13){this.shoot(p);return}
- const pressure=D(enemy,p)
- const facing=(enemy.x-p.x)*dir>0
- const release=pressure<3.25 ? (facing ? .39 : .52) : pressure<6.3 ? .76 : 2.6
- if(this.time>release*tempo(this,p)/g||rim<2||p.tale&&wild(this)){
-  const target=this.outlet(p)
-  this.fire('pass',target);return
- }
- const evade=pressure<6&&dir*(enemy.x-p.x)>-1
- const steer=evade?(p.z>=enemy.z?5:-5):0
- this.walk(p,p.x+dir*6,p.z*.83+steer,7.5+(g-1)*3.3,dt);return}
+ decide(this,p,dt);return}
  if(!p.slot){
  if(guess(this,p,dt))return
  // On the ground after a dive.
@@ -430,12 +421,13 @@ export class Match{
  t.age+=dt
  if(t.curl&&t.age<t.flight)b.vz+=t.curl*dt
  b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;b.vy-=9.81*dt
- if(b.y<.205){b.y=.205;b.vy=Math.abs(b.vy)*.34;if(b.vy<.65)b.vy=0}
+ if(b.y<.205)bounce(b)
  if(rebound(this,x0,z0))return
+ astray(this)
  let drag=Math.exp(-dt*(b.y>.21?.08:.5))
  b.vx*=drag;b.vz*=drag
  if(Math.abs(b.x)<=52.5&&Math.abs(b.z)<=34){
- let best,d=1e8
+ let best,d=1e8,wide=1
  for(let p of this.p){
  if(p===t.p&&(t.kind==='throw'||t.age<.45)||p.block>0)continue
  if(t.kind==='shot'&&t.p.side===p.side&&t.age<1.45)continue
@@ -446,8 +438,9 @@ export class Match{
  let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):this.reach(t,p)
  radius*=reaction(this,t,p)
  if(t.kind==='pass'&&p.side!==t.p.side)radius*=trait(this,t.p).thread
- if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):2.08)){best=p;d=D(p,b)}
+ if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):2.08)){best=p;d=D(p,b);wide=radius}
  }
+ if(best&&deflect(this,best,wide)){this.outOfPlay(x0,z0);return}
  if(best){const height=b.y
  if(t.kind==='shot'&&!best.slot){
  this.mark(best,'saves');missed(t.p)
