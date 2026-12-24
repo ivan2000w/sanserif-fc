@@ -44,7 +44,9 @@ function booth(){
 }
 const dt=1/60,heard=new Set()
 let goals=0
-for(let n=0;n<14;n++){
+// Some lines are rare. Play on until each was heard, within reason.
+const kinds=['intro','introRain','introFinal','kick','second','shot','danger','saveThem','steal','lost','corner','calm','goal','g','n','tn']
+for(let n=0;n<14||n<45&&!kinds.every(k=>heard.has(k));n++){
  const b=booth(),m=new Match(squad,{seconds:90,skill:[.6,1,1.3][n%3],weather:n%3},t=>b.c.effect(t))
  b.c.begin(m,{round:n%4===3?2:null})
  // Sometimes the player lets the introduction finish before kicking off.
@@ -83,7 +85,7 @@ for(let n=0;n<14;n++){
  assert(rate>5&&rate<26,'lines a minute: '+rate)
 }
 assert(goals>8)
-for(const kind of ['intro','introRain','introFinal','kick','second','shot','danger','saveThem','steal','lost','corner','calm','goal','g','n','tn'])assert(heard.has(kind),'never heard: '+kind)
+for(const kind of kinds)assert(heard.has(kind),'never heard: '+kind)
 
 // A guest hears the goal from the frames alone, with the same scorer.
 {

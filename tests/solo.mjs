@@ -4,7 +4,8 @@ import {Match} from '../src/match.js'
 import {SharedMatch,packet,receive,sides} from '../src/multiplayer.js'
 import {setupPK,pick,advancePK} from '../src/penalties.js'
 import {rebound,parry} from '../src/rebound.js'
-import {rounds,rivals,readCup,cupSettings,finalScore,won,advance} from '../src/cup.js'
+import {rounds,rivals,readCup,cupSettings,finalScore,won,advance,otherResults} from '../src/cup.js'
+import {isStar} from '../src/character.js'
 import {Replay} from '../src/replay.js'
 import {best} from '../src/report.js'
 import {tales} from '../src/tales.js'
@@ -118,6 +119,20 @@ seeded(()=>{
 // Cup: results, storage and difficulty.
 {
  let cup=readCup(null)
+ {
+  const all=rounds.map((_,round)=>cupSettings({round},{skill:1,tactics:[{formation:'4-4-2'}]}))
+  assert.equal(new Set(all.map(o=>o.tactics[1].formation)).size,3);assert.equal(new Set(all.map(o=>o.weather)).size,3)
+  for(const o of all){
+   const m=new Match(squad,{...o,seconds:90},()=>{})
+   assert.equal(m.shapes[0],'4-4-2');assert.deepEqual(m.cast,o.rival.cast);assert.equal(m.p.filter(p=>isStar(m,p)).length,1)
+  }
+  const facts={scorers:[[4,2]],bans:[7]},r=advance(readCup(null),{goals:[2,0],pens:null},facts).cup
+  assert.deepEqual(r.scorers,{4:2});assert.deepEqual(readCup(JSON.stringify(r)),r)
+  assert.deepEqual(advance(r,{goals:[1,0],pens:null},{scorers:[[4,1],[2,1]],bans:[]}).cup.scorers,{2:1,4:3})
+  assert.deepEqual(readCup(JSON.stringify({...r,bans:[99,'x',7],scorers:{4:2,77:1,a:3}})),r)
+  const old={round:1,results:[{goals:[1,0],pens:null}],titles:2};assert.equal(readCup(JSON.stringify(old)).round,1)
+  assert.equal(otherResults(readCup(null)).length,0);assert.equal(otherResults(r).length,3)
+ }
  assert.deepEqual(rounds.map((_,round)=>cupSettings({round},{skill:1}).skill),[.9,1,1.1])
  assert.equal(advance({...cup,round:1,results:[{goals:[1,0],pens:null}]},{goals:[0,1],pens:null}).cup.round,0)
  for(const [i,score] of [{goals:[2,1],pens:null},{goals:[1,1],pens:[5,4]},{goals:[3,0],pens:null}].entries()){
@@ -146,9 +161,28 @@ seeded(()=>{
  m.delay=.05
  assert(r.ready(m));r.start(m)
  const state=()=>JSON.stringify([m.p.map(p=>[p.x,p.z,p.ang,p.phase,p.kick]),m.b,m.delay,m.elapsed])
- const before=state();let frames=0,moved=new Set()
- while(r.playing&&frames++<2000){r.step(m,1/60,(scene,who)=>{moved.add(m.b.x.toFixed(1));assert.equal(who,m.p[10]);assert.equal(scene.wait,false)});assert.equal(state(),before)}
- assert(frames>60&&frames<480&&moved.size>4);assert(!r.ready(m))
+ const before=state();let frames=0,moved=new Set(),views=new Set()
+ while(r.playing&&frames++<2000){r.step(m,1/60,(scene,who)=>{views.add(scene.shot.view);moved.add(m.b.x.toFixed(1));assert.equal(who,m.p[10]);assert.equal(scene.wait,false)});assert.equal(state(),before)}
+ assert(frames>60&&frames<900&&moved.size>4);assert(!r.ready(m))
+ assert.deepEqual([...views],['behind','net'])
+}
+// The camera starts from the strike, not from the pass before it, and a goal
+// against gets one pass. Online the replay fits inside the celebration.
+{
+ for(const online of [false,true]){
+  const m=solo(),r=new Replay();m.wait=false;m.owner=null;m.last=m.p[21];m.travel={kind:'shot',p:m.last,age:1}
+  for(let i=0;i<150;i++){
+   const k=i-90
+   Object.assign(m.b,i<90?{x:-30,z:-20+i*.3}:{x:-30-k*.375,z:7-k*.1});m.elapsed+=1/60;r.record(m,online?1000+i/60:undefined)
+  }
+  Object.assign(m.b,{x:-52.7,y:1,z:1});m.elapsed+=1/60
+  m.stop('But',0,0,0,'goal');m.delay=online?3:.05
+  assert(r.ready(m,online));r.start(m,online)
+  assert(Math.abs(r.from.x+30)<1&&Math.abs(r.from.z-7)<1)
+  let time=0
+  while(r.playing&&time<20){r.step(m,1/60,scene=>assert.equal(scene.shot.end,-1));time+=1/60}
+  assert(time>1.5&&time<(online?3.4:5),String(time))
+ }
 }
 // The opposing eleven: same cast for every rival and on every device.
 {

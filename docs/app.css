@@ -143,9 +143,20 @@ body.celebrate #map,body.celebrate #tips,body.celebrate #control,body.celebrate 
 .loading #home button{pointer-events:none;opacity:.55}
 
 #modal.cup{width:min(96vw,620px)}
-.round{display:flex;align-items:center;gap:14px;padding:13px 14px;margin-top:8px;border-radius:8px;background:#20314b;opacity:.62}
+.round{flex-wrap:wrap;display:flex;align-items:center;gap:14px;padding:13px 14px;margin-top:8px;border-radius:8px;background:#20314b;opacity:.62}
 .round.now{opacity:1;box-shadow:inset 3px 0 var(--g);background:#2d4060}
 .round.done{opacity:.9}
+.scout{flex-basis:100%;font-size:14px;line-height:1.4;color:#dbe5f4}.scout p{margin:0}
+.scout>div{display:flex;align-items:center;gap:12px;margin-top:9px}.scout .avatar{width:48px;height:48px;flex:none}
+.round .scout strong{margin:1px 0 3px;font-size:15px;color:#fff}
+.others{flex-basis:100%;margin:0;font-size:12px;color:#b9c7dc}
+#modal.cup .actions{position:sticky;bottom:calc(-1*clamp(14px,2.4vw,36px));margin:8px 0 0;padding:9px 0 12px;background:#0d1930}
+.trophy{position:relative;height:122px;overflow:hidden;text-align:center;margin:2px 0 8px}
+.trophy svg{height:118px;animation:lift 1s cubic-bezier(.2,1.5,.4,1) both}
+.trophy i{position:absolute;top:-12px;width:7px;height:11px;animation:fall 2.4s linear infinite}
+@keyframes lift{from{transform:translateY(80px) scale(.6);opacity:0}}
+@keyframes fall{to{transform:translateY(150px) rotate(2turn)}}
+@media(prefers-reduced-motion:reduce){.trophy i{display:none}.trophy svg{animation:none}}
 .round i{width:26px;height:26px;border-radius:50%;border:2px solid #ffffffb0;flex:none}
 .round strong{display:block;font-size:17px;margin-top:4px}
 .round>b{margin-left:auto;color:var(--g);text-align:right}
@@ -294,3 +305,9 @@ body.celebrate #trick,body.replay #trick,.pk #trick{display:none}
 @media(hover:none){.guy:not(.on):hover span{background:#07152ae8;color:#fff}.poolrow button:hover{color:inherit}}
 /* On a phone held sideways, messages sit below the benches instead of over them. */
 @media(pointer:coarse) and (orientation:landscape){#hud #notice:not(.goal){top:26%}}
+
+.guide h3{font:900 20px/1.2 var(--face);margin:26px 0 4px}
+.castGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:12px}
+.castGrid>div{display:flex;align-items:center;gap:11px;background:#20314b;border-radius:8px;padding:8px 11px}
+.castGrid img{width:46px;height:46px;border-radius:50%;background:#33405a;flex:none;object-fit:cover}
+.castGrid strong{display:block;font:700 14px Arial}.castGrid span{display:block;color:#c5d3ea;font-size:12.5px;line-height:1.35;margin-top:3px}

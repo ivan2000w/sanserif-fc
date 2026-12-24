@@ -308,11 +308,12 @@ assert.throws(()=>excerpt(fakeSong,32,'Invalid'))
 console.log('Goal music verified for both teams, own goals, both halves, penalties and local clip selection.')
 
 import {challenge} from '../src/defence.js'
-const solo=()=>new Match(squad,{seconds:90,skill:1},()=>{})
+const solo=()=>new Match(squad,{seconds:90,skill:1,fouls:0},()=>{})
 // Sprint past the first chaser and cut down either flank. A second
 // defender should cover the run before it reaches the penalty area.
 for(const half of [1,2])for(const n of [1,2,3,4])for(const [angle,cut] of [[.74,1.12],[-.84,2.46]]){
  const m=n===1?solo():match(true,n)
+ m.opts.fouls=0
  if(half===2){m.second();m.start(0)}
  const dir=m.dir(0),markers=new Set()
  for(let i=0;i<450&&m.owner?.side===0&&!m.delay;i++){
