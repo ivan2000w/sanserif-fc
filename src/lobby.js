@@ -2,6 +2,7 @@ import {validStyle,defaultStyle} from './celebrations.js'
 import {participant} from './relay.js'
 import {cleanCode,validCode,createRoom} from './room.js'
 import {GuestMotion} from './guest.js'
+import {readTactic} from './formations.js'
 import {commands,input,packet,packPlayers,neutral} from './multiplayer.js'
 const $=id=>document.getElementById(id)
 const mode=coop=>coop?'Ensemble contre l’IA':'Face-à-face'
@@ -26,8 +27,19 @@ function seatToken(code){
 }
 const ids=['J1','J2','J3','J4']
 
-export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progress,clear,notify=()=>{}}){
+export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progress,clear,tactic=()=>readTactic(),compose=()=>{},notify=()=>{}}){
  let room=null,lastInput=0,lastFrame=0,serial=0,paused=false,guest,previous,lastSent=0,lastSeen=0,epoch=0,again=null,lock=null
+ let composing=false,rivalTactic=null
+ // The first person on each side picks its formation and line-up.
+ const captain=()=>!!room&&room.teams.indexOf(room.teams[room.seat])===room.seat
+ function shareTactic(){
+  if(room&&!room.host&&captain()&&room.teams[room.seat])room.broadcast({t:'tactic',...tactic(1)},true)
+ }
+ function choose(done){
+  composing=true
+  compose(room.teams[room.seat],shareTactic,()=>{composing=false;done()})
+ }
+ const composeButton=()=>captain()?'<button id="compo"><span>Compo <b>'+tactic(room.teams[room.seat]).formation+'</b></span><em>Modifier ›</em></button>':''
  // Keep phones awake during a match. Browsers release the lock when hidden.
  async function awake(){
   if(!room?.started||document.hidden||lock&&!lock.released)return
@@ -35,7 +47,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
  }
  document.addEventListener('visibilitychange',awake)
  function leave(){
-  again=null;lock?.release?.().catch(()=>{});lock=null
+  composing=false;again=null;lock?.release?.().catch(()=>{});lock=null
   room?.close();room=null;paused=false;serial++
   if(validCode(invite())||oldInvite())history.replaceState(null,'',location.href.split('#')[0])
   home()
@@ -70,6 +82,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
  }
  function open(coop,code){
   const current=++serial
+  composing=false;rivalTactic=null
   if(code&&invite()!==code)history.replaceState(null,'','#'+code)
   voice()
   modal(title(again?'Reconnexion…':'Connexion…')+'<p id="netStatus" role="status">'+(again?'Connexion perdue. Ta place est gardée, l’IA joue pour toi.':code?'Recherche de l’hôte en direct…':'Ouverture du salon…')+'</p>','online')
@@ -79,6 +92,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
     if(current===serial&&$('netStatus'))$('netStatus').textContent=msg
    },issue:(msg,lost)=>{
     if(current!==serial)return
+    composing=false
     if(code&&lost&&!again)again={until:Date.now()+90000}
     if(code&&again&&Date.now()<again.until){
      room=null;paused=false;const turn=++serial
@@ -98,13 +112,18 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
  function ready(){
   const r=room
   if(!r||r.started||again)return
+  shareTactic()
+  // Someone joining must not close the line-up screen.
+  if(composing)return
   modal(title(mode(r.coop))+`
     <div class="invitation"><small>Code du salon · ${r.relayed?'Relais chiffré':r.teams.length>1?'Direct':'En attente'}</small><strong id="code">${display(r.code)}</strong>
     <div class="joinRow"><input id="inviteUrl" aria-label="Lien du salon" readonly><button id="copy">Copier le lien</button></div>${r.host&&navigator.share?'<button id="share" class="go">Inviter un ami <i>→</i></button>':''}</div>
     <div class="seats">${ids.map((id,i)=>'<div class="seat '+(r.seat===i?'mine':'')+'"><b>'+id+'</b>'+(i<r.teams.length?'<span>'+(r.teams[i]?'Rouges ←':'Bleus →')+'</span><em>'+(i===r.seat?'Toi':'Connecté')+(i===0?' · Hôte':'')+'</em>':'<em>Place libre</em>')+'</div>').join('')}</div>
+    ${composeButton()}
     <p id="netStatus" role="status">${r.host?(r.teams.length>1?'Prêt à jouer. Tu peux aussi attendre d’autres amis.':'Envoie le lien à un ami. Il l’ouvre et rejoint le salon tout seul.'):'Connecté. L’hôte lance la partie.'}</p>
     ${r.host?'<button class="go" id="startNet" '+(r.teams.length<2?'disabled':'')+'>Lancer le match →</button>':''}`,'online')
   $('inviteUrl').value=link(r.code)
+  if($('compo'))$('compo').onclick=()=>choose(ready)
   $('leave').onclick=leave
   if($('share'))$('share').onclick=()=>navigator.share({title:'Sanserif FC',text:'Rejoins-moi pour un match sur Sanserif FC !',url:link(r.code)}).catch(()=>{})
   $('copy').onclick=async()=>{
@@ -114,7 +133,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(r.host)$('startNet').onclick=()=>start()
  }
  function kickoff(m){
-  return {t:'start',n:lastSent,g:epoch,celebrations:m.celebrations,seconds:m.opts.seconds,weather:m.opts.weather,ids:m.squad.map(q=>[q.id,q.no])}
+  return {t:'start',n:lastSent,g:epoch,tactics:[{formation:m.shapes[0]},{formation:m.shapes[1],cast:m.cast}],celebrations:m.celebrations,seconds:m.opts.seconds,weather:m.opts.weather,ids:m.squad.map(q=>[q.id,q.no])}
  }
  function presence(seat,gone){
   const m=getMatch()
@@ -133,7 +152,8 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(!r.host||r.teams.length<2)return
   r.started=true;paused=false
   const gone=getMatch()?.humans?.map(h=>!!h.away)||[]
-  play(r.teams)
+  composing=false
+  play(r.teams,null,r.teams.includes(1)?rivalTactic:null)
   const m=getMatch();epoch++
   m.humans.forEach((h,i)=>{h.g=epoch;if(r.replayed&&gone[i])m.setAway(i,true)})
   r.replayed=true
@@ -155,6 +175,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   const r=room
   if(!r)return
   if(r.host){
+   if(obj.t==='tactic'){if(r.teams[i]&&r.teams.indexOf(1)===i)rivalTactic=readTactic(obj);return}
    if(r.started&&!paused&&obj.t==='requestPause')return halt()
    if(!r.started||paused||obj.t!=='input')return
    const m=getMatch(),h=m.humans[i],data=input(obj.v)
@@ -162,7 +183,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
    // An older position may arrive last. Its button press still counts.
    const seq=Number.isSafeInteger(obj.seq)?obj.seq:0
    if(!seq||seq>(h.seq||0))Object.assign(h,data,{seen:performance.now(),seq})
-   if(data.key)m.control(i,data.key,data.move,data.power)
+   if(data.key)m.control(i,data.key,data.move,data.power,data.mod,data.aim)
    return
   }
   if(obj.t==='start'&&(!r.started||getMatch()?.over)){
@@ -171,7 +192,9 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
      !Array.isArray(obj.ids)||obj.ids.length!==32||
      !obj.ids.every(pair=>Array.isArray(pair)&&pair.length===2&&Number.isInteger(pair[0])&&pair[0]>=0&&pair[0]<32&&Number.isInteger(pair[1])&&pair[1]>0&&pair[1]<=99)||
      new Set(obj.ids.map(q=>q[0])).size!==32)return
-   r.started=true;paused=false;again=null;epoch=obj.g;lastSeen=Number.isSafeInteger(obj.n)?obj.n:0;awake()
+   // An older host sends no formations: both sides then use the usual one.
+   obj.tactics=[0,1].map(side=>readTactic(obj.tactics?.[side]))
+   composing=false;r.started=true;paused=false;again=null;epoch=obj.g;lastSeen=Number.isSafeInteger(obj.n)?obj.n:0;awake()
    guest=new GuestMotion();previous=null
    obj.celebrations=obj.celebrations.map((id,i)=>validStyle(id)?id:defaultStyle(i))
    play(r.teams,obj)
@@ -186,7 +209,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   })
   if(obj.t==='frame'&&obj.n!==undefined){if(!(obj.n>lastSeen))return;lastSeen=obj.n}
   if(obj.t==='frame'&&guest.snapshot(m,obj,r.seat,performance.now())){lastFrame=performance.now();refresh()}
-  if(obj.t==='event'&&['pass','shot','tackle','save','post','goal','throw','restart','clear','start','end'].includes(obj.kind))progress(obj.kind,obj.kind==='goal'&&Number.isFinite(obj.cue)&&obj.cue>0?obj.cue:0)
+  if(obj.t==='event'&&['pass','shot','tackle','save','post','goal','throw','restart','clear','foul','added','start','end'].includes(obj.kind))progress(obj.kind,['goal','foul','added'].includes(obj.kind)&&Number.isFinite(obj.cue)&&obj.cue>0?obj.cue:0)
   if(obj.t==='pause'&&!paused){paused=true;stop()}
   if(obj.t==='resume'&&paused){paused=false;previous=null;clear();refresh(true)}
  }
@@ -204,16 +227,16 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(m.interval)m.second()
   paused=false;clear();refresh(true);frame();room.broadcast({t:'resume'})
  }
- function send(key,move,run,press,power=.55){
+ function send(key,move,run,press,power=.55,mod=0,aim=[0,0]){
   if(!room?.started||paused)return
   const m=getMatch()
   if(room.host){
    Object.assign(m.humans[0],{move,run,press})
-   if(key)m.control(0,key,move,power)
+   if(key)m.control(0,key,move,power,mod,aim)
   }else{
    const seq=guest.record(performance.now(),move,run,press)
    previous={move,run,press}
-   room.broadcast({t:'input',seq,g:epoch,v:[...move,+run,+press,commands.indexOf(key),power]},!!key||!move[0]&&!move[1])
+   room.broadcast({t:'input',seq,g:epoch,v:[...move,+run,+press,commands.indexOf(key),power,...(mod||aim[0]||aim[1]?[mod,...aim]:[])]},!!key||!move[0]&&!move[1])
   }
   lastInput=performance.now()
  }
@@ -244,9 +267,11 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
    '<h2>Sanserif FC &nbsp;'+a.goals+' − '+b.goals+'&nbsp; Les Rouges</h2>'+
    (m.interval?'<p class="ends">Changement de côté &nbsp; · &nbsp; ← Sanserif FC &nbsp; &nbsp; Les Rouges →</p>':'')+
    [['Tirs','shots'],['Passes réussies','passes'],['Ballons gagnés','steals']].map(([name,key])=>'<div class="line"><b>'+a[key]+'</b>'+name+'<b>'+b[key]+'</b></div>').join('')+
+   (m.over?composeButton():'')+
    (room.host?'<div class="actions"><button class="go" id="cont">'+(m.over?'Revanche':m.interval?'Deuxième mi-temps':'Reprendre')+'</button></div>':'<p>En attente de l’hôte…</p>'),'netpause')
   $('leave').textContent='Quitter le salon';$('leave').onclick=leave
   if(room.host)$('cont').onclick=continueGame
+  if($('compo'))$('compo').onclick=()=>choose(showPause)
  }
  return {menu,arrive,leave,tick,send,halt,showPause,continueGame,get room(){return room},
   get playing(){return !!room?.started},

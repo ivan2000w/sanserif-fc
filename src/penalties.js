@@ -8,9 +8,12 @@ export function setupPK(m){
  m.pk={turn:0,scores:[[],[]],stage:'aim'}
  place(m)
 }
+// Striker first, keeper last. A player sent off does not take one.
+const order=(team,n)=>{const list=[...team].reverse().filter(p=>!p.off);return list[n%list.length]}
 function place(m){
  let d=m.pk,side=d.turn%2
- d.stage='aim';d.net=0;d.time=0;d.kicker=m.teams[side][10-Math.floor(d.turn/2)%11];d.keeper=m.teams[1-side][0]
+ for(const p of m.p)delete p.skill
+ d.stage='aim';d.net=0;d.time=0;d.kicker=order(m.teams[side],Math.floor(d.turn/2));d.keeper=m.teams[1-side][0]
  m.active=side?d.keeper:d.kicker;m.owner=null;m.last=d.kicker;m.wait=false
  Object.assign(d.kicker,{x:38.9,z:-.79,ang:1.30,vx:0,vz:0,kick:0,dive:0})
  Object.assign(d.keeper,{x:52.1,z:0,ang:-Math.PI/2,vx:0,vz:0,lift:0,dive:0,kick:0})

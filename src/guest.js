@@ -1,5 +1,6 @@
 import {receive} from './multiplayer.js'
 import {cadence} from './motion.js'
+import {skills} from './skills.js'
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 const moving=m=>!m.wait&&!m.delay&&!m.interval&&!m.over
@@ -52,7 +53,7 @@ export class GuestMotion{
    m.b.x=oldBall.x;m.b.y=oldBall.y;m.b.z=oldBall.z
   }
   const target=this.positions[data.a[seat]]
-  if(!continuous||active!==m.active||!m.active.slot||m.active.slide||m.active.dive||data.auto?.[seat])return true
+  if(!continuous||active!==m.active||!m.active.slot||m.active.slide||m.active.dive||m.active.skill||data.auto?.[seat])return true
   const ack=data.ack?.[seat]
   if(!Array.isArray(ack)||!Number.isFinite(ack[1]))return true
   const history=this.history,index=history.findIndex(q=>q.seq===ack[0])
@@ -62,7 +63,7 @@ export class GuestMotion{
   const prediction={...target,slide:0,block:0,kick:m.active.kick,dive:0}
   for(let i=index;i<history.length;i++){
    const cmd=history[i]
-   if(cmd.press&&m.owner?.side!==m.active.side)return true
+   if(cmd.press===2||cmd.press&&m.owner?.side!==m.active.side)return true
    const span=(history[i+1]?.now??now)-Math.max(from,cmd.now)
    if(span>0)step(m,prediction,cmd.move,cmd.run,span)
   }
@@ -78,16 +79,18 @@ export class GuestMotion{
   this.last=now
   if(!dt)return
   const ahead=Math.min(.095,age/1000),blend=1-Math.exp(-dt*22)
-  if(press&&m.owner?.side!==m.active.side)this.predicted=null
+  if(press===2||press&&m.owner?.side!==m.active.side)this.predicted=null
   if(this.predicted)step(m,this.predicted,move,run,Math.min(age,dt*1000))
   for(let i=0;i<m.p.length;i++){
-   const p=m.p[i],local=p===m.active&&this.predicted,q=local||this.positions[i]
+   if(m.p[i].off)continue
+   const p=m.p[i],local=p===m.active&&!p.skill&&this.predicted,q=local||this.positions[i]
    const t=local?0:ahead,k=local?1-Math.exp(-dt*14):blend
    const drift=age>95&&!local?0:dt
    const dx=p.x+q.vx*drift,dz=p.z+q.vz*drift
    p.x=clamp(dx+(q.x+q.vx*t-dx)*k,-52.38,52.38)
    p.z=clamp(dz+(q.z+q.vz*t-dz)*k,-33.94,33.94)
    p.vx=q.vx;p.vz=q.vz
+   if(p.skill)p.skill.t=Math.min(1,p.skill.t+drift/skills[p.skill.kind].time)
    p.ang+=angle(p.ang,q.ang)*(local?1:blend)
    const rate=cadence(Math.hypot(q.vx,q.vz))
    p.phase+=rate*drift

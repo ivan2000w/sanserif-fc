@@ -1,63 +1,97 @@
-// Slow-motion goal replay for solo matches. Frames are drawn on the existing
-// players, then the live state is put back, so the simulation never notices.
+// Slow-motion goal replays. Frames are drawn on the existing players, then the
+// live state is put back, so the simulation never notices.
 import {goalDelay} from './celebrations.js'
-const length=2.3,rate=.55,after=1.1
+const length=2.3
+// Each pass: playback rate, seconds held after the goal, how much of the end
+// of the move it shows, and the camera. Online the celebration cannot be
+// extended, so its last seconds make room for one quick pass.
+const passes={
+ ours:[{rate:.6,after:.8,last:length,view:'behind'},{rate:.4,after:1.3,last:1,view:'net'}],
+ theirs:[{rate:.7,after:.8,last:1.7,view:'behind'}],
+ online:[{rate:.85,after:.5,last:length,view:'behind'}]
+}
+const onlineLead=3.2
 const fields=['x','z','ang','phase','vx','vz','kick','slide','dive']
 const ballFields=['x','y','z']
 const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k
-const capture=m=>({t:m.elapsed,half:m.half,owner:m.owner,
- p:m.p.map(p=>fields.map(k=>p[k])),b:ballFields.map(k=>m.b[k])})
+const capture=(m,t=m.elapsed)=>({t,half:m.half,owner:m.owner,
+ p:m.p.map(p=>fields.map(k=>p[k])),b:ballFields.map(k=>m.b[k]),s:m.p.map(p=>p.skill&&{...p.skill})})
 function show(m,a,b,k){
- m.p.forEach((p,i)=>fields.forEach((f,j)=>{
+ m.p.forEach((p,i)=>{
+  fields.forEach((f,j)=>{
   p[f]=f==='ang'?turn(a.p[i][j],b.p[i][j],k):a.p[i][j]+(b.p[i][j]-a.p[i][j])*k
- }))
+ })
+  if(a.s[i])p.skill=a.s[i];else delete p.skill
+ })
  ballFields.forEach((f,j)=>m.b[f]=a.b[j]+(b.b[j]-a.b[j])*k)
+}
+// Where the ball started its last straight line: the strike that scored.
+export function strike(frames){
+ const at=i=>frames[i].b,n=frames.length-1
+ let i=n
+ while(i>0&&Math.hypot(at(n)[0]-at(i)[0],at(n)[2]-at(i)[2])<1.5)i--
+ const heading=j=>Math.atan2(at(j+1)[2]-at(j)[2],at(j+1)[0]-at(j)[0])
+ const reference=Math.atan2(at(n)[2]-at(i)[2],at(n)[0]-at(i)[0])
+ while(i>0){
+  const step=Math.hypot(at(i)[0]-at(i-1)[0],at(i)[2]-at(i-1)[2])
+  if(step>.001&&Math.abs(turn(0,heading(i-1)-reference,1))>.2||frames[i-1].owner)break
+  i--
+ }
+ return {x:at(i)[0],z:at(i)[2]}
 }
 export class Replay{
  constructor(){this.clear()}
- clear(){this.frames=[];this.clock=null;this.done=false}
+ clear(){this.frames=[];this.clock=null;this.done=false;this.pass=0}
  get playing(){return this.clock!==null}
- record(m){
+ record(m,t=m.elapsed){
   if(m.delay||m.wait||m.interval||m.over||m.throwIn){
    if(!m.delay)this.clear()
    return
   }
   if(this.done)this.clear()
   const last=this.frames.at(-1)
-  if(last&&(last.half!==m.half||m.elapsed<=last.t))this.frames=[]
-  this.frames.push(capture(m))
-  while(m.elapsed-this.frames[0].t>length)this.frames.shift()
+  if(last&&(last.half!==m.half||t<=last.t))this.frames=[]
+  this.frames.push(capture(m,t))
+  while(t-this.frames[0].t>length)this.frames.shift()
  }
- // Sanserif's goals only, once the celebration is about to end.
- ready(m){
-  return !this.done&&!this.playing&&m.restart?.type==='goal'&&m.restart.side===1&&m.delay>0&&m.delay<.12&&this.frames.length>8
+ // Solo: every goal, once the celebration is about to end. Online: during it.
+ ready(m,online=false){
+  return !this.done&&!this.playing&&m.restart?.type==='goal'&&m.delay>0&&m.delay<(online?onlineLead:.12)&&this.frames.length>8
  }
- start(m){
-  this.frames.push({...capture(m),t:Math.max(m.elapsed,this.frames.at(-1).t+.001),owner:null})
-  this.clock=0
+ start(m,online=false){
+  const end=this.frames.at(-1).t
+  this.frames.push({...capture(m,Math.max(online?0:m.elapsed,end+.001)),owner:null})
+  // The visitors score at the end Sanserif defends.
+  this.passes=passes[online?'online':m.attackingSide(m.b.x)?'theirs':'ours']
+  this.from=strike(this.frames)
+  this.pass=0;this.clock=0
  }
  stop(){this.clock=null;this.done=true;this.frames=[]}
  // Calls draw with a view of the match at the replayed instant.
  step(m,dt,draw){
-  const frames=this.frames,first=frames[0].t,span=frames.at(-1).t-first
+  const {rate,after,last,view}=this.passes[this.pass],end=this.frames.at(-1).t
+  const frames=this.frames,first=Math.max(frames[0].t,end-last),span=end-first
   const fresh=this.clock===0,t=this.clock
   this.clock+=dt*rate
   const live=capture(m),at=first+Math.min(t,span)
   let i=1
   while(i<frames.length-1&&frames[i].t<at)i++
   const a=frames[i-1],b=frames[i]
-  const scorer=m.last.side===0?m.last:m.teams[0][10]
+  const scorer=m.last.slot||!m.last.side?m.last:m.teams[1][10]
   const over=t>span
   const scene=Object.create(m,Object.fromEntries(Object.entries({
    active:scorer,owner:over?null:a.owner,throwIn:null,throwAim:null,travel:null,wait:false,
-   elapsed:fresh?0:1,restart:over?m.restart:null,
+   elapsed:fresh?0:1,shot:{view,from:this.from,end:Math.sign(m.b.x)},restart:over?m.restart:null,
    // Move the net without starting the celebration again.
-   delay:over?(m.last.side===0?goalDelay:3.25)-Math.min(.6,t-span):0
+   delay:over?(m.last.side===0||m.last.cheers?goalDelay:3.25)-Math.min(.6,t-span):0
   }).map(([k,value])=>[k,{value,writable:true}])))
   try{
    show(m,a,b,Math.max(0,Math.min(1,(at-a.t)/(b.t-a.t||1))))
    draw(scene,scorer,fresh)
   }finally{show(m,live,live,0)}
-  if(this.clock>span+after*rate)this.stop()
+  if(this.clock>span+after*rate){
+   if(++this.pass<this.passes.length)this.clock=0
+   else this.stop()
+  }
  }
 }

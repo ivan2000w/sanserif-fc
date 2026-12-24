@@ -2,6 +2,9 @@ import {goalCue,goalMusic,songControls} from './anthem.js'
 import {targetFor} from './throwin.js'
 import {styles,choose,choices,goalDelay} from './celebrations.js'
 import {gauge} from './power.js'
+import {moveLabel} from './moves.js'
+import {skills} from './skills.js'
+import {thumbs} from './thumbs.js'
 import {showPlayer} from './studio.js'
 import {SharedMatch,neutral} from './multiplayer.js'
 import {lobby} from './lobby.js'
@@ -9,9 +12,11 @@ import {controller as readPad,guideHTML} from './controls.js'
 import ROSTERS from './roster.json'
 const GSphotos=ROSTERS.map(p=>'portraits/'+p.id+'.webp')
 import {setupPK,pick,advancePK} from './penalties.js'
-import{Match,positions}from'./match.js'
+import{Match}from'./match.js'
+import {formations,standard,spotsOf,refit,readTactic} from './formations.js'
 import{view}from'./scene.js'
-import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance} from './cup.js'
+import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance,matchFacts,topScorers,otherResults} from './cup.js'
+import {clockText} from './clock.js'
 import {Replay} from './replay.js'
 import {best} from './report.js'
 import {COACH} from './bench.js'
@@ -19,6 +24,10 @@ import {tales} from './tales.js'
 import {atmosphere} from './atmosphere.js'
 const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:1,zoom:1,weather:0,sound:1,voice:1,replay:1}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
+// Two sides can be set up: the club squad, and the fairy-tale eleven for
+// whoever captains it online.
+const tactic={formation:standard}
+let reds=readTactic()
 const storageId='sfc-online-1',cupId='sfc-cup-1'
 const replay=new Replay()
 let cup=readCup(null),cupMatch=false
@@ -37,9 +46,10 @@ try{
  for(let p of def)if(!valid.has(p.id))group.push({...p,no:null})
  for(let p of group)if(!p.no){let n=def[p.id].no;if(used.has(n)){n=1;while(used.has(n))n++}p.no=n;used.add(n)}
  roster=group
+ tactic.formation=readTactic(old).formation;reds=readTactic(old.reds)
  }
 }catch{}
-function save(){try{localStorage.setItem(storageId,JSON.stringify({opts,pics,numbers:roster.map(({id,no})=>({id,no}))}))}catch{}summary()}
+function save(){try{localStorage.setItem(storageId,JSON.stringify({opts,pics,numbers:roster.map(({id,no})=>({id,no})),formation:tactic.formation,reds}))}catch{}summary()}
 const talePhoto=t=>'portraits/'+t.key+'.webp'
 function portrait(p){return pics[p.id]||GSphotos[p.id]}
 // Warm the portrait cache before kick-off so a player switch doesn't show an empty badge.
@@ -59,14 +69,14 @@ function badgePhoto(p,[x,y,width]){
 const taleFace=t=>'<img class="headshot" src="'+talePhoto(t)+'" alt="" style="--left:50%;--width:100%;--up:0%">'
 function updatePanel(a){
  if(a.tale){
-  $('control').innerHTML='<div class="badge">'+taleFace(a.tale)+'</div><div><strong><b>'+a.no+'</b>'+a.name+'</strong><div class="under">'+positions[a.slot]+' · '+match.rival.name.toUpperCase()+'</div></div>'
+  $('control').innerHTML='<div class="badge">'+taleFace(a.tale)+'</div><div><strong><b>'+a.no+'</b>'+a.name+'</strong><div class="under">'+a.post.pos+' · '+match.rival.name.toUpperCase()+'</div></div>'
   return
  }
  const p=def[a.id],weiss=p.id===13
  // Crop the original club portrait around the face, including off-centre profiles.
  const crop=badgeCrops[p.id]
  const icon=crop&&!pics[p.id]?badgePhoto(p,crop):face(p)
- $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+positions[a.slot]+' · '+label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD</div></div>'}
+ $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+a.post.pos+' · '+label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD</div></div>'}
 function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" style="--left:'+(p.id===26?'54':'50')+'%;--width:'+(p.id===26?210:p.id===30?132:142)+'%;--up:'+(p.id===30?-14:p.id===6?-7:p.id===19?-12:p.id===14?-6:p.id===11?-8:-2)+'%">'}
 
 const levels={.84:'Détente',1:'Standard',1.16:'Intense'}
@@ -82,7 +92,9 @@ function fx(type,msg,cue=type==='goal'?goalCue(match):0){
  if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'">'+msg;ttl=goal?(match.delay||goalDelay):1.65}
  stadium.effect(type)
  if(!opts.sound)return
- if(type==='goal'&&cue)anthem.play(sound,cue)
+ if(type==='added')return
+ if(type==='skill')beep(150,70,.09,.1)
+ else if(type==='goal'&&cue)anthem.play(sound,cue)
  else if(type==='post')beep(620,410,.32,.2)
  else if(type==='shot'||type==='pass'||type==='tackle')beep(198,48,.14,type==='shot'?.32:.18)
  else {beep(3090,2770,.33,.032);beep(3160,2850,.35,.024)}
@@ -122,7 +134,7 @@ function profile(id){
  let left='<div class="listHead"><select aria-label="Trier les joueurs" id="sort">'+options.map(([k,v])=>'<option value="'+k+'" '+(k===orderMode?'selected':'')+'>'+v+'</option>').join('')+'</select><select aria-label="Filtrer par poste" id="filter">'+[['','Tous'],['GB','GB'],['DEF','Déf.'],['MIL','Mil.'],['ATT','Att.']].map(([k,v])=>'<option value="'+k+'" '+(k===filter?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="players">'+ordered.map(row).join('')+'</div>'
  const metrics=[['Sur la feuille',p.sheets],['Titularisations',p.starts],['Buts',p.goals],['Passes décisives',p.assists],['Clean sheets',p.clean],['Homme du match',p.mvp]]
  let mast='<div class="mast"><img src="'+portrait(p)+'" alt="'+p.full+'"><div class="bio"><small>'+roleName[p.role]+(id===COACH?' &nbsp; · &nbsp; Coach':'')+'</small><h2>'+p.full+'</h2><div class="number">N° '+num(p)+' &nbsp; · &nbsp; '+p.role+'</div></div></div>'
- let card='<div class="studioMast">'+mast+'<button id="view3d">Voir en 3D ↗</button></div>'+'<div class="slot"><span>Jeu &nbsp; · &nbsp; N° '+num(p)+' &nbsp; · &nbsp; '+(index<11?'Titulaire '+positions[index]:id===COACH?'Coach au bord du terrain':'Sur le banc')+'</span><button id="choose">'+(sel>=0&&sel!==index?'Permuter':index<11?'Changer de poste':'Placer dans le onze')+'</button></div>'
+ let card='<div class="studioMast">'+mast+'<button id="view3d">Voir en 3D ↗</button></div>'+'<div class="slot"><span>Jeu &nbsp; · &nbsp; N° '+num(p)+' &nbsp; · &nbsp; '+(index<11?'Titulaire '+spotsOf(tactic.formation)[index].pos:id===COACH?'Coach au bord du terrain':'Sur le banc')+'</span><button id="choose">'+(sel>=0&&sel!==index?'Permuter':index<11?'Changer de poste':'Placer dans le onze')+'</button></div>'
  card+='<div class="metrics">'+metrics.map(([l,v])=>'<div><strong>'+v+'</strong><br>'+l+'</div>').join('')+'</div>'
  card+='<p class="mini">Cartons jaunes &nbsp; '+p.cards.split('/')[0]+' &nbsp; · &nbsp; Cartons rouges &nbsp; '+p.cards.split('/')[1]+'</p>'
  let note='Les matchs simulés ne modifient pas les statistiques de saison.'
@@ -157,26 +169,95 @@ function showStudio(id){
  bind('prev',()=>changePlayer(-1));bind('next',()=>changePlayer(1))
  showPlayer($('model'),player,def)
 }
+// `prep` is set when a match comes next.
+let prep=null,base=null
+const squadSide=()=>!prep?.side
+// A player sent off in the cup misses the next round.
+const banned=p=>!!prep?.bans?.includes(p.id)
+function enforceBans(){
+ if(!prep?.bans?.length)return
+ const names=[]
+ for(let i=0;i<11;i++)if(banned(roster[i])){
+  const free=roster.map((p,j)=>j).slice(11).filter(j=>!banned(roster[j]))
+  const j=free.find(j=>roster[j].role===roster[i].role)??free.find(j=>groupOf(roster[j])===groupOf(roster[i]))??free[0]
+  names.push(roster[i].name+' est suspendu. '+roster[j].name+' prend sa place.')
+  ;[roster[i],roster[j]]=[roster[j],roster[i]];sel=-1;base=null
+ }
+ if(names.length)prep.banNote=names.join(' ')
+}
+const shapeOf=()=>squadSide()?tactic.formation:reds.formation
+const starters=()=>squadSide()?roster.slice(0,11).map(p=>p.id):reds.cast
+function setStarters(ids){
+ if(!squadSide()){reds.cast=[...ids];return}
+ const old=roster.slice(0,11)
+ roster.splice(0,11,...ids.map(id=>old.find(p=>p.id===id)))
+}
+function lineupChanged(){
+ save();prep?.changed?.()
+ if(match&&!online.playing){match.shape(0,tactic.formation);match.lineup();lastPlayer=-1}
+}
+// Browsing formations always starts from the last eleven chosen by hand, so
+// coming back to a formation brings back the same places.
+function setFormation(key){
+ base??={formation:shapeOf(),ids:starters().slice()}
+ setStarters(refit(base.formation,key).map(slot=>base.ids[slot]))
+ if(squadSide())tactic.formation=key;else reds.formation=key
+ sel=-1;lineupChanged()
+}
 function swap(i){
  if(sel<0)sel=i
- else{[roster[i],roster[sel]]=[roster[sel],roster[i]];sel=-1;save();match?.lineup()}
+ else if(sel===i)sel=-1
+ else{
+  const list=squadSide()?roster:reds.cast
+  ;[list[i],list[sel]]=[list[sel],list[i]];sel=-1;base=null;lineupChanged()
+ }
+}
+function prepare(next){prep=next;enforceBans();sel=-1;base=null;board=true;filter='';showRoster()}
+// Before a solo or cup match. The last choice is kept, so one press starts.
+function beforeMatch(inCup=false){
+ prepare({side:0,bans:inCup?cup.bans:[],title:inCup?'Coupe &nbsp; / &nbsp; '+rounds[cup.round].name+' contre '+rivals[rounds[cup.round].rival].name:'Avant le match',cta:'Coup d’envoi',
+  go:()=>play(false,null,null,inCup),back:inCup?showCup:home})
+}
+function dots(key){
+ return '<svg viewBox="0 0 40 44" aria-hidden="true">'+spotsOf(key).map(({board:[x,y]})=>'<circle cx="'+(3+x*.34)+'" cy="'+(1+y*.43)+'" r="2.5"/>').join('')+'</svg>'
 }
 function showRoster(){
- if(state==='roster'){tabScroll=$('reserve').scrollTop;scrollTop=$('modal').scrollTop}
+ enforceBans()
+ if(state==='roster'){tabScroll=$('reserve')?.scrollTop||0;scrollTop=$('modal').scrollTop}
  if(!['roster','profile'].includes(state)){tabScroll=0;scrollTop=0}
- const fieldXY=[[50,90],[13,71],[37,71],[63,71],[87,71],[33,52],[67,52],[14,32],[50,32],[86,32],[50,11]]
+ const ours=squadSide(),key=shapeOf(),spots=spotsOf(key),focus=document.activeElement?.dataset
  function row(p,i){
- return '<div class="poolrow '+(sel===i?'chosen':'')+'"><button class="inspect" aria-label="Fiche de '+p.full+'" data-profile="'+i+'">'+avatar(p)+'</button><button class="select" data-s="'+i+'"><div><strong>'+p.full+'</strong><small>'+(positions[i]||p.role)+' · '+statsLabel(p)+'</small></div><b>'+num(p)+'</b></button>'+(board?'<button title="Fiche de saison" data-profile="'+i+'">›</button>':'<input aria-label="Numéro de '+p.name+'" maxlength="2" inputmode="numeric" value="'+p.no+'" data-n="'+i+'"><button data-photo="'+i+'" title="Personnaliser la photo">+</button>')+'</div>'
+ return '<div class="poolrow '+(sel===i?'chosen':'')+'"><button class="inspect" aria-label="Fiche de '+p.full+'" data-profile="'+i+'">'+avatar(p)+'</button><button class="select" data-s="'+i+'"><div><strong>'+p.full+'</strong><small>'+(banned(p)?'Suspendu':(spots[i]?.pos||p.role)+' · '+statsLabel(p))+'</small></div><b>'+num(p)+'</b></button>'+(board?'<button title="Fiche de saison" data-profile="'+i+'">›</button>':'<input aria-label="Numéro de '+p.name+'" maxlength="2" inputmode="numeric" value="'+p.no+'" data-n="'+i+'"><button data-photo="'+i+'" title="Personnaliser la photo">+</button>')+'</div>'
  }
- let rows=roster.map(row)
- let field='<div class="formation"><svg viewBox="0 0 400 440" preserveAspectRatio="none"><g fill="none" stroke="white" opacity=".5" stroke-width="1.4"><path d="M1 1H399V439H1ZM1 220H399M95 1V72H305V1M95 439V368H305V439M152 1V27H248V1M152 439V413H248V439"/><circle cx="200" cy="220" r="48"/></g></svg>'+roster.slice(0,11).map((p,i)=>'<button class="guy '+(sel===i?'on':'')+'" title="'+p.full+' · '+positions[i]+'" style="left:'+fieldXY[i][0]+'%;top:'+fieldXY[i][1]+'%" data-s="'+i+'">'+avatar(p)+'<span>'+p.name+'</span></button>').join('')+'</div>'
- const curr=roster[sel]
- let prompt=curr?curr.full+' · Sélectionne le joueur à échanger.':'Sélectionne deux noms pour les permuter. Ouvre une fiche avec le portrait de la liste.'
- modal('<div class="bar"><div><small>4-2-3-1 &nbsp; / &nbsp; 32 joueurs</small><h2>Effectif</h2></div><button id="back">Terminé</button></div><div class="toolbar"><button id="toggle">'+(board?'Numéros et photos':'Voir le 4-2-3-1')+'</button><button id="openCard">Fiche '+(curr?'· '+curr.name:'de saison')+'</button><button id="reset">Compo initiale</button></div><p id="prompt">'+prompt+'</p><div class="rostergrid"><div>'+(board?field:'<div class="pool">'+rows.slice(0,11).join('')+'</div>')+'</div><div><small>Réserve &nbsp; / &nbsp; 21 joueurs</small><div class="pool" id="reserve">'+rows.slice(11).join('')+'</div></div></div><p class="mini">'+(board?'Les postes du onze correspondent à la composition. Les fiches indiquent le poste habituel et les chiffres de la saison.':'Numéros provisoires en jaune. Tous les numéros sont modifiables. Le bouton + remplace le portrait sur cet appareil.')+'</p><input type="file" id="photo" accept="image/*" hidden>','roster')
- $('reserve').scrollTop=tabScroll;$('modal').scrollTop=scrollTop
+ const people=ours?roster.slice(0,11).map(p=>({name:p.name,full:p.full,face:avatar(p)})):reds.cast.map(n=>({name:tales[n].short||tales[n].name,full:tales[n].name,face:'<div class="avatar">'+taleFace(tales[n])+'</div>'}))
+ let field='<div class="formation"><svg viewBox="0 0 400 440" preserveAspectRatio="none"><g fill="none" stroke="white" opacity=".5" stroke-width="1.4"><path d="M1 1H399V439H1ZM1 220H399M95 1V72H305V1M95 439V368H305V439M152 1V27H248V1M152 439V413H248V439"/><circle cx="200" cy="220" r="48"/></g></svg>'+people.map((p,i)=>'<button class="guy '+(sel===i?'on':'')+'" aria-pressed="'+(sel===i)+'" aria-label="'+p.full+', '+spots[i].pos+'" style="left:'+spots[i].board[0]+'%;top:'+spots[i].board[1]+'%" data-s="'+i+'">'+p.face+'<em>'+spots[i].pos+'</em><span>'+p.name+'</span></button>').join('')+'</div>'
+ const curr=sel<0?null:ours?roster[sel]:tales[reds.cast[sel]]
+ const prompt=prep?.banNote&&!curr?prep.banNote:curr?(curr.full||curr.name)+' · '+(ours?'Touche le joueur à échanger, sur le terrain ou en réserve.':'Touche le joueur à échanger.'):
+  ours?'Touche deux joueurs pour les échanger, titulaires ou en réserve.':'Touche deux personnages pour échanger leurs places.'
+ const chips='<div class="shapes" role="group" aria-label="Formation">'+Object.keys(formations).map(k=>'<button data-shape="'+k+'" aria-pressed="'+(k===key)+'">'+dots(k)+k+'</button>').join('')+'</div><div class="shapeNote"><p>'+formations[key].note+'</p>'+(prep?'<button id="reset">Compo initiale</button>':'')+'</div>'
+ const tools=ours&&!prep?'<div class="toolbar"><button id="toggle">'+(board?'Numéros et photos':'Voir le terrain')+'</button><button id="openCard">Fiche '+(curr?'· '+curr.name:'de saison')+'</button><button id="reset">Compo initiale</button></div>':''
+ const rows=ours?roster.map(row):[]
+ const pool=ours?'<div><small>Réserve &nbsp; / &nbsp; 21 joueurs</small><div class="pool" id="reserve">'+rows.slice(11).join('')+'</div></div>':''
+ const note=prep?'':'<p class="mini">'+(board?'Les postes du onze correspondent à la composition. Les fiches indiquent le poste habituel et les chiffres de la saison.':'Numéros provisoires en jaune. Tous les numéros sont modifiables. Le bouton + remplace le portrait sur cet appareil.')+'</p>'
+ modal('<div class="bar"><div><small>'+(prep?prep.title:key+' &nbsp; / &nbsp; 32 joueurs')+'</small><h2>'+(prep?'Compo':'Effectif')+'</h2></div><div class="barButtons"><button id="back">'+(prep?'Retour':'Terminé')+'</button>'+(prep?'<button id="contTop" class="go">'+prep.cta+'</button>':'')+'</div></div>'+chips+tools+'<p id="prompt" role="status">'+prompt+'</p><div class="rostergrid '+(ours?'':'alone')+'"><div>'+(board||!ours?field:'<div class="pool">'+rows.slice(0,11).join('')+'</div>')+'</div>'+pool+'</div>'+note+(prep?'<div class="actions"><button id="cont" class="go">'+prep.cta+' <i>→</i></button></div>':'')+'<input type="file" id="photo" accept="image/*" hidden>','roster')
+ if(ours)$('reserve').scrollTop=tabScroll
+ $('modal').scrollTop=scrollTop
+ const strip=document.querySelector('.shapes'),chip=strip.querySelector('[aria-pressed=true]')
+ strip.scrollLeft=chip.offsetLeft-(strip.clientWidth-chip.offsetWidth)/2
+ // Each change redraws the screen. Keyboard focus stays on the same item.
+ const again=focus?.s!==undefined?'.rostergrid [data-s="'+focus.s+'"]':focus?.shape?'[data-shape="'+focus.shape+'"]':prep?'#cont':''
+ if(again)document.querySelector(again)?.focus({preventScroll:true})
  let open=i=>{tabScroll=$('reserve').scrollTop;scrollTop=$('modal').scrollTop;fromCard='roster';filter='';profile(roster[i].id)}
- bind('back',restore);bind('toggle',()=>{board=!board;showRoster()});bind('openCard',()=>open(sel>=0?sel:10))
- bind('reset',()=>{roster.splice(0,roster.length,...structuredClone(def));sel=-1;save();match?.lineup();showRoster()})
+ bind('back',prep?prep.back:restore)
+ $('modal').classList.toggle('prep',!!prep)
+ if(prep){bind('cont',prep.go);bind('contTop',prep.go)}
+ if($('toggle'))bind('toggle',()=>{board=!board;showRoster()})
+ if($('openCard'))bind('openCard',()=>open(sel>=0?sel:10))
+ bind('reset',()=>{
+  if(ours){roster.splice(0,roster.length,...structuredClone(def));tactic.formation=standard}else reds=readTactic()
+  sel=-1;base=null;lineupChanged();showRoster()
+ })
+ document.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>{setFormation(b.dataset.shape);showRoster()})
  document.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>open(+b.dataset.profile))
  document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{swap(+b.dataset.s);showRoster()})
  document.querySelectorAll('[data-n]').forEach(el=>{const p=roster[+el.dataset.n];if(!known(p))el.className='temp';el.onchange=()=>{let no=+el.value
@@ -191,24 +272,27 @@ function showRoster(){
 function fullTime(){
  const score=finalScore(match),[a,b]=score.goals,draw=!score.pens&&a===b
  const wasCup=cupMatch,round=cup.round
- let note='',next='Rejouer',go=()=>play(!!match.pk&&!match.regular)
+ let note='',next='Rejouer',go=match.pk&&!match.regular?()=>play(true):()=>beforeMatch()
  if(wasCup){
   if(draw){note='Match nul. La place se joue aux tirs au but.';next='Tirs au but';go=shootout}
   else{
    if(!match.recorded){
-    match.recorded=advance(cup,score);match.round=round
+    match.recorded=advance(cup,score,matchFacts(match));match.round=round
     cup=match.recorded.cup;saveCup()
    }
    const {state}=match.recorded
    note={out:'Éliminé en '+rounds[match.round].name.toLowerCase()+'. La coupe recommence au premier tour.',
     through:'Qualifié ! Prochain tour : '+rounds[cup.round].name.toLowerCase()+' contre '+rivals[rounds[cup.round].rival].name+'.',
     champion:'Sanserif FC remporte la coupe !'}[state]
-   next=state==='through'?'Tour suivant':'Voir la coupe';go=state==='through'?()=>play(false,null,null,true):showCup
+   if(state==='through'&&cup.bans.length)note+=' '+cup.bans.map(id=>def[id].name).join(', ')+(cup.bans.length>1?' seront suspendus.':' sera suspendu.')
+   if(state==='champion')note+=scorerLine(match.recorded.scorers,' Meilleur buteur : ')
+   next=state==='through'?'Tour suivant':'Voir la coupe';go=state==='through'?()=>beforeMatch(true):showCup
   }
  }
  const verdict=draw?'Match nul':(score.pens?score.pens[0]>score.pens[1]:a>b)?'Victoire !':'Défaite'
  const star=best(match),man=star&&def[star.id]
  let html='<small>'+(wasCup?'Coupe &nbsp; / &nbsp; '+rounds[match.round??round].name:'Fin du match')+'</small><h2 class="verdict">'+verdict+'</h2>'+
+  (match.recorded?.state==='champion'?trophy:'')+
   '<div class="final"><span>Sanserif FC</span><b>'+score.goals.join(' − ')+'</b><span>'+match.rival.name+'</span></div>'+
   (score.pens?'<p class="pens">Tirs au but : '+score.pens.join(' − ')+'</p>':'')+(note?'<p class="note">'+note+'</p>':'')
  if(man)html+='<div class="star">'+avatar(man)+'<div><small>Homme du match</small><strong>'+man.full+'</strong><span>'+star.text+'</span></div></div>'
@@ -221,7 +305,7 @@ function statLines(){
  const [a,b]=match.stats,total=a.time+b.time,pos=total?Math.round(a.time*100/total):50
  if(match.pk&&!match.regular)return ''
  const taken=i=>match.pk?match.pk.scores[i].length:0
- return [[pos+' %','Possession',100-pos+' %'],[a.shots-taken(0),'Tirs',b.shots-taken(1)],[a.passes+'/'+a.tries,'Passes réussies',b.passes+'/'+b.tries],[a.steals,'Ballons gagnés au duel',b.steals]]
+ return [[pos+' %','Possession',100-pos+' %'],[a.shots-taken(0),'Tirs',b.shots-taken(1)],[a.passes+'/'+a.tries,'Passes réussies',b.passes+'/'+b.tries],[a.steals,'Ballons gagnés au duel',b.steals],[match.fouls[0],'Fautes',match.fouls[1]]]
   .map(([u,t,v])=>'<div class="line"><b>'+u+'</b><span>'+t+'</span><b>'+v+'</b></div>').join('')
 }
 function goalLines(){
@@ -231,16 +315,26 @@ const talkLabel=()=>'Commentaires : '+(opts.voice?'oui':'non')
 function shootout(){
  unlock();setupPK(match);duelLayout();$('home').hidden=true;$('hud').hidden=false;ttl=0;goal=false;resume();stadium.begin(match);paint(2)
 }
+const trophy='<div class="trophy" aria-hidden="true"><svg viewBox="0 0 120 120"><g fill="none" stroke="#f2c14e" stroke-width="7"><path d="M34 26H16c0 24 8 34 24 36M86 26h18c0 24-8 34-24 36"/></g><path fill="#f7d774" d="M32 14h56v28c0 22-12 34-28 34S32 64 32 42Z"/><path fill="#fff3c0" d="M40 20h8v24c0 10 3 17 8 22-10-3-16-12-16-26Z"/><path fill="#e0a92f" d="M54 74h12v16H54ZM40 90h40v8H40Z"/><path fill="#8a5a1c" d="M34 98h52v10H34Z"/></svg>'+Array.from({length:22},(_,i)=>'<i style="left:'+(i*37%100)+'%;animation-delay:'+(i*13%20)/10+'s;background:'+['#f7d774','#97d7ff','#fff','#1b4567'][i%4]+'"></i>').join('')+'</div>'
+function scorerLine(scorers,before=''){
+ const list=topScorers({scorers}).slice(0,before?1:3)
+ return list.length?before+list.map(({id,goals})=>def[id].name+' ('+label(goals,'but','buts')+')').join(' · ')+(before?'.':''):''
+}
 function showCup(){
  before='home';if(match)home()
+ prep=null
  const row=(r,i)=>{
-  const done=cup.results[i],now=i===cup.round
-  return '<div class="round '+(now?'now':done?'done':'')+'"><i style="background:#'+rivals[r.rival].shirt.toString(16).padStart(6,'0')+'"></i><div><small>'+r.name+'</small><strong>'+rivals[r.rival].name+'</strong></div><b>'+(done?scoreText(done):now?'À jouer':'—')+'</b></div>'
+  const done=cup.results[i],now=i===cup.round,rival=rivals[r.rival],star=tales.find(t=>t.key===rival.star)
+  const about=now?'<div class="scout"><p>'+rival.formation+' · '+rival.style+'</p><div><div class="avatar">'+taleFace(star)+'</div><p><small>La star</small><strong>'+star.name+'</strong>'+rival.starNote+'</p></div></div>':''
+  const others=otherResults(cup).filter(o=>o.round===i).map(o=>o.text).join(' &nbsp; · &nbsp; ')
+  return '<div class="round '+(now?'now':done?'done':'')+'"><i style="background:#'+rivals[r.rival].shirt.toString(16).padStart(6,'0')+'"></i><div><small>'+r.name+'</small><strong>'+rivals[r.rival].name+'</strong></div><b>'+(done?scoreText(done):now?'À jouer':'—')+'</b>'+about+(others?'<p class="others">'+others+'</p>':'')+'</div>'
  }
  modal('<div class="bar"><div><small>Trois tours &nbsp; / &nbsp; Match nul : tirs au but</small><h2>Coupe</h2></div><button id="back">Retour</button></div>'+rounds.map(row).join('')+
+  (topScorers(cup).length?'<p class="mini">Buteurs de Sanserif : '+scorerLine(cup.scorers)+'</p>':'')+
+  (cup.bans.length?'<p class="mini">Suspendu pour ce match : '+cup.bans.map(id=>def[id].name).join(', ')+'</p>':'')+
   '<p class="mini">La difficulté monte à chaque tour, à partir de celle de tes réglages. Une défaite et la coupe recommence.'+(cup.titles?' &nbsp; ★ '+label(cup.titles,'coupe gagnée','coupes gagnées'):'')+'</p>'+
   '<div class="actions"><button id="cont" class="go">Jouer : '+rounds[cup.round].name.toLowerCase()+' <i>→</i></button></div>','cup')
- bind('back',home);bind('cont',()=>play(false,null,null,true))
+ bind('back',home);bind('cont',()=>beforeMatch(true))
 }
 function pause(){if(online.playing){online.halt();return}hush()
  if(!match)return
@@ -256,7 +350,7 @@ function pause(){if(online.playing){online.halt();return}hush()
  if(match.interval)msg+='<p class="ends">Changement de côté &nbsp; · &nbsp; ← Sanserif FC &nbsp; &nbsp; '+match.rival.name+' →</p>'
  msg+=goalLines()
  modal(msg+'<div class="actions"><button id="cont" class="go">'+(match.interval?'Deuxième mi-temps':'Reprendre')+'</button>'+(match.pk?'':'<button id="sub">Effectif</button><button id="look">Fiches 26–27</button><button id="help">Commandes</button>')+'<button id="talk">'+talkLabel()+'</button><button id="quit">Accueil</button></div>','pause')
- if(!match.pk){bind('look',()=>{fromCard='pause';profile(match.active.id)});bind('sub',()=>{sel=-1;showRoster()});bind('help',guide)}
+ if(!match.pk){bind('look',()=>{fromCard='pause';profile(match.active.id)});bind('sub',()=>{prep=null;base=null;sel=-1;showRoster()});bind('help',guide)}
  bind('talk',()=>{opts.voice=+!opts.voice;save();if(!opts.voice)stadium.mute();$('talk').textContent=talkLabel()})
  bind('quit',home);bind('cont',()=>{if(match.interval){match.second();fx('start',opts.zoom===2?'2ᵉ mi-temps · Changement de côté · Attaque ↑':'2ᵉ mi-temps · Sanserif attaque vers la gauche ←')}resume()})
 }
@@ -271,12 +365,14 @@ function duelLayout(){
  $('kicklog').hidden=!match.pk
  if(match.pk)$('netRole').hidden=true
 }
-function play(pk=false,teams=null,config=null,inCup=false){
- cupMatch=inCup;replay.clear()
+function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
+ prep=null;cupMatch=inCup;replay.clear()
  try{sound??=new AudioContext();sound.resume().catch(()=>{})}catch{}
  const selection=config?config.ids.map(([id,no])=>({...def[id],no})):roster
- const settings=config?{...opts,weather:config.weather,seconds:config.seconds}:opts
- match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,inCup?cupSettings(cup,opts):opts,fx)
+ // Online, the host sends both formations with the kick-off.
+ const tactics=config?config.tactics:[{...tactic},rivalTactic]
+ const settings=config?{...opts,weather:config.weather,seconds:config.seconds,tactics}:{...opts,tactics}
+ match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,inCup?cupSettings(cup,settings):settings,fx)
  $('rival').textContent=match.rival.short
  if(config)match.celebrations=config.celebrations
  if(teams)match.active=match.humans[online.room.seat].p
@@ -291,9 +387,9 @@ function play(pk=false,teams=null,config=null,inCup=false){
  paint(2);beep(1990,1640,.35,.035)
 }
 const meter=gauge($('power'))
-function resetKeys(){meter.cancel();keys.clear();letGo()}
+function resetKeys(){meter.cancel();keys.clear();letGo();touch.clear();ball=null}
 const down=(...ks)=>ks.some(k=>keys.has(k))
-let axes=[0,0],was=[],controller=false,playstation=false
+let axes=[0,0],was=[],flicked=false,controller=false,playstation=false
  for(let el of document.querySelectorAll('#aim button')){
   const key='target'+el.dataset.dir+el.dataset.high
   el.onpointerdown=e=>{
@@ -309,22 +405,50 @@ let axes=[0,0],was=[],controller=false,playstation=false
  }
  function pollPad(){
  const pad=readPad(),on=pad.pressed
- axes=pad.axes;controller=!!pad.id;playstation=pad.ps
- for(let [i,key] of [[0,'Space'],[1,'KeyX'],[2,'KeyV'],[3,'KeyC'],[7,'ShiftRight'],[9,'Escape'],[5,'KeyF']]){
+ axes=pad.axes
+ const push=Math.hypot(...pad.flick)
+ if(push>.62&&!flicked){flicked=true;if(state==='game')dribble(world(...pad.flick))}
+ else if(push<.35)flicked=false
+ controller=!!pad.id;playstation=pad.ps
+ for(let [i,key] of [[0,'Space'],[1,'KeyX'],[2,'KeyV'],[3,'KeyC'],[7,'ShiftRight'],[9,'Escape'],[8,'KeyF'],[4,'KeyE'],[5,'KeyR'],[6,'KeyG'],[11,'Skill']]){
  if(on(i)&&!was[i]){
  if(key==='Escape'){if(state==='netpause'&&online.host)online.continueGame();else if(state==='game')pause();else if(state==='pause'&&!match.over&&!match.interval)resume()}
  else if(state==='game')hit(key)
- else if(i===0&&state==='home')play()
+ else if(i===0&&state==='home')$('play').click()
  else if(i===0&&state==='netpause'&&online.host)online.continueGame()
  else if(i===0&&state==='online'&&$('startNet')&&!$('startNet').disabled)$('startNet').click()
- else if(i===0&&(state==='pause'||state==='cup'))$('cont').click()
+ else if(i===0&&(state==='pause'||state==='cup'||state==='roster'&&prep))$('cont').click()
  }else if(!on(i)&&was[i]){if(controller)release(key);else{keys.delete(key);meter.abort(key)}}
  was[i]=on(i)
  }
  }
  function move(){
- let x=+down('ArrowRight','KeyD')-down('ArrowLeft','KeyA')+joy[0]+axes[0],z=+down('ArrowDown','KeyS')-down('ArrowUp','KeyW')+joy[1]+axes[1],d=Math.hypot(x,z)||1
- let dir=match.dir(match.active.side);return opts.zoom===2&&!match?.pk?[-dir*z/d,dir*x/d]:[x/d,z/d]
+ let x=+down('ArrowRight','KeyD')-down('ArrowLeft','KeyA')+joy[0]+axes[0],z=+down('ArrowDown','KeyS')-down('ArrowUp','KeyW')+joy[1]+axes[1]
+ return world(x,z)
+}
+// Screen directions to pitch directions, for the camera in use.
+function world(x,z){
+ const d=Math.hypot(x,z)||1,dir=match.dir(match.active.side)
+ return (opts.zoom===2||match.free?.direct)&&!match.pk?[-dir*z/d,dir*x/d]:[x/d,z/d]
+}
+// R1 or R picks the first variation, L1 or E the second, both the third.
+const pads=()=>+down('KeyR')+2*down('KeyE')
+const chosen=key=>touch.mod(key)||pads()||latched
+let latched=0
+// The dribble button: a tap is a stepover, a direction picks the move, and
+// holding it shields the ball.
+const steps={ArrowRight:[1,0],KeyD:[1,0],ArrowLeft:[-1,0],KeyA:[-1,0],ArrowDown:[0,1],KeyS:[0,1],ArrowUp:[0,-1],KeyW:[0,-1]}
+let ball=null
+// When the finger or key moved, even if a slow frame handled it late.
+const stamp=()=>window.event?.timeStamp||performance.now()
+const carrying=()=>!!match&&!match.pk&&!match.throwIn&&!match.delay&&match.owner===match.active&&!!match.active.slot
+const shielding=()=>down('KeyG')&&(!carrying()||!!ball&&performance.now()-ball.at>230)
+const pressing=()=>shielding()?2:down('KeyC')?1:0
+function dribble(aim){
+ if(state!=='game'||!carrying())return
+ const close=down('KeyG')&&!!ball&&stamp()-ball.at>300
+ if(ball)ball.used=true
+ execute('Skill',.5,+close,aim)
 }
 function hit(k){
  if(replay.playing){replay.stop();return}
@@ -339,39 +463,57 @@ function hit(k){
   return
  }
  const label={Space:'Passe',KeyX:match.active.slot?'Frappe':'Relance',KeyC:'Profondeur',KeyV:'Lob'}[k]
+ if(!match.throwIn){
+  if(k==='KeyG'){ball=carrying()?{at:stamp(),used:false}:null;return}
+  if(k==='Skill')return dribble([0,0])
+  if(steps[k]&&down('KeyG'))return dribble(world(...steps[k]))
+  // Shoot, then pass: a fake shot.
+  if(k==='Space'&&meter.key==='KeyX'&&match.active.slot){meter.cancel();return execute('Feint')}
+ }
  if(!label)return
  if(match.throwIn){
   if(match.active===match.owner&&!match.throwIn.target)meter.start(k,k==='Space'?'Touche':'Touche longue',match)
   return
  }
- if(match.owner===match.active)meter.start(k,label,match)
+ if(match.owner===match.active){latched=pads();meter.start(k,label,match)}
  else execute(k)
 }
-function execute(k,q){
- if(online.playing)online.send(k,move(),sprinting(),down('KeyC'),q)
- else match.action(k,move(),q)
+function execute(k,q,mod=0,aim=[0,0]){
+ if(online.playing)online.send(k,move(),sprinting(),pressing(),q,mod,aim)
+ else match.action(k,move(),q,mod,aim)
 }
 function release(key){
  keys.delete(key)
  if(state!=='game')return
+ if(key==='KeyG'){
+  const tap=ball&&!ball.used&&stamp()-ball.at<230
+  if(tap)dribble([0,0])
+  ball=null;return
+ }
+ const mod=match.pk||match.throwIn?0:chosen(key)
  const shot=meter.release(key,match)
  if(!shot)return
  if(match.pk)pick(match,...(shot.target||[Math.sign(move()[0]),move()[1]<-.3]),shot.q)
- else execute(key,shot.q)
+ else if(mod===4)execute('Feint')
+ else execute(key,shot.q,mod)
 }
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
- if(e.code==='Escape'){if(state==='studio')return $('back').click();if(state==='online')return online.leave();if(state==='netpause'){if(online.host)online.continueGame();return}if(state==='profile'){return backFromCard()}if(state==='game'){if(replay.playing)replay.stop();else pause()}else if(state==='pause'&&!match.interval&&!match.over)resume();else if(state!=='pause'&&state!=='home'){match?.lineup();close()}return}
+ if(e.code==='Escape'){if(state==='studio')return $('back').click();if(state==='online')return online.leave();if(state==='netpause'){if(online.host)online.continueGame();return}if(state==='profile'){return backFromCard()}if(state==='roster'&&prep)return prep.back();if(state==='game'){if(replay.playing)replay.stop();else pause()}else if(state==='pause'&&!match.interval&&!match.over)resume();else if(state!=='pause'&&state!=='home'){match?.lineup();close()}return}
  if(state==='game'){e.preventDefault();hit(e.code)}
 })
 window.addEventListener('keyup',e=>release(e.code))
 window.addEventListener('blur',()=>{resetKeys();if(state==='game'){if(online.playing)online.send(null,[0,0],false,false);else pause()}})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='game'){if(online.playing)online.halt();else pause()}})
-for(let b of document.querySelectorAll('[data-act]')){
- b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);hit(b.dataset.act)}
- b.onpointerup=()=>release(b.dataset.act)
- b.onlostpointercapture=b.onpointercancel=()=>{meter.abort(b.dataset.act);keys.delete(b.dataset.act)}
-}
+const touch=thumbs($('pad'),$('petals'),{
+ // The sprint button dribbles while you have the ball; the stick still sprints.
+ key:key=>key==='ShiftLeft'&&match&&carrying()?'KeyG':key,
+ // Variations exist only for the player on the ball.
+ slides:key=>key==='KeyG'?'skill':['Space','KeyX','KeyC','KeyV'].includes(key)&&carrying()&&(key==='KeyX'?'shot':'pass'),
+ name:(key,mod)=>mod===4?'Feinte':moveLabel(match,match.active,key,mod),
+ hit,release,skill:(x,z)=>dribble(world(x,z)),
+ abort:key=>{meter.abort(key);keys.delete(key);if(key==='KeyG')ball=null}
+})
 // The stick appears under the thumb, anywhere on the left of the screen.
 // Reaching its edge sprints, so the other thumb stays free to pass and shoot.
 const stick=$('stick'),zone=$('stickZone')
@@ -402,7 +544,7 @@ if(document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches){
  $('full').hidden=false
  $('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'});p?.catch?.(()=>{})}
 }
-bind('play',()=>play());bind('cup',showCup);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
+bind('play',()=>{before='home';beforeMatch()});bind('cup',showCup);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';prep=null;base=null;sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
 function flatView(){
  let cv=document.createElement('canvas'),c=cv.getContext('2d');$('field').replaceChildren(cv)
  function render(b,a,dt,zoom){
@@ -469,9 +611,8 @@ function paint(dt){
   if(pos){el.style.transform='translate('+pos[0]+'px,'+pos[1]+'px) translate(-50%,-100%)';el.textContent='J'+(i+1);el.style.background=h.side?'#a12035':'#1b4567'}
  })
  }
- if(lastPlayer!==a.id||lastNo!==a.no||lastPos!==a.slot){lastPlayer=a.id;lastNo=a.no;lastPos=a.slot;updatePanel(a)}
- let sec=Math.floor((m.half-1)*2700+2700*m.elapsed/m.opts.seconds)
- put('time',String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0'));put('tally',m.stats[0].goals+' − '+m.stats[1].goals)
+ if(lastPlayer!==a.id||lastNo!==a.no||lastPos!==a.post){lastPlayer=a.id;lastNo=a.no;lastPos=a.post;updatePanel(a)}
+ put('time',clockText(m));put('tally',m.stats[0].goals+' − '+m.stats[1].goals)
  if(m.pk){
  let d=m.pk,defending=d.turn%2===1
  ptr.hidden=true
@@ -481,25 +622,29 @@ function paint(dt){
  $('aim').hidden=d.stage!=='aim';$('aim').classList.toggle('defend',defending)
  $('notice').className=''
  return}
+ const act=m.owner===a&&a.skill?skills[a.skill.kind].name:a.shield?'Protection de balle':''
+ $('trick').hidden=!act;if(act)put('trick',act)
  let off=(m.owner||m.last)?.side!==a.side
  const taking=m.throwIn&&m.owner===a
  $('pad').classList.toggle('throwing',!!taking)
  const passKey=controller?(playstation?'✕':'A'):navigator.maxTouchPoints?'Courte':'Espace'
  const longKey=controller?(playstation?'□':'X'):navigator.maxTouchPoints?'Longue':'V'
  const throwHelp='Vise · Maintiens puis relâche<br>'+passKey+' &nbsp; Courte &nbsp; · &nbsp; '+longKey+' &nbsp; Longue'
- put('tips',taking?throwHelp:controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint')
- let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir','Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
- let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · '+(controller?(playstation?'✕':'A')+' pour passer':navigator.maxTouchPoints?'Maintiens Passe':'Maintiens Espace puis relâche'):'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.corner?'Corner · Maintiens '+(controller?playstation?'□':'X':navigator.maxTouchPoints?'Lob':'V')+' pour centrer, puis '+(controller?playstation?'○':'B':navigator.maxTouchPoints?'Tir':'X')+' pour reprendre':m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Attaque vers le haut   ↑':'Coup d’envoi '+(m.dir(0)>0?'→':'←')+'   ·   Maintiens puis relâche pour doser'):''
+ put('tips',taking?throwHelp:controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
+ let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir',m.owner===a&&a.slot?'Dribble':'Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
+ let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · '+(controller?(playstation?'✕':'A')+' pour passer':navigator.maxTouchPoints?'Maintiens Passe':'Maintiens Espace puis relâche'):'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.corner?'Corner · Maintiens '+(controller?playstation?'□':'X':navigator.maxTouchPoints?'Lob':'V')+' pour centrer, puis '+(controller?playstation?'○':'B':navigator.maxTouchPoints?'Tir':'X')+' pour reprendre':m.free?.direct?m.restartName+(a!==m.owner?' · '+(m.owner.side?m.rival.name.slice(4):'Sanserif'):' · Vise, maintiens '+(controller?playstation?'○':'B':navigator.maxTouchPoints?'Tir':'X')+' puis relâche'):m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Attaque vers le haut   ↑':'Coup d’envoi '+(m.dir(0)>0?'→':'←')+'   ·   Maintiens puis relâche pour doser'):''
  if(m.throwIn){
   const side=m.owner.side?m.rival.name.slice(4):'Sanserif'
   txt=taking?'Touche · Vise et relâche '+passKey+' ou '+longKey:'Touche · '+side+(a.side===m.owner.side?' · Démarque-toi':' · Marque un adversaire')
  }
  $('notice').className=goal&&ttl>0?'goal':'';put('notice',txt?'<span>'+txt+'</span>':'');mini()
 }
-const online=lobby({modal,home,play:(teams,config)=>play(false,teams,config),getMatch:()=>match,voice:unlock,
+const online=lobby({modal,home,play:(teams,config,rivalTactic)=>play(false,teams,config,false,rivalTactic),
+ tactic:side=>side?reds:tactic,
+ compose:(side,changed,done)=>prepare({side,title:side?'Les Rouges &nbsp; / &nbsp; En ligne':'Sanserif FC &nbsp; / &nbsp; En ligne',cta:'C’est prêt',changed,go:done,back:done}),getMatch:()=>match,voice:unlock,
  refresh:cont=>{if(cont)resume()},
  stop:()=>{stadium.tick(0);hush();paint(0);online.showPause()},
- progress:(kind,cue)=>fx(kind,({goal:'But !',throw:'Touche',restart:'Remise en jeu',post:'Sur le montant !',save:'Arrêt du gardien',clear:'Six mètres'})[kind],cue),
+ progress:(kind,cue)=>fx(kind,({goal:'But !',throw:'Touche',restart:'Remise en jeu',post:'Sur le montant !',save:'Arrêt du gardien',clear:'Six mètres',foul:['Faute !','Faute ! · Carton jaune','Faute ! · Carton rouge','Penalty !','Penalty ! · Carton jaune','Penalty ! · Carton rouge'][cue],added:'Temps additionnel : '+cue+' min'})[kind],cue),
  notify:msg=>{toast=msg;ttl=2.6;goal=false},
  clear:()=>{resetKeys();match?.humans?.forEach(h=>Object.assign(h,neutral()))}
 })
@@ -519,13 +664,22 @@ else if(location.hash==='#joueurs'||/^#visage-\d+$/.test(location.hash)){
 else if(location.hash==='#corps'){fromCard='home';before='home';showStudio(10);document.querySelector('[data-pose="4"]').click()}
 function tick(t){
  pollPad()
- if(state==='game'){meter.update(match);let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
+ if(state==='game'){meter.update(match);if(meter.key&&!match.pk&&!match.throwIn){const mod=chosen(meter.key);meter.rename(mod===4?'Feinte de frappe':moveLabel(match,match.active,meter.key,mod))}let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
  if(!online.playing&&!match.pk){
-  if(opts.replay&&replay.ready(match)){replay.start(match);stadium.replay();ttl=0;goal=false}
+  if(opts.replay&&replay.ready(match)){replay.start(match);if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
   if(replay.playing){stadium.tick(dt);paintReplay(dt);requestAnimationFrame(tick);return}
  }
- if(online.playing)online.tick(t,dt,move(),sprinting(),down('KeyC'))
- else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),sprinting(),down('KeyC'))
+ if(online.playing){
+  online.tick(t,dt,move(),sprinting(),pressing())
+  // The match itself never waits for a replay online.
+  if(replay.playing&&(state!=='game'||match.restart?.type!=='goal'))replay.stop()
+  if(opts.replay&&state==='game'){
+   if(replay.ready(match,true)){replay.start(match,true);if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
+   if(replay.playing){stadium.tick(dt);paintReplay(dt);requestAnimationFrame(tick);return}
+   replay.record(match,t/1000)
+  }
+ }
+ else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),sprinting(),pressing())
  if(opts.replay&&!online.playing&&!match.pk)replay.record(match)
  stadium.tick(dt);paint(dt);if(!online.playing&&(match.interval||match.over))pause()}
  requestAnimationFrame(tick)}

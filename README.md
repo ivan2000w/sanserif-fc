@@ -31,11 +31,29 @@ Relâche la touche sans direction pour servir le joueur qui fait l’appel corre
 
 Le gardien peut repousser une frappe puissante et le ballon peut toucher les montants. Au corner, le lob envoie un centre dans la surface. Appuie sur la touche de tir avant l’arrivée du ballon pour reprendre de la tête ou de volée.
 
-En solo, les buts de Sanserif sont revus au ralenti après la célébration. Une touche passe le ralenti, et **Réglages → Ralenti des buts** le désactive.
+Tous les buts sont revus au ralenti, derrière la frappe puis, pour ceux de Sanserif, derrière le filet. En ligne, le ralenti passe pendant la fin de la célébration, sans retarder le match. Une touche passe le ralenti, et **Réglages → Ralenti des buts** le désactive.
+
+Chaque adversaire de la coupe a sa formation, sa météo, son style et une star qui joue au-dessus de son niveau. L’écran **Coupe** les présente, avec les autres résultats et les buteurs. Un joueur expulsé manque le tour suivant. Tout est réglé dans `src/cup.js`.
+
+## Fautes, cartons et temps additionnel
+
+Un tacle par derrière est souvent sifflé, un tacle glissé presque toujours. Le coup franc à portée de but se joue derrière le ballon, face au mur. Une faute dans la surface donne un penalty. Deux cartons jaunes font un rouge, et l’équipe finit à dix. Il n’y a pas de hors-jeu. Les règles sont dans `src/fouls.js`.
+
+Chaque mi-temps a une à quatre minutes de temps additionnel, selon les buts et les fautes. L’arbitre laisse finir une attaque dangereuse avant de siffler (`src/clock.js`).
+
+## Formation et composition
+
+Avant chaque match solo ou de coupe, l’écran **Compo** propose six formations : 4-2-3-1, 4-3-3, 4-4-2, 3-5-2, 3-4-3 et 5-3-2. Touche deux joueurs pour les échanger, sur le terrain ou avec la réserve. Les 32 joueurs peuvent jouer à tous les postes. Le choix reste enregistré, donc **Coup d’envoi** suffit pour rejouer. Pendant un match solo, **Pause → Effectif** permet aussi de changer de formation et de joueurs.
+
+En ligne, l’hôte compose Sanserif et le premier joueur rouge compose le onze des contes, dans le salon ou avant la revanche.
+
+La formation change les places sans ballon, les appels, les couvertures, les corners et l’engagement. Les réglages de chaque poste sont dans `src/formations.js`. L’IA joue en 4-2-3-1.
 
 ## Le onze des contes
 
 L’équipe adverse aligne toujours Papa Ours, Le Lièvre, La Tortue, Humpty Dumpty, Petit Cochon, Grand Méchant Loup, Pain d’Épice, Chat Botté, Prince Grenouille, Chantecler et Père Noël, en solo, en coupe et en ligne. Les noms et numéros sont dans `src/tales.js`, les têtes dans `src/taleHeads.js`.
+
+Contre l’ordinateur, chaque personnage a sa façon de jouer, décrite dans **Commandes** et réglée dans `src/character.js` : Le Lièvre court plus vite, Humpty Dumpty tombe quand il rate son tacle, Chat Botté dribble puis centre, Prince Grenouille lobe la défense. Si un ami dirige l’équipe adverse, tout le monde court à la même vitesse.
 
 ## Le coach et le banc
 
@@ -81,11 +99,20 @@ Avec le ballon, maintiens puis relâche pour doser. La puissance augmente jusqu�
 | Déplacement et visée | Flèches ou ZQSD / WASD | Stick gauche | Stick gauche |
 | Passe / changement | Espace | Croix | A |
 | Frappe / tacle | X | Rond | B |
-| Lob / tacle glissé | V | Carré | X |
+| Lob ou centre / tacle glissé | V | Carré | X |
 | Profondeur / pressing | C | Triangle | Y |
+| Version tendue ou enroulée | R en plus | R1 en plus | RB en plus |
+| Version lobée, piquée ou une-deux | E en plus | L1 en plus | LB en plus |
+| Frappe rasante | R + E + X | L1 + R1 + Rond | LB + RB + B |
+| Feinte de frappe | X puis Espace | Rond puis Croix | B puis A |
+| Passement de jambes | G | R3 | RS |
+| Autres dribbles | G + direction | Stick droit | Stick droit |
+| Protéger le ballon / contenir | G maintenu | L2 | LT |
 | Sprint | Maj | R2 | RT |
-| Caméra | F | R1 | RB |
+| Caméra | F | Create / Share | View |
 | Pause | Échap | Options | Menu |
+
+Les gestes sont décrits dans **Commandes**. Les variantes de passe et de tir sont dans `src/moves.js`, les dribbles dans `src/skills.js`. Sur mobile, garde un bouton enfoncé et glisse le pouce pour changer de geste. Le bouton **Dribble** remplace **Sprint** quand tu as le ballon.
 
 Connecte une manette compatible en USB ou en Bluetooth, ouvre **Commandes** et teste les boutons. Sur mobile, pose le pouce gauche n’importe où à gauche pour te déplacer, et pousse jusqu’au bord du cercle pour sprinter. Le jeu marche dans les deux sens, et le mode paysage montre plus de terrain. Sur iPhone, **Partager → Sur l’écran d’accueil** ouvre le jeu en plein écran. Le match solo et les tirs au but se jouent sans salon.
 

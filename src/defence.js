@@ -1,3 +1,6 @@
+import {trait,missed,wild} from './character.js'
+import {judge,enabled} from './fouls.js'
+import {protectedFrom} from './skills.js'
 // Distances are in metres. Only the match host assigns defensive runs.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -55,7 +58,7 @@ function choose(m,old){
   best=17
   for(const p of team){
    if(p===first||p===second||!available(m,p))continue
-   const cost=distance(p,outlet)+(p.slot<5&&dir*(p.x-outlet.x)>9?6:0)
+   const cost=distance(p,outlet)+(p.post.line===1&&dir*(p.x-outlet.x)>9?6:0)
    if(cost<best){best=cost;screen=p}
   }
  }
@@ -79,6 +82,12 @@ export function defend(m,p,dt){
  const b=m.b,o=m.owner
  const d=distance(p,b),burst=counter ? .37 : 0
  if(p===first){
+  // Left behind on a counter, a visitor may go to ground.
+  if(o&&p.tale&&wild(m)&&enabled(m)&&!p.card&&d>1.5&&d<3&&!p.block&&m.guard<=0&&(o.x-p.x)*dir>.9&&o.vx*dir>5&&Math.random()<dt*(trait(m,p).hunt?3.4:1.1)){
+   const dx=b.x+o.vx*.2-p.x,dz=b.z+o.vz*.2-p.z,l=Math.hypot(dx,dz)||1
+   Object.assign(p,{vx:dx*10.9/l,vz:dz*10.9/l,ang:Math.atan2(dx,dz),slide:.57,block:.84})
+   return true
+  }
   if(!o){
    // Lead a moving pass, but never chase its intended recipient blindly.
    const lead=clamp(d*.042,.035,.44)
@@ -116,23 +125,26 @@ export function defend(m,p,dt){
 // A standing challenge must reach the ball. Shielding with the body works,
 // and a mistimed challenge costs the defender a recovery step.
 export function challenge(m,p){
- const o=m.owner,b=m.b
+ const o=m.owner,b=m.b,{shield}=trait(m,o)
+ if(protectedFrom(m,p))return false
  if(!p.slot)return distance(o,p)<1.69
- if(controlled(m,p))return distance(o,p)<1.46
+ if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)-shield
  const d=distance(o,p),ball=distance(b,p)
- const level=pace(m,p.side)
+ const level=pace(m,p.side),reach=trait(m,p).tackle-shield
  if(p.challengeAt!==undefined){
   if(m.elapsed<p.challengeAt)return false
   delete p.challengeAt
-  if(d<1.8&&ball<1.13+.13*level&&ball<d+.18)return true
+  if(d<1.8+reach&&ball<1.13+.13*level+reach&&ball<d+.18)return !judge(m,p,o,'poke')
   p.block=.26
+  if(d<1.95)judge(m,p,o,'tackle')
+  missed(m,p)
   return false
  }
- if(d>2.12||ball>1.58||p.kick>.25)return false
+ if(d>2.12+reach||ball>1.58+reach||p.kick>.25)return false
  const facing=((b.x-p.x)*Math.sin(p.ang)+(b.z-p.z)*Math.cos(p.ang))/Math.max(.01,ball)
  if(facing<.14||ball>d+.18)return false
  p.kick=.88
- if(ball<.82&&d<1.45)return true
+ if(ball<.82&&d<1.45)return !judge(m,p,o,'poke')
  p.challengeAt=m.elapsed+.112-.029*level
  return false
 }
