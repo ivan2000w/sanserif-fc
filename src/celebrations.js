@@ -1,6 +1,14 @@
 // Keep existing save and multiplayer IDs. Retired IDs 2 and 4 stay unused.
-export const styles=new Map([[0,'L’avion'],[1,'Le double poing'],[3,'La danse'],[5,'La glissade']])
-const activeStyles=[0,1,3]
+export const styles=new Map([[0,'L’avion'],[1,'Le double poing'],[3,'La danse'],[5,'La glissade'],
+ [6,'Le salto'],[7,'Le robot'],[8,'Le bowling'],[9,'La pêche'],[10,'La chenille'],[11,'La galère'],[12,'Le berceau'],[13,'Le selfie'],[14,'Surprise']])
+// A different one for every goal. Everyone sees the same, because it follows
+// from what the match already knows.
+export const SURPRISE=14
+export const real=[...styles.keys()].filter(k=>k!==SURPRISE)
+export function styleFor(m,p){
+ const style=m.celebrations[p.id]
+ return style===SURPRISE?real[(p.id*5+m.stats[0].goals*7+m.stats[1].goals*3+m.half)%real.length]:style
+}
 export const KNEE_SLIDE=5
 // When the scorer drops to the grass, in seconds after the goal.
 export const kneesAt=.5
@@ -8,7 +16,8 @@ export const soloLead=.65
 export const goalDelay=6.45
 export const closeTime=2.6
 export const validStyle=id=>styles.has(id)
-export const defaultStyle=id=>[1,0,1,5,3,0,1,5,1,0,3][id]??activeStyles[id%activeStyles.length]
+// All of them are spread over the squad.
+export const defaultStyle=id=>real[(id*5+1)%real.length]
 export const choices=Array.from({length:32},(_,id)=>defaultStyle(id))
 try{
  const stored=JSON.parse(localStorage.getItem('sfc-goals')||'[]')
@@ -43,7 +52,8 @@ export function celebrate(m,style,t){
   arm=s=>[.55+.3*(1-punch),-.69+1.16*punch,-1.63+.24*punch,.14]
   break
  }
- case KNEE_SLIDE:arm=s=>[.3,0,-.3,.1];break
+ // The rest is drawn by acting.js.
+ default:arm=s=>[.3,0,-.3,.1]
  case 3:
   m.hip=.852+.044*cos(16*t);m.shift=.11*wave;m.bank=.17*wave;m.twist=.45*z
   m.gaze=-.26*z;m.headTilt=.14*sin(t*16)

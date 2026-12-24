@@ -1,4 +1,5 @@
-import {closeTime} from './celebrations.js'
+import {closeTime,choices,real,SURPRISE} from './celebrations.js'
+import {isParty,partyLoop} from './parties.js'
 import * as T from 'three'
 import {buildTeam} from './eleven.js'
 import {cadence} from './motion.js'
@@ -63,7 +64,9 @@ export function showPlayer(el,player,roster){
   p.vx=speed*Math.sin(p.ang);p.vz=speed*Math.cos(p.ang);p.phase+=dt*cadence(speed)
   cam.position.set(0,(full?1.09:1.64)*ht,(full?Math.max(action===3?5.18:4.02,2.46/cam.aspect):Math.max(.86,.89/cam.aspect))*ht)
   cam.lookAt(0,(full?(action===3?1.13:.93):1.635)*ht,0)
-  draw([p],null,dt,{x:Math.sin(p.ang),z:Math.cos(p.ang)},null,action===3?p:null,elapsed%closeTime)
+  // A surprise shows them all, one after the other.
+  const chosen=choices[player.id],style=chosen===SURPRISE?real[Math.floor(elapsed/partyLoop)%real.length]:chosen
+  draw([p],null,dt,{x:Math.sin(p.ang),z:Math.cos(p.ang)},null,action===3?p:null,elapsed%(isParty(style)||chosen===SURPRISE?partyLoop:closeTime),{[player.id]:style})
   ren.render(scene,cam)
  }
  requestAnimationFrame(frame)
