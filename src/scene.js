@@ -96,7 +96,7 @@ export function view(root,people,roster){
  const time=goal?(scorer?goalDelay:3.25)-m.delay:0,elapsed=time-soloLead
  const hero=elapsed>=0?scorer:null
  const group=scorer?goalGroup(people,scorer,time,m.celebrations[scorer.id]):null
- let pulse=pk?pk.net||0:time
+ let pulse=pk?pk.net||0:m.closing?0:time
  let contact=Math.min(1,pulse*9),wobble=pulse?Math.sin((pulse-.06)*14)*Math.exp(-pulse*3.2):0
  if(pulse||netActive)for(let [side,v] of nets){
  for(let i=0;i<v.count;i++){
@@ -106,7 +106,7 @@ export function view(root,people,roster){
  netActive=!!pulse
  const radius=(zoom===2||pk) ? .115 : .143
  orb.scale.setScalar(radius/.15)
- orb.position.set(b.x+(goal?Math.sign(b.x)*1.73*contact:0),Math.max(radius,b.y-(m.throwIn?0:.205-radius)-(goal?pulse*pulse*4:0)),b.z);orb.rotation.x+=dt*(m.owner?.vz||b.vz)*6.5;orb.rotation.z-=dt*(m.owner?.vx||b.vx)*6.5
+ orb.position.set(b.x+(goal&&!m.closing?Math.sign(b.x)*1.73*contact:0),Math.max(radius,b.y-(m.throwIn?0:.205-radius)-(goal?pulse*pulse*4:0)),b.z);orb.rotation.x+=dt*(m.owner?.vz||b.vz)*6.5;orb.rotation.z-=dt*(m.owner?.vx||b.vx)*6.5
  shadow.position.set(orb.position.x,.019,b.z);shadow.scale.setScalar(.71+Math.min(1,b.y)*.16)
  let land=m.travel?.land;target.visible=!!land&&!m.owner&&!m.delay&&b.vy> -11
  if(land){target.position.set(land.x,.025,land.z);target.scale.setScalar(1+b.y*.28)}
@@ -122,6 +122,9 @@ export function view(root,people,roster){
   cam.fov=narrow?38:34
   cam.position.set(cx+r*Math.sin(theta),1.21+1.43*wide-1.27*finish,cz+r*Math.cos(theta))
   cam.lookAt(cx,1.44-.49*wide+.37*finish,cz)
+ }else if(m.film){
+  const {at,to,fov}=m.film
+  cx=to[0];cz=to[2];cam.fov=fov;cam.position.set(...at);cam.lookAt(...to)
  }else if(m.free?.direct&&!m.owner?.kick&&m.free.p===m.owner){
   // From behind the kicker, over the wall and towards the goal.
   const f=m.free,l=Math.hypot(f.end*52.5-b.x,b.z)||1,ux=(f.end*52.5-b.x)/l,uz=-b.z/l,back=narrow?9.6:8
@@ -155,8 +158,8 @@ export function view(root,people,roster){
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
  bench(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
- lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot,m,goal);ren.render(scene,cam)
- render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot;render.free=!!m.free
+ lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing);ren.render(scene,cam)
+ render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot||!!m.film;render.free=!!m.free
  project.set(active.x,2.13,active.z).project(cam);if(project.z>1)project.y=5
  return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  }
