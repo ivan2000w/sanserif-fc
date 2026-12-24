@@ -16,7 +16,7 @@ import {formations,readTactic} from './formations.js'
 import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFree,guess,foulDelay} from './fouls.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP} from './acts.js'
-import {gait,meet,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction} from './feel.js'
+import {gait,meet,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -420,7 +420,7 @@ export class Match{
  for(let p of this.p){
  if(p===t.p&&(t.kind==='throw'||t.age<.45)||p.block>0)continue
  if(t.kind==='shot'&&t.p.side===p.side&&t.age<1.45)continue
- if(tooClose(t,p))continue
+ if(tooClose(t,p)||beaten(this,t,p))continue
  // A team-mate standing beside the passer lets the ball go by.
  if(t.kind==='pass'&&t.target&&t.target!==p&&p!==t.p&&t.p.side===p.side&&t.age<.22)continue
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
