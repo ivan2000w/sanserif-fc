@@ -52,6 +52,7 @@ seeded(()=>{
 
 // Corners: positions, delivery and a first-time finish, for each side and end.
 seeded(()=>{
+ const tried=[0,0]
  for(const half of [1,2])for(const side of [0,1])for(const flag of [-1,1]){
   let headed=0
   for(let n=0;n<12;n++){
@@ -75,8 +76,10 @@ seeded(()=>{
    assert(!m.corner||m.delay,'corner released')
    if(m.stats[side].shots>shots)headed++
   }
-  assert(headed>=2,[half,side,flag,headed].join())
+  tried[side]+=headed
  }
+ // Defended: a good number reach a head, and by no means all.
+ for(const n of tried)assert(n>=8&&n<=38,'corners of 48 that gave a shot '+tried)
 })
 // Guests see an online corner without any new packet fields.
 {

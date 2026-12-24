@@ -137,3 +137,9 @@ npm run build
 Vérifier le résultat dans `docs/`. Les changements de source et le dossier généré doivent être enregistrés ensemble sur la branche `main`. GitHub Pages publie `main/docs`. Les dépendances et leurs licences sont listées dans `docs/NOTICE.txt`.
 
 Les statistiques proviennent de Golden Squad pour la saison 2026–27. Les numéros suivis d’un astérisque sont provisoires. Les matchs joués ne modifient pas les chiffres de la saison.
+
+## Le jeu avec le ballon
+
+Les joueurs de l’ordinateur comparent plusieurs fois par seconde un tir, chaque passe et sept directions de course (`src/decide.js`). Un tir ou une passe forte peut rebondir sur une jambe (`src/deflect.js`). Le gardien sort devant un attaquant seul et ramasse les ballons derrière la défense (`src/keeper.js`) : un ballon piqué passe au-dessus de lui.
+
+Un ballon haut se dispute : les défenseurs vont au point de chute, le gardien sort sur les centres proches du but, et celui qui saute au bon moment gagne le duel (`src/aerial.js`). Un sprint vide le souffle en huit secondes environ, trottiner ou s’arrêter le rend (`src/wind.js`).

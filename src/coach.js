@@ -16,7 +16,8 @@ export const lessons=[
  {id:'tackle',when:s=>!s.ball&&s.close<3.2,key:'tackle',text:'pour tacler, quand tu es tout près',done:s=>s.tried.KeyX},
  {id:'switch',when:s=>!s.ball&&s.close>9,key:'change',text:'pour prendre le défenseur marqué d’un triangle blanc',done:s=>s.tried.Space},
  {id:'press',when:s=>!s.ball&&s.close>4,key:'press',text:'maintenu pour courir sur le porteur du ballon',done:s=>s.pressed>.8},
- {id:'sprint',when:s=>s.ball&&!foes(s.m,6),key:'sprint',text:'pour sprinter dans l’espace libre',done:s=>s.sprinted>1},
+ {id:'sprint',when:s=>s.ball&&!foes(s.m,6),key:'sprint',text:'pour sprinter dans l’espace libre. La barre sous ton joueur montre son souffle',done:s=>s.sprinted>1},
+ {id:'header',when:s=>!s.ball&&!s.m.owner&&s.m.travel?.land&&s.m.b.y>2&&Math.hypot(s.m.active.x-s.m.travel.land.x,s.m.active.z-s.m.travel.land.z)<8,key:'shot',text:'juste avant que le ballon arrive, pour sauter de la tête',done:s=>s.leapt},
  {id:'through',when:s=>s.ball&&s.m.teams[0].some(q=>q.call===2),key:'through',text:'pour lancer le coureur entouré de vert sur le radar',done:s=>s.used.KeyC},
  {id:'skill',when:s=>s.ball&&foes(s.m,3.4),key:'skill',text:'pour dribbler le défenseur devant toi',done:s=>s.used.Skill}
 ]
@@ -30,7 +31,7 @@ export class Coach{
  }
  get finished(){return lessons.every(l=>this.seen.has(l.id))}
  restart(){this.seen.clear();this.store.write([]);this.reset()}
- press(key,ball){const row=this.state[ball?'used':'tried'];row[key]=(row[key]||0)+1}
+ press(key,ball){if(key==='KeyX'&&!ball&&this.state.m?.travel?.land)this.state.leapt=true;const row=this.state[ball?'used':'tried'];row[key]=(row[key]||0)+1}
  learn(l){this.seen.add(l.id);this.store.write([...this.seen])}
  // Returns {key, text, done} to show, or null.
  tick(m,dt,{move,run,press}){

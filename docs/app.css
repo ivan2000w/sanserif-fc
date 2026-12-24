@@ -430,3 +430,8 @@ div.proof{display:inline-block;background:#071228e0;border-left:4px solid #ff3b3
 .proof strong{color:#fff;font-size:19px}.proof i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px}.proof .att{background:#ff3b30}.proof .def{background:#36a3ff;margin-left:4px}
 @media(max-width:660px){.proof b{font-size:18px}.proof p{font-size:13px}.proof strong{font-size:15px}div.proof{padding:8px 13px 9px}}
 #receiver.ahead{background:#c3303f;color:#fff}
+
+/* Breath of the player under control. */
+#breath{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff24;overflow:hidden}
+#breath i{display:block;height:100%;background:#8fe39b;transform-origin:left;transition:background .3s}
+#breath.low i{background:#ff8a5c}

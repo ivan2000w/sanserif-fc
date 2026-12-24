@@ -37,6 +37,9 @@ export function readRig(bytes){
  geometry.setIndex(new T.BufferAttribute(Uint16Array.from({length:count},(_,i)=>data.getUint16(k+2*i,true)),1))
  return {geometry,joints,shade,surface,spread}
 }
+// Bodies bend and heads do not. With one shadow material for both, the
+// renderer would set it up anew for every single body and head.
+const skinDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
 
 // Each player owns its colours. The rest of the mesh is shared by the team.
 function skin({geometry,shade,surface}){
@@ -54,6 +57,7 @@ export function createBody(rig,map,far){
  g.setAttribute('cloth',clothOf(near.geometry,near.surface))
  const flesh={value:0},material=wearCloth(new T.MeshStandardMaterial({map,roughness:.83,vertexColors:true,side:T.DoubleSide}),flesh)
  const body=new T.SkinnedMesh(g,material),bones=[]
+ body.customDepthMaterial=skinDepth
  for(const {parent,position} of joints){
   const b=new T.Bone()
   b.position.copy(position)

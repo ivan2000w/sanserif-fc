@@ -28,7 +28,7 @@ export function holdCorner(m,p,dt){
  const c=m.corner,at=c?.spots.get(p)
  if(!at||m.travel?.age>2.3)return false
  if(c.taken&&(m.travel?.target===p||m.pressPlan?.first===p))return false
- const sway=c.taken?0:.7*Math.sin(m.elapsed*3.1+p.slot*1.9)
+ const sway=c.taken?0:.7*(Math.sign(c.p.z)||1)*Math.sin(m.elapsed*3.1+p.slot*1.9)
  m.walk(p,at.x,at.z+sway,5.4,dt)
  return true
 }

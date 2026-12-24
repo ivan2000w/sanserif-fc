@@ -1,5 +1,6 @@
 // How the game reads what the player meant: a light push walks, a button
 // pressed a moment early still counts, and Change picks a useful defender.
+import {landing} from './aerial.js'
 const {hypot,min,max}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
 const far=(a,b)=>hypot(a.x-b.x,a.z-b.z)
@@ -107,7 +108,7 @@ export function meet(m,p,speed=8){
  return at
 }
 export function receive(m,p,speed,dt){
- const {x,z}=m.travel.land||meet(m,p,speed*.93)
+ const {x,z}=landing(m)||m.travel.land||meet(m,p,speed*.93)
  m.walk(p,x,z,speed,dt)
 }
 // How much the visitors hold back: 0 from Standard up, 1 on Détente, close
@@ -129,6 +130,9 @@ export function shotPick(m,p){
  const open=Math.abs(off)>.12?-Math.sign(off):p.z>0?-1:1
  const reads=Math.random()<clamp(.2+.65*(m.opts.skill??1),.5,.95)
  const far=rim>15,bend=far&&Math.random()<.45
+ // The goalkeeper has come out: over his head.
+ const out=52.5-k.x*dir,gap=hypot(k.x-p.x,k.z-p.z)
+ if(rim<22&&out>4.5&&gap>2.6&&gap<rim*.8&&Math.random()<.5*(m.opts.skill??1))return {aim:[0,open*.3],power:.5,style:'chip'}
  return {aim:[0,(reads?open:-open)*(.44+Math.random()*.24)],power:bend?.55+Math.random()*.15:far?.62+Math.random()*.2:.4+Math.random()*.25,style:bend?'finesse':''}
 }
 // Across the goal line: near his post when the ball is close, nearer the
