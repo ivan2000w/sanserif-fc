@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {clenched} from './fist.js'
 
 // Body and kit from tools/body. The bare anatomy is the MakeHuman base mesh
 // (CC0); the shirt and shorts were settled on it with a cloth simulation.
@@ -85,6 +86,16 @@ export function createBody(rig,map,far){
    color.needsUpdate=true
   }
  }
- const detail=wide=>{body.geometry=wide?distant.g:near.g}
+ // Fists are only worth it close up, and only once somebody makes one.
+ let fists=null
+ const detail=(wide,fist)=>{
+  if(fist&&!wide&&!fists){
+   rig.fists??=clenched(rig)
+   fists=new T.BufferGeometry()
+   for(const key in g.attributes)fists.setAttribute(key,rig.fists[key]||g.attributes[key])
+   fists.setIndex(g.index)
+  }
+  body.geometry=wide?distant.g:fist?fists:near.g
+ }
  return {body,bones,paint,detail}
 }
