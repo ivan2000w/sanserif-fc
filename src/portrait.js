@@ -131,7 +131,7 @@ function eyeMaterial(iris,tone=BROWN){
 
 export function portrait(pack){
  const head=new T.Group(),add=(g,m,shadow,name='')=>{const o=new T.Mesh(g,m);o.castShadow=shadow;o.name=name;head.add(o)}
- const flesh=faceSkin(new T.MeshStandardMaterial({roughness:.6,bumpScale:1.6,side:T.DoubleSide}))
+ const flesh=faceSkin(new T.MeshStandardMaterial({roughness:.6,bumpScale:1.6,side:T.DoubleSide}),pack.bare)
  head.userData.painted=Promise.all([paint(flesh,'map',pack.block('skin')),paint(flesh,'bumpMap',pack.block('relief'))])
  add(smooth(solid(pack.block('face'),pack.face,true)),flesh,true)
  add(smooth(solid(pack.block('eyes'),pack.eyes)),eyeMaterial(pack.iris,pack.tone),false)
@@ -139,6 +139,11 @@ export function portrait(pack){
  // Twisted locs are ropes, with thin hairs of the groups above around them.
  if(pack.locks)add(growHair({...pack,hairs:[]}),new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.85}),true,'hair')
  if(pack.extra)add(worn(pack,'extra'),new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}),true)
- if(pack.teeth)add(worn(pack,'teeth'),new T.MeshStandardMaterial({vertexColors:true,roughness:.3,side:T.DoubleSide}),false)
+ if(pack.teeth){
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.3,side:T.DoubleSide})
+  // the back of the mouth is dark and dull, only the teeth shine
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,.3,smoothstep(.12,.4,vColor.g));')}
+  add(worn(pack,'teeth'),m,false)
+ }
  return head
 }
