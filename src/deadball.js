@@ -12,7 +12,7 @@ export function deadBall(m){
  return kind&&{p,kind,bot:!m.wait}
 }
 // `v` is what the drawing remembers of player p. Returns the player to draw.
-export function runUp(v,p,dead,dt){
+export function runUp(v,p,dead,dt,left=null){
  const mine=dead?.p===p,kind=mine&&kinds[dead.kind]
  v.ready=null
  if(mine){
@@ -28,8 +28,9 @@ export function runUp(v,p,dead,dt){
   if(!v.behind)return p
   // Struck in the middle of the run-up: the last step goes into the kick.
   const was=v.behind
-  v.behind=was*exp(-dt*13);if(v.behind<.01)v.behind=0
-  v.pace=0
+  // `left`: how much of the run-up is still to go before the strike.
+  v.behind=left??was*exp(-dt*13);if(v.behind<.01)v.behind=0
+  v.pace=left===null||!dt?0:min(6,(was-v.behind)/dt)
  }
  v.stride=(v.stride||0)+dt*cadence(abs(v.pace))*Math.sign(v.pace)
  const q={...p}
@@ -37,6 +38,6 @@ export function runUp(v,p,dead,dt){
  // also keeps the ball in sight of the camera behind them.
  const x=sin(p.ang)-.4*cos(p.ang),z=cos(p.ang)+.4*sin(p.ang)
  q.x-=x*v.behind;q.z-=z*v.behind
- if(mine){q.vx=x*v.pace;q.vz=z*v.pace;q.phase=p.phase+v.stride}
+ if(mine||v.pace){q.vx=x*v.pace;q.vz=z*v.pace;q.phase=p.phase+v.stride}
  return q
 }
