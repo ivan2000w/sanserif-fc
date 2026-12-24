@@ -26,7 +26,9 @@ export const traits={
 }
 const full=Object.fromEntries(Object.entries(traits).map(([k,t])=>[k,{...plain,...t}]))
 export const wild=m=>!m.humans?.some(h=>h.side)
-export const trait=(m,p)=>p.tale&&wild(m)?full[p.tale.key]:plain
+// In the cup, each rival has a star who plays above their usual level.
+export const isStar=(m,p)=>!!p.tale&&m.rival?.star===p.tale.key&&!!m.opts.rival
+export const trait=(m,p)=>!p.tale||!wild(m)?plain:isStar(m,p)?m.starTrait??={...full[p.tale.key],...m.rival.boost}:full[p.tale.key]
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -74,7 +76,7 @@ export function express(m,p,dt){
   let best=-Infinity,target
   for(const q of team){
    const out=52.5-q.x*dir
-   if(q===p||!q.slot||q.block>0||out>17||out<3||Math.abs(q.z)>11)continue
+   if(q===p||q.off||!q.slot||q.block>0||out>17||out<3||Math.abs(q.z)>11)continue
    const score=Math.min(5,...foes.map(f=>dist(f,q)))+trait(m,q).leap*2-Math.abs(out-8)*.2
    if(score>best){best=score;target=q}
   }
@@ -120,7 +122,7 @@ export function longClear(m,p){
  if(!dares(m,.45))return false
  const dir=m.dir(p.side),foes=m.teams[1-p.side]
  const reach=q=>(q.x-p.x)*dir+3*Math.min(6,...foes.map(f=>dist(f,q)))
- const target=m.teams[p.side].filter(q=>q.slot&&(q.x-p.x)*dir>25&&(q.x-p.x)*dir<60).sort((a,b)=>reach(b)-reach(a))[0]
+ const target=m.teams[p.side].filter(q=>q.slot&&!q.off&&(q.x-p.x)*dir>25&&(q.x-p.x)*dir<60).sort((a,b)=>reach(b)-reach(a))[0]
  if(!target)return false
  m.fire('pass',target,[0,0],2,.55)
  return true

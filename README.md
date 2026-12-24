@@ -33,6 +33,14 @@ Le gardien peut repousser une frappe puissante et le ballon peut toucher les mon
 
 Tous les buts sont revus au ralenti, derrière la frappe puis, pour ceux de Sanserif, derrière le filet. En ligne, le ralenti passe pendant la fin de la célébration, sans retarder le match. Une touche passe le ralenti, et **Réglages → Ralenti des buts** le désactive.
 
+Chaque adversaire de la coupe a sa formation, sa météo, son style et une star qui joue au-dessus de son niveau. L’écran **Coupe** les présente, avec les autres résultats et les buteurs. Un joueur expulsé manque le tour suivant. Tout est réglé dans `src/cup.js`.
+
+## Fautes, cartons et temps additionnel
+
+Un tacle par derrière est souvent sifflé, un tacle glissé presque toujours. Le coup franc à portée de but se joue derrière le ballon, face au mur. Une faute dans la surface donne un penalty. Deux cartons jaunes font un rouge, et l’équipe finit à dix. Il n’y a pas de hors-jeu. Les règles sont dans `src/fouls.js`.
+
+Chaque mi-temps a une à quatre minutes de temps additionnel, selon les buts et les fautes. L’arbitre laisse finir une attaque dangereuse avant de siffler (`src/clock.js`).
+
 ## Formation et composition
 
 Avant chaque match solo ou de coupe, l’écran **Compo** propose six formations : 4-2-3-1, 4-3-3, 4-4-2, 3-5-2, 3-4-3 et 5-3-2. Touche deux joueurs pour les échanger, sur le terrain ou avec la réserve. Les 32 joueurs peuvent jouer à tous les postes. Le choix reste enregistré, donc **Coup d’envoi** suffit pour rejouer. Pendant un match solo, **Pause → Effectif** permet aussi de changer de formation et de joueurs.

@@ -4,7 +4,8 @@ import {Match} from '../src/match.js'
 import {SharedMatch,packet,receive,sides} from '../src/multiplayer.js'
 import {setupPK,pick,advancePK} from '../src/penalties.js'
 import {rebound,parry} from '../src/rebound.js'
-import {rounds,rivals,readCup,cupSettings,finalScore,won,advance} from '../src/cup.js'
+import {rounds,rivals,readCup,cupSettings,finalScore,won,advance,otherResults} from '../src/cup.js'
+import {isStar} from '../src/character.js'
 import {Replay} from '../src/replay.js'
 import {best} from '../src/report.js'
 import {tales} from '../src/tales.js'
@@ -118,6 +119,20 @@ seeded(()=>{
 // Cup: results, storage and difficulty.
 {
  let cup=readCup(null)
+ {
+  const all=rounds.map((_,round)=>cupSettings({round},{skill:1,tactics:[{formation:'4-4-2'}]}))
+  assert.equal(new Set(all.map(o=>o.tactics[1].formation)).size,3);assert.equal(new Set(all.map(o=>o.weather)).size,3)
+  for(const o of all){
+   const m=new Match(squad,{...o,seconds:90},()=>{})
+   assert.equal(m.shapes[0],'4-4-2');assert.deepEqual(m.cast,o.rival.cast);assert.equal(m.p.filter(p=>isStar(m,p)).length,1)
+  }
+  const facts={scorers:[[4,2]],bans:[7]},r=advance(readCup(null),{goals:[2,0],pens:null},facts).cup
+  assert.deepEqual(r.scorers,{4:2});assert.deepEqual(readCup(JSON.stringify(r)),r)
+  assert.deepEqual(advance(r,{goals:[1,0],pens:null},{scorers:[[4,1],[2,1]],bans:[]}).cup.scorers,{2:1,4:3})
+  assert.deepEqual(readCup(JSON.stringify({...r,bans:[99,'x',7],scorers:{4:2,77:1,a:3}})),r)
+  const old={round:1,results:[{goals:[1,0],pens:null}],titles:2};assert.equal(readCup(JSON.stringify(old)).round,1)
+  assert.equal(otherResults(readCup(null)).length,0);assert.equal(otherResults(r).length,3)
+ }
  assert.deepEqual(rounds.map((_,round)=>cupSettings({round},{skill:1}).skill),[.9,1,1.1])
  assert.equal(advance({...cup,round:1,results:[{goals:[1,0],pens:null}]},{goals:[0,1],pens:null}).cup.round,0)
  for(const [i,score] of [{goals:[2,1],pens:null},{goals:[1,1],pens:[5,4]},{goals:[3,0],pens:null}].entries()){

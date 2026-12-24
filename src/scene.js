@@ -106,7 +106,7 @@ export function view(root,people,roster){
  let land=m.travel?.land;target.visible=!!land&&!m.owner&&!m.delay&&b.vy> -11
  if(land){target.position.set(land.x,.025,land.z);target.scale.setScalar(1+b.y*.28)}
  if(m.throwAim){target.visible=true;target.position.set(m.throwAim.x,.025,m.throwAim.z);target.scale.setScalar(1)}
- let mix=dt>1||still||render.celebration||render.replayed||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
+ let mix=dt>1||still||render.celebration||render.replayed||render.free!==!!m.free||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
  let q=zoom*clamp(1.67/cam.aspect,1,1.55),narrow=cam.aspect<1
  if(hero){
   const lead=group.get(hero)
@@ -117,6 +117,13 @@ export function view(root,people,roster){
   cam.fov=narrow?38:34
   cam.position.set(cx+r*Math.sin(theta),1.21+1.43*wide-1.27*finish,cz+r*Math.cos(theta))
   cam.lookAt(cx,1.44-.49*wide+.37*finish,cz)
+ }else if(m.free?.direct&&!m.owner?.kick&&m.free.p===m.owner){
+  // From behind the kicker, over the wall and towards the goal.
+  const f=m.free,l=Math.hypot(f.end*52.5-b.x,b.z)||1,ux=(f.end*52.5-b.x)/l,uz=-b.z/l,back=narrow?9.6:8
+  cx=b.x+ux*8;cz=b.z+uz*8
+  cam.fov=narrow?54:36
+  cam.position.set(b.x-ux*back-uz*1.7,3,b.z-uz*back+ux*1.7)
+  cam.lookAt(b.x+ux*11,.75,b.z+uz*11)
  }else if(m.shot){
   replayCamera(m.shot,b,narrow)
  }else if(pk){
@@ -141,7 +148,7 @@ export function view(root,people,roster){
  bench(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
  lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot,m,goal);ren.render(scene,cam)
- render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot
+ render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot;render.free=!!m.free
  project.set(active.x,2.13,active.z).project(cam);if(project.z>1)project.y=5
  return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  }

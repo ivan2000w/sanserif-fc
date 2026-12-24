@@ -53,7 +53,7 @@ export class SharedMatch extends Match{
   this.assign()
  }
  candidates(h){
-  return this.teams[h.side].filter(q=>q.slot&&!this.own(q)).sort((a,b)=>dist(a,this.b)-dist(b,this.b))
+  return this.teams[h.side].filter(q=>q.slot&&!q.off&&!this.own(q)).sort((a,b)=>dist(a,this.b)-dist(b,this.b))
  }
  assign(){
   let target=this.owner||this.travel?.target
@@ -63,7 +63,7 @@ export class SharedMatch extends Match{
    if(best){best.p=target;best.manual=0}
   }
   for(let h of this.humans){
-   if(!h.p.slot&&h.p!==target)h.p=this.candidates(h)[0]
+   if((!h.p.slot||h.p.off)&&h.p!==target)h.p=this.candidates(h)[0]
   }
   this.active=this.local
  }
@@ -92,7 +92,7 @@ export class SharedMatch extends Match{
    let [x,z]=k==='KeyV'&&(m[0]||m[1])?m:[this.b.x-a.x,this.b.z-a.z],d=Math.hypot(x,z)||1
    a.vx=x*11/d;a.vz=z*11/d;a.ang=Math.atan2(x,z)
    if(k==='KeyV'){a.slide=.57;a.block=.84}
-   else{a.kick=1;if(p&&dist(a,p)<2.55&&this.canTackle(a))this.claim(a);else a.block=.36}
+   else{a.kick=1;this.lunge(a)}
   }
   this.active=this.local
  }
@@ -109,7 +109,7 @@ export class SharedMatch extends Match{
  }
  onlineUpdate(dt){
   if(this.throwIn){super.update(dt,[0,0],false,false);this.active=this.local;return}
-  if(this.wait&&!this.corner&&this.owner?.slot&&this.own(this.owner)?.move.some(Boolean))this.wait=false
+  if(this.wait&&!this.corner&&!this.free&&this.owner?.slot&&this.own(this.owner)?.move.some(Boolean))this.wait=false
   for(let side of [0,1]){
    let team=this.humans.filter(h=>h.side===side&&!h.away)
    for(let h of team)h.manual-=dt
@@ -133,19 +133,21 @@ export function packet(m){
  const thrower=m.p.find(q=>q.throwPhase!==undefined)
  return {t:'frame',ti:thrower?[ix(thrower),thrower.throwPhase]:undefined,p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
  sk:m.p.flatMap((p,i)=>p.skill?[[i,p.skill.kind,round(p.skill.t),p.skill.side,round(p.skill.from),round(p.skill.to)]]:p.shield?[[i,SHIELD,0,0,0,0]]:[]),
+ off:m.p.flatMap((p,i)=>p.off?[i]:[]),fk:m.free?[ix(m.free.p),+m.free.direct,+m.free.penalty]:undefined,
  calls:[1,2].map(k=>m.p.findIndex(q=>q.call===k)),
  a:m.humans.map(h=>ix(h.p)),o:ix(m.owner),last:ix(m.last),s:m.stats.flatMap(q=>stats.map(k=>round(q[k]))),
- clock:[m.half,m.elapsed,+!!m.wait,m.delay,+!!m.interval,+!!m.over,+(m.restart?.type==='goal')],
+ clock:[m.half,m.elapsed,+!!m.wait,m.delay,+!!m.interval,+!!m.over,+(m.restart?.type==='goal'),m.extra],
  land:m.travel?.land?[m.travel.land.x,m.travel.land.z]:[]}
 }
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)
 export function receive(m,data,seat){
- let {p,b,a,o,last,s,clock,land,calls=[-1,-1],sk=[]}=data
+ let {p,b,a,o,last,s,clock,land,calls=[-1,-1],sk=[],off=[],fk}=data
  const ti=data.ti
  if(ti!==undefined&&(!vector(ti,2)||!Number.isInteger(ti[0])||!m.p[ti[0]]||ti[1]<0||ti[1]>2))return
  if(!Array.isArray(sk)||sk.length>22||!sk.every(q=>vector(q,6)&&m.p[q[0]]&&Number.isInteger(q[1])&&q[1]>=0&&q[1]<=SHIELD))return
+ if(!Array.isArray(off)||!off.every(i=>Number.isInteger(i)&&m.p[i])||fk!==undefined&&(!vector(fk,3)||!m.p[fk[0]]))return
  if(typeof p==='string')p=unpackPlayers(p)
- if(!vector(calls,2)||!calls.every(i=>Number.isInteger(i)&&i>=-1&&i<22)||!vector(p,22*keys.length)||!vector(b,6)||!vector(s,12)||!vector(clock,7)||!vector(a,m.humans.length)||
+ if(!vector(calls,2)||!calls.every(i=>Number.isInteger(i)&&i>=-1&&i<22)||!vector(p,22*keys.length)||!vector(b,6)||!vector(s,12)||!vector(clock,8)||!vector(a,m.humans.length)||
     !a.every(i=>Number.isInteger(i)&&m.p[i])||!Number.isInteger(o)||!(o===-1||m.p[o])||!Number.isInteger(last)||!m.p[last])return
  m.p.forEach((q,i)=>keys.forEach((k,j)=>q[k]=p[i*keys.length+j]))
  ballKeys.forEach((k,j)=>m.b[k]=b[j])
@@ -157,6 +159,8 @@ export function receive(m,data,seat){
   if(kind===SHIELD)m.p[i].shield=true
   else if(skills[kind])m.p[i].skill={kind,t,side,from,to}
  }
+ m.p.forEach((p,i)=>p.off=off.includes(i))
+ m.free=fk?{p:m.p[fk[0]],direct:!!fk[1],penalty:!!fk[2],side:m.p[fk[0]].side,end:m.dir(m.p[fk[0]].side),x:b[0],z:b[2]}:null
  m.throwIn=null
  if(ti){
   const q=m.p[ti[0]]
@@ -165,6 +169,7 @@ export function receive(m,data,seat){
  }
  m.owner=m.p[o]||null;m.last=m.p[last];m.active=m.humans[seat].p
  ;[m.half,m.elapsed,m.wait,m.delay,m.interval,m.over]=clock
+ m.extra=clock[7]
  m.restart=clock[6]?{type:'goal'}:null
  m.travel=vector(land,2)?{land:{x:land[0],z:land[1]}}:null
  return true

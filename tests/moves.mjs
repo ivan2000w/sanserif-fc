@@ -8,8 +8,8 @@ import {variant,moveLabel} from '../src/moves.js'
 import {pose,stride} from '../src/motion.js'
 import {guideHTML} from '../src/controls.js'
 const squad=JSON.parse(readFileSync('./src/roster.json'))
-const solo=()=>new Match(squad,{seconds:900,skill:1},()=>{})
-const duo=coop=>new SharedMatch(squad,{seconds:900,skill:1},()=>{},sides(coop,2))
+const solo=()=>new Match(squad,{seconds:900,skill:1,fouls:0},()=>{})
+const duo=coop=>new SharedMatch(squad,{seconds:900,skill:1,fouls:0},()=>{},sides(coop,2))
 const dir2=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
 // Put the carrier in space, running at `speed` towards the opposing goal.
 function carry(m,p,x=0,z=0,speed=7){

@@ -82,6 +82,7 @@ export class GuestMotion{
   if(press===2||press&&m.owner?.side!==m.active.side)this.predicted=null
   if(this.predicted)step(m,this.predicted,move,run,Math.min(age,dt*1000))
   for(let i=0;i<m.p.length;i++){
+   if(m.p[i].off)continue
    const p=m.p[i],local=p===m.active&&!p.skill&&this.predicted,q=local||this.positions[i]
    const t=local?0:ahead,k=local?1-Math.exp(-dt*14):blend
    const drift=age>95&&!local?0:dt
