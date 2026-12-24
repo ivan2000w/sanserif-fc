@@ -11,6 +11,7 @@ import {heads,readDetails} from './head.js'
 import {react,around,embrace} from './group.js'
 import {KNEES} from './acts.js'
 import {pose,animate} from './motion.js'
+import {runUp} from './deadball.js'
 import {perform,rejoices,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
 import {printKit} from './kit.js'
 import {rivals} from './cup.js'
@@ -64,11 +65,11 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    if(Math.hypot(x-ball.vx*t,z-ball.vz*t)<1.1&&y<1.2){meeting=p;meetIn=t}
   }
  }
- function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera,scored){
+ function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera,scored,dead){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
   if(!show)return
-  const player=track||(afterGoal&&scored?react(p,afterGoal,scored):p)
+  const player=track||(afterGoal&&scored?react(p,afterGoal,scored):runUp(v,p,dead,dt))
   const {ang,x,z,side,id:k,no,tale}=player
   const look=tale||looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:0x142442
@@ -120,7 +121,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   // Celebrations and hugs are drawn by motion.js. All the rest
   // comes from acting.js, and the two are blended where they meet.
   if(planned){animate(bones,m);readBones(bones,posed,m.hip,m.shift||0)}
-  const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,joy,other:posed,otherWeight:planned,
+  const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,joy,ready:track||afterGoal?null:v.ready,other:posed,otherWeight:planned,
    watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,thrown,meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
   if(v.fist!==s.fist||v.wide!==v.drawn){v.fist=s.fist;v.drawn=v.wide;v.detail(v.wide,v.fist)}
@@ -135,7 +136,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   }
   v.shadow.position.set(px,.012,pz)
  }
- return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null)=>{
+ return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null,dead=null)=>{
   colours=rival;held=null
   clock+=Math.min(dt,.1)
   contact(team,owner)
@@ -144,7 +145,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
    const visible=center?track||Math.hypot(p.x-center.x,p.z-center.z)>3.8:!shootout||p===shootout.kicker||p===shootout.keeper
-   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track,camera,scored)
+   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track,camera,scored,dead)
   })
   return held
  }

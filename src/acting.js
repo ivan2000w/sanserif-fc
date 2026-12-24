@@ -290,7 +290,7 @@ function rejoice(s,style,t,k,on){
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
  is in metres on the pitch and `size` the scale of the body.
  Returns the pose; its root is relative to the player. */
-export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false,rub=0,thrown,calm=false,meets=0,joy=null}={}){
+export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false,rub=0,thrown,calm=false,meets=0,joy=null,ready=null}={}){
  const o=v.acting??=fresh(),jump=hypot(p.x-o.x,p.z-o.z)>1.6||dt>.25||o.who!==p.id
  o.who=p.id
  const s=o.out,ang=p.ang,c=cos(ang),n=sin(ang)
@@ -368,7 +368,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(signal>.01)setArm(s,1,[1.35+.1*sin(wave),-.45,-1.44+.15*sin(wave),-.12],signal)
  // On the ball without moving: a sole on top of it, eyes on the game.
  const gx=((ball.x-p.x)*c-(ball.z-p.z)*n)/size[0],gz=((ball.x-p.x)*n+(ball.z-p.z)*c)/size[2]
- o.held=hasBall&&!joy&&p.slot&&rest>.9&&!p.act&&gz>.2&&hypot(gx,gz)<.68&&ball.y<.3?(o.held||0)+dt:0
+ o.held=hasBall&&!joy&&!v.dead&&p.slot&&rest>.9&&!p.act&&gz>.2&&hypot(gx,gz)<.68&&ball.y<.3?(o.held||0)+dt:0
  o.sole=jump?0:clamp((o.sole||0)+(o.held>.45?dt/.3:-dt/.14))
  if(o.sole>0){
   const q=o.soleOf=o.sole<=dt/.3+1e-6||!o.soleOf?(gx>=0?1:-1):o.soleOf,k=ease(o.sole),i=q<0?8:14
@@ -409,6 +409,17 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
     turn(s,1,whip*.55,0,0);turn(s,2,whip*.55,0,0);turn(s,4,whip*.45,0,0)
     for(const q of [-1,1])setArm(s,q,[q*(.75-whip*.3),-.1+whip*.5,-1.0,-q*.15],.8*w)
    }
+  }
+ }
+ // Waiting to take a free kick or a corner.
+ o.calm=jump?0:mix(o.calm||0,ready?.h&&!w?1:0,1-exp(-dt*7))
+ if(ready?.h)o.pose=ready
+ if(o.calm>.01&&!w){
+  if(o.pose.h==='hips')feelings(s,{t:0,h:1},o.calm,clock)
+  else{
+   // One arm up: here it comes.
+   const up=o.calm*ease((o.pose.t-.15)/.35)
+   hands(s,q=>[q*.24,.62,.02],q=>[q,-.2,.2],up,2,[1])
   }
  }
  if(joy&&!w){
