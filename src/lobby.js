@@ -209,7 +209,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   })
   if(obj.t==='frame'&&obj.n!==undefined){if(!(obj.n>lastSeen))return;lastSeen=obj.n}
   if(obj.t==='frame'&&guest.snapshot(m,obj,r.seat,performance.now())){lastFrame=performance.now();refresh()}
-  if(obj.t==='event'&&['pass','shot','tackle','save','post','goal','throw','restart','clear','start','end'].includes(obj.kind))progress(obj.kind,obj.kind==='goal'&&Number.isFinite(obj.cue)&&obj.cue>0?obj.cue:0)
+  if(obj.t==='event'&&['pass','shot','tackle','save','post','goal','throw','restart','clear','foul','added','start','end'].includes(obj.kind))progress(obj.kind,['goal','foul','added'].includes(obj.kind)&&Number.isFinite(obj.cue)&&obj.cue>0?obj.cue:0)
   if(obj.t==='pause'&&!paused){paused=true;stop()}
   if(obj.t==='resume'&&paused){paused=false;previous=null;clear();refresh(true)}
  }

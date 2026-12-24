@@ -45,7 +45,7 @@ export function setThrow(m,p,x,z){
  }
  // A check towards the ball and a run up the line. Near the corner,
  // bend the long run into the pitch instead of sending it past the flag.
- const options=m.teams[p.side].filter(q=>q.slot&&q!==p&&!human(m,q))
+ const options=m.teams[p.side].filter(q=>q.slot&&!q.off&&q!==p&&!human(m,q))
  const spots=[[-4,6],[15,5]]
  spots.forEach(([along,depth],i)=>{
   let X=x+dir*along,Z=z+inward*depth
