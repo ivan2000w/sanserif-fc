@@ -2,7 +2,7 @@ import * as T from 'three'
 import {clenched} from './fist.js'
 
 // Body and kit from tools/body. The bare anatomy is the MakeHuman base mesh
-// (CC0); the shirt and shorts were settled on it with a cloth simulation.
+// (CC0); the shirt and shorts are smooth solids drawn round it.
 // Records carry four bone weights and the normals of the full-resolution
 // folds, so a light mesh keeps the shading of the heavy one.
 export function readRig(bytes){
