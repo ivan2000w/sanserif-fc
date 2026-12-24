@@ -18,6 +18,13 @@ const AHEAD=[.15,.3,.5]
 // way faced, ankles, how they move and which way the toes point.
 const SCALE=[.75,.75,.13,.13,.28,.28,.5,.5,.3,.45,.65,.17,.13,.17,.17,.13,.17,3.2,3.2,3.2,3.2,3.2,3.2,.5,.5]
 const D=SCALE.length
+// Every change of steps shows. An even stride that leans and turns with the
+// body looks smoother than one recorded step after another, so a recorded one
+// has to fit much better (`effort`, and `haste` more for each quicker pace;
+// less of it for goalkeepers and for side and back steps, which the even stride
+// only imitates), and whatever has begun gets time to be seen before anything
+// else is tried.
+const effort=10,haste=4,settled=.35
 
 export function readSteps(bytes){
  const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
@@ -140,9 +147,10 @@ function ask(m,vx,vz,wantX,wantZ,open){
 export const fresh=()=>({at:-1,side:1,pace:0,age:0,wait:0,shift:0,turn:0,ang:0,wx:0,wz:0,feet:new Float32Array(6),speeds:new Float32Array(6),tips:[0,0],off:new Float32Array(N*3),drift:new Float32Array(N*3),hip:[0,0,0],sink:[0,0,0],last:new Float32Array(N*4),before:new Float32Array(N*4),root:[0,0,0],rootBefore:[0,0,0],away:new Float32Array(6),rush:new Float32Array(6),gap:0,warm:0,aim:0})
 
 /* Choose. `easy` keeps a player far from the ball out of a deep crouch.
- `loop(shift)` gives ankles and their speeds of the even stride with
- its phase moved by `shift`. Returns true when the legs change over. */
-export function choose(m,{dt,vx,vz,wantX,wantZ,open,may,busy,phase,tied,loop,steady,easy=0,clock}){
+ `loop(shift)` gives ankles and their speeds of the even stride as it was a
+ moment ago, like the ones they are compared with, with its phase moved by
+ `shift`. Returns true when the legs change over. */
+export function choose(m,{dt,vx,vz,wantX,wantZ,open,may,busy,phase,tied,loop,steady,easy=0,clock,keeper}){
  const s=library()
  m.age+=dt;m.wait-=dt
  const on=m.at>=0,over=on&&m.at>=s.ends[floor(m.at)]-1.2
@@ -170,19 +178,20 @@ export function choose(m,{dt,vx,vz,wantX,wantZ,open,may,busy,phase,tied,loop,ste
   const u=near(0,m.shift+i*PI/4),l=loop(u);let c=even+(steady?-5:on?.6:0)+u*u*(tied?1.2:.12)
   for(let j=0;j<6;j++){const e=l[j]/SCALE[11+j]-query[11+j],g=l[6+j]/SCALE[17+j]-query[17+j];c+=e*e+g*g}
   for(const j of [0,1])c+=(l[12+j]/SCALE[23]-query[23+j])**2
-  if(!on&&!i)c-=1.6
+  // A skip in the even stride shows just as much.
+  if(!on&&i)c+=effort
   if(c<best){best=c;shift=u}
  }
  // What runs now may go on, unless another moment is clearly better.
  let now=1e9
  if(on&&!over){
   const i=find(s,m);now=i<0?1e9:distance(s.data,i*D,1e9)+(tied?tied*(1-cos(s.beat[i]-phase)):0)+easy*s.low[i]
-  now=now*(m.age<.25?.5:.7)-3
+  now=now*(m.age<settled?.25:.6)-5
  }
  if(now<best)best=now
- const n=s.frame.length,d=s.data,here=on?floor(m.at):-99
+ const n=s.frame.length,d=s.data,toll=effort*(m.age<settled?2:1)*(keeper||way>.5?.3:1),here=on?floor(m.at):-99
  for(let i=0;i<n;i++){
-  let c=(tied?tied*(1-cos(s.beat[i]-phase)):0)+easy*s.low[i]
+  let c=(tied?tied*(1-cos(s.beat[i]-phase)):0)+easy*s.low[i]+toll+haste*s.pace[i]
   if(c>=best)continue
   c+=distance(d,i*D,best-c)
   if(c<best&&!(s.side[i]===m.side&&abs(s.frame[i]-here)<4)){best=c;pick=i}
@@ -234,7 +243,7 @@ function apart(a,b,i){
  const s=hypot(x,y,z),k=s<1e-5?2:2*atan2(s,w)/s
  v[0]=x*k;v[1]=y*k;v[2]=z*k;return v
 }
-const HALF=.085
+const HALF=.1
 const dies=(x,v,i,dt)=>{const y=2*.6931/HALF,e=exp(-y*dt),j=v[i]+x[i]*y;x[i]=e*(x[i]+j*dt);v[i]=e*(v[i]-j*y*dt)}
 // The ankles change over along their own way, so that no foot dips or kicks up
 // while hip and knee are still turning. Corrects `to` in place.
