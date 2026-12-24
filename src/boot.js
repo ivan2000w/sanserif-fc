@@ -45,7 +45,9 @@ export function striker(){
     hit.on=!!kick&&a.k===hit.k&&a.t>=hit.t-.06
     // News from the host can set the clock back a little.
     hit.step=hit.on?max(0,a.t-hit.t):dt;hit.t+=hit.step
-    hit.off=near(p.ang,hit.ang+hit.off)*exp(-hit.step*hit.spin*min(1.15,.35+hit.t/.07));hit.ang=p.ang
+    // Quick, but no quicker than a body can spin round.
+    const off=near(p.ang,hit.ang+hit.off),gone=off-off*exp(-hit.step*hit.spin*min(1.15,.35+hit.t/.07)),most=22*hit.step
+    hit.off=off-clamp(gone,-most,most);hit.ang=p.ang
     if(hit===live)carry(p,hit,ball,dt,owner)
     if(hit.t>hit.at+.6&&hit!==live)hits.delete(p)
    }
@@ -62,7 +64,7 @@ export function striker(){
    return q
   },
   // For the striking leg: seconds since contact, where the ball was and where it goes.
-  swing(p){const hit=hits.get(p);return hit?.place&&hit.k!==ROLL?{t:hit.t-hit.at,...hit.place,way:hit.way,side:hit.side,pass:hit.k===PASS}:null},
+  swing(p){const hit=hits.get(p);return hit?.on&&hit.place&&hit.k!==ROLL?{t:hit.t-hit.at,...hit.place,way:hit.way,side:hit.side,pass:hit.k===PASS}:null},
   // The run-up ends at the ball.
   behind(p){const hit=hits.get(p);return hit?.behind?hit.behind*(1-clamp(hit.t/hit.at)):null},
   carried:p=>live===hits.get(p)&&!!live&&!live.gone&&live.k===ROLL

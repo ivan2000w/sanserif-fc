@@ -159,7 +159,7 @@ clipOf[TACKLE]={c:clips.tackle,from:0,in:.07,out:.14}
 clipOf[SLIDE]={c:clips.slide,from:0,in:.07,out:.16}
 clipOf[HEADER]={c:clips.jump,from:0,in:.08,out:.2}
 clipOf[STUMBLE]={c:clips.stumble,from:0,in:.09,out:.3}
-clipOf[TRIP]={c:clips.trip,from:0,in:.09,out:.18}
+clipOf[TRIP]={c:clips.trip,from:0,in:.09,out:.3}
 clipOf[DIVE]={c:clips.divelow,from:0,in:.07,out:.2}
 clipOf[ROLL]={c:clips.roll,from:clips.roll.mark-reach[ROLL],in:.1,out:.2}
 clipOf[KNEES]={c:clips.knees,from:0,in:.12,out:.25}
@@ -327,10 +327,12 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  const vf=p.vx*n+p.vz*c,vl=p.vx*c-p.vz*n,speed=hypot(vf,vl)
  const k=1-exp(-dt*12)
  // Lean from the change of heading and of speed.
- const rate=jump||!dt?0:near(o.ang??ang,ang)/dt,gain=jump||!dt?0:(speed-(o.speed??speed))/dt
- o.ang=ang;o.speed=speed;o.x=p.x;o.z=p.z
- o.bank=jump?0:mix(o.bank,clamp(-.55*atan2(speed*rate,9.81),-.34,.34)*clamp(speed/3),1-exp(-dt*9))
- o.push=jump?0:mix(o.push,clamp(gain/22,-1,1),k)
+ // A body that is pushed has to lean against it, or it would fall over.
+ const ax=jump||!dt?0:(p.vx-(o.vx??p.vx))/dt,az=jump||!dt?0:(p.vz-(o.vz??p.vz))/dt
+ const across=clamp(ax*c-az*n,-18,18),gain=clamp(ax*n+az*c,-20,18)
+ o.vx=p.vx;o.vz=p.vz;o.x=p.x;o.z=p.z
+ o.bank=jump?0:mix(o.bank,clamp(-.58*atan2(across,9.81),-.4,.4),1-exp(-dt*11))
+ o.push=jump?0:mix(o.push,.58*atan2(gain,9.81),1-exp(-dt*(gain<0?14:11)))
  // Side and back steps while the body faces the ball.
  let way=speed>.4?atan2(vl,vf):0
  const back=abs(way)>(o.back?1.5:1.9)
@@ -370,12 +372,14 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   const u=extra.feet?.(side)
   return [side*(.105+.025*clamp(speed))+X+(u?side*(u.out||0)*.8:0),P[j].y+(u?.y||0),Z-.02+(u?.x||0)]
  })
- const tilt=o.bank+extra.bank*.7,forward=o.push>0?.15*o.push:.3*o.push,h=s.root[1]
- const side=.5*sin(o.bank)*h,ahead=o.push<0?-.13*o.push:-.05*o.push
+ // Speeding up, the feet push from behind. Slowing down, they brake in front
+ // of the body, the hips sink and the shoulders stay over the knees.
+ const lean=o.push*(1-w),tilt=o.bank+extra.bank*.7,forward=lean>0?.85*lean:.34*lean,h=s.root[1]
+ const side=.5*sin(o.bank)*h,ahead=(lean<0?-.62:-.3)*sin(lean)*h
  for(const t of target){t[0]+=side;t[2]+=ahead}
- s.root[0]-=side;s.root[1]=h*cos(o.bank)+extra.hip*.8+.05*min(0,o.push)
+ s.root[0]-=side;s.root[1]=h*cos(o.bank)+extra.hip*.8-(lean<0?.21*-lean:.07*lean)
  turn(s,0,forward*.6+extra.lean*.4,o.yaw*.42,o.bank+tilt*.15)
- turn(s,1,forward*.5+extra.lean*.4+.012*breath,-o.yaw*.22+extra.twist*.5,-tilt*.25)
+ turn(s,1,forward*(lean<0?-.25:.4)+extra.lean*.4+.012*breath,-o.yaw*.22+extra.twist*.5,-tilt*.25)
  turn(s,2,extra.lean*.3+.01*breath,-o.yaw*.2+extra.twist*.5,-tilt*.2)
  turn(s,4,-forward*.7,0,-tilt*.35)
  solve(s)
@@ -510,7 +514,8 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(otherWeight>0)blend(s,other,otherWeight)
  // Ease over a sudden change of movement.
  if(jump)o.mixing=0
- else if(sudden(s,o.goal,dt))start(o)
+ // A leg on its way to the ball may be quick: holding it back only makes it jump later.
+ else if(!(strike&&w>0&&strike.t>-.075&&strike.t<.02)&&sudden(s,o.goal,dt))start(o)
  same(s.q,o.goal.q);copy(o.goal,s)
  if(o.fresh){same(o.was.q,s.q);o.fresh=false}
  // Over by the time a boot has to be at the ball.
@@ -537,7 +542,7 @@ function meet(s,{t,x,y,z,way,side,pass},p,size,c,n,w){
  crouch(s,.045*k,.07*k,.04*k)
  solve(s)
  limb(s,i,foot.copy(P[i+2]).lerp(ankleTo,k),[0,0,1])
- turn(s,i+2,pass?-.12*k:.3*k*(1-ease(after/.1)),clamp(rel+side*(pass?.95:.12),-1.3,1.3)*k,0)
+ turn(s,i+2,pass?-.12*k:.3*k*(1-ease(after/.1)),clamp(rel+side*(pass?.95:.12),-1.15,1.15)*min(k,w*ease((t+.115)/.14)),0)
  // Hips and shoulders open towards the target.
  turn(s,1,0,clamp(rel,-.7,.7)*.3*k,0);turn(s,2,0,clamp(rel,-.7,.7)*.25*k,0)
 }
@@ -618,7 +623,7 @@ function knees(s,rest){
   // Where the knee is now, as an angle around the leg. Positive is outwards.
   bends.copy(K).sub(H);const along=bends.dot(shaft);bends.addScaledVector(shaft,-along)
   const out=bends.length(),at=out>.004?atan2(bends.dot(hinge)*q,bends.dot(fore)):0
-  const straight=ease((.09-out)/.07),right=mix(max(at,-inside),0,straight)
+  const straight=ease((.09-out)/.07),right=mix(max(at>1.7?(PI-at)*1.18:at,-inside),0,straight)
   K.copy(H).addScaledVector(shaft,along).addScaledVector(fore,out*cos(right)).addScaledVector(hinge,out*sin(right)*q)
   // Thigh, kneecap and shin face the way the knee bends.
   hinge.multiplyScalar(cos(right)).addScaledVector(fore,-q*sin(right))

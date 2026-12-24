@@ -49,7 +49,8 @@ assert(speedOf('KeyX',2)<speedOf('KeyX',0)*.7)
  const m=solo(),p=m.p[8];carry(m,p,0,0,0);Object.assign(m.p[10],{x:12,z:4})
  m.action('Space',[1,.3],.5,2)
  const x=p.x;for(let i=0;i<60;i++)m.update(1/90,[0,0],false,0)
- assert(p.x>x+3)
+ // From a standing start: three metres in two thirds of a second took no time to get going.
+ assert(p.x>x+2)
 }
 // A blast from 32 m used to be the best shot in the game.
 {

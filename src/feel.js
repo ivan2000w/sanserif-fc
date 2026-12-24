@@ -11,14 +11,28 @@ export function gait([x,z],run){
  const push=hypot(x,z)
  return run?sprint:jog*clamp(push/.6,.45,1)
 }
-// Nobody turns round at a sprint in one step, nor reaches full speed at once.
-export function grip(p,dx,dz,speed){
- const v=hypot(p.vx,p.vz)
- if(!dx&&!dz)return 12
- const along=v>.1?(p.vx*dx+p.vz*dz)/(v*hypot(dx,dz)):1
- if(v>7.6&&along<.5)return 5.6
- return speed>v&&v>5.6&&along>.5?5:8.4
+// A body has weight: legs push it forward, brake it and swing it round only so
+// hard, in m/s². The first steps are the strongest, close to a sprint little is
+// left. Real runners reach about two thirds of these numbers.
+const gain=15,brake=17,swerve=15.5
+export function drive(p,dx,dz,speed,dt,keen=1){
+ const d=hypot(dx,dz)||1,ax=dx/d*speed-p.vx,az=dz/d*speed-p.vz,need=hypot(ax,az),v=hypot(p.vx,p.vz)
+ if(need<1e-6)return
+ const along=v>.3?(ax*p.vx+az*p.vz)/(need*v):1,k=along*along
+ const most=(along>0?gain*(1-.66*min(1,v/9.4)**1.6):brake)*k+swerve*(1-k)
+ // A goalkeeper only covers a few metres, on quick feet.
+ const change=min(need*(1-Math.exp(-dt*12)),most*(p.slot?keen:1.7)*dt)/need
+ p.vx+=ax*change;p.vz+=az*change
 }
+// Where the body turns to: the way it runs, and already towards where it wants
+// to go next while it slows down for that.
+export function facing(p,dx,dz,speed){
+ const d=hypot(dx,dz)
+ if(!d||speed<.6)return Math.atan2(p.vx,p.vz)
+ return Math.atan2(p.vx+dx/d*speed*.5,p.vz+dz/d*speed*.5)
+}
+// The fastest anyone can still go and stop within d metres.
+export const arrive=d=>min(d*3.2,Math.sqrt(22*d))
 
 // A pass asked for while the ball is on its way is played first time.
 const early=.9
