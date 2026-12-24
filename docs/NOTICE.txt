@@ -177,6 +177,13 @@ http://mocap.cs.cmu.edu/
 
 
 Sound
+Club song "Sanserif - C'est nous les G": the club's own.
 Commentary voice generated with Qwen3-TTS (Alibaba Qwen team), Apache License 2.0. It does not imitate a real person.
-Crowd recordings from Freesound, all CC0 1.0 (public domain): _vk, blaukreuz, cgoulao, huubjeroen, FoolBoyMedia, djnicke, benfree, cognito perceptu, HowardV.
+Crowd recordings from Freesound, cut, mixed and reshaped for this game.
+CC0 1.0 (public domain): _vk, blaukreuz, cgoulao, huubjeroen, FoolBoyMedia, djnicke, benfree, cognito perceptu, misjoc, Adam_N, phmiller42.
+Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/):
+"Football Crowd - Near miss" 1, 2, 3 and 3 Near miss 2, Southampton v Hull, by Quistard (freesound.org/s/237675, 237682, 237683, 237684)
+"SI SE PUEDE" by vinjatovix (freesound.org/s/240760)
+"20100711.worldcup.01.oh!", "20100711.worldcup.02.oh!" and "20070516.goal.00" by dobroide (freesound.org/s/101309, 101310, 35034)
+"CrowdShout" and "CrowdShout_1" by edwar64896 (freesound.org/s/250936, 250935)
 Details: https://github.com/ivan2000w/sanserif-fc/tree/main/tools/commentary

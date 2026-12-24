@@ -28,7 +28,7 @@ export class Commentator{
  }
  begin(m,{round=null}={}){
   Object.assign(this,{free:null,freed:-9,m,round,time:0,quiet:0,shot:null,corner:null,steal:null,streak:0,owner:null,deep:null,through:null,
-   half:m.half,goals:m.stats.map(s=>s.goals),passes:m.stats[0].passes,ended:false,paused:false,late:false,turn:-1,moving:false,dangerAt:-9})
+   half:m.half,goals:m.stats.map(s=>s.goals),passes:m.stats[0].passes,ended:false,paused:false,joy:-1,gloom:-1,sing:9,late:false,turn:-1,moving:false,dangerAt:-9})
   if(m.pk){this.say('pkIntro',level.save);return}
   const cup=[ 'introQuarter','introSemi','introFinal'][round]
   // In the cup, the star of the rival team gets a word too.
@@ -94,10 +94,12 @@ export class Commentator{
   const m=this.m,[a,b]=m.stats.map(s=>s.goals),who=m.last,own=who.side!==side
   this.shot=null
   if(side){
+   this.gloom=this.time+9;this.joy=-1
    this.crowd.cue('groan')
    this.say([own?'own':this.voice.has('tg'+who.cast)?'tg'+who.cast:'conceded',...(a===b?['levelThem']:own?[]:Math.random()<.4?['conceded']:[])],level.goal)
    return
   }
+  this.joy=this.time+15;this.gloom=-1;this.sing=this.time+28
   this.crowd.cue('roar')
   const row=own?null:m.marks.get(who.id),n=row?.goals||0
   // The scorer is named, then speaker and stand share the name, three times.
@@ -149,13 +151,15 @@ export class Commentator{
     return
    }
   }
-  if(m.wait||m.delay||m.throwIn){this.crowd.pulse(0);this.crowd.mood(.25);return}
+  // A goal keeps the ground loud, or quiet, long after the ball went in.
+  const after=this.time<this.joy?Math.min(1,.45+(this.joy-this.time)/16):0,floor=this.time<this.gloom?.05:Math.max(.25,after)
+  if(m.wait||m.delay||m.throwIn){this.crowd.pulse(0);this.crowd.mood(floor);return}
   if(!this.moving){this.moving=true;if(m.half===1)this.say('kick',level.play)}
 
   const [a,b]=goals,left=m.opts.seconds-m.elapsed,close=Math.abs(a-b)<2,ending=m.half===2&&left<14
   const holder=m.owner||m.last,side=holder.side,depth=m.b.x*m.dir(side)
   const near=Math.max(0,Math.min(1,(depth-12)/32))
-  this.crowd.mood(Math.min(1,.22+(side?.45:.75)*near+(ending&&close?.3:0)))
+  this.crowd.mood(Math.min(1,Math.max(after,this.time<this.gloom?.08:.22)+(side?.45:.75)*near+(ending&&close?.3:0)))
   this.crowd.pulse(ending&&close?1+(14-left)/20:0)
 
   if(ending&&close&&!this.late){
@@ -183,8 +187,12 @@ export class Commentator{
   }
   if(m.owner)this.deep=zone
   if(this.quiet>7&&near<.4){
-   if(Math.random()<.45||!this.say('calm',level.calm))this.crowd.cue('chant')
+   this.say('calm',level.calm,.7)
    this.quiet=0
+  }
+  // The stand sings while nothing happens, more often when its team is ahead.
+  if(this.time>this.sing&&near<.45&&this.time>this.gloom&&!(this.shot&&this.time-this.shot.at<3)){
+   this.crowd.cue('chant');this.sing=this.time+(a>b?17:24)+Math.random()*10
   }
  }
  duel(){
