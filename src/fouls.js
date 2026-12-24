@@ -57,6 +57,7 @@ export function whistle(m){
  m.b.vx=m.b.vz=m.b.vy=0
  m.stop((penalty?'Penalty !':'Faute de '+p.name)+(card?'<em class="card '+(card===2?'red':'')+'"><i></i>'+(card===2?'Carton rouge':'Carton jaune')+' · '+p.name+'</em>':''),side,x,z,'foul',card+(penalty?3:0))
  m.restart.penalty=penalty
+ m.verdict={kind:penalty?'penalty':'foul',side,card}
  // Who, me? The culprit protests as soon as they are back up.
  m.culprit=p
 }

@@ -4,6 +4,7 @@ import {stadium} from './arena.js'
 import {buildTeam,rig,farRig,newHead,neckline,boots} from './eleven.js'
 import {deadBall} from './deadball.js'
 import {touchline} from './bench.js'
+import {officials} from './officials.js'
 import {perform,writeBones} from './acting.js'
 import * as T from 'three'
 const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
@@ -75,6 +76,7 @@ export function view(root,people,roster){
  const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
  // Fetch the detailed heads of the starting eleven before the first close-up.
  if(!small)setTimeout(()=>newHead.prepare(people.filter(p=>!p.side&&!p.tale).map(p=>p.id)),2500)
+ const referees=officials({scene,tex,flat,dark,rig,farRig,perform,writeBones,small})
  const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small,perform,writeBones})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
  let netActive=false,near=0,skipped=0
@@ -166,9 +168,11 @@ export function view(root,people,roster){
  const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last}:null,goal||m.shot?null:deadBall(m),style)
  if(held){orb.position.set(held.x,held.y,held.z);shadow.position.set(held.x,.019,held.z)}
  // An upright video stays closer to the scorer.
+ lines(m.shot)
  cam.zoom=fixed&&hero&&!view?1.35:1
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
  bench(people,m,b,dt,goal?time:-1,cam)
+ referees(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
  lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing);ren.render(scene,cam)
  render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot||!!m.film;render.free=!!m.free
@@ -177,7 +181,35 @@ export function view(root,people,roster){
  }
  // Replays keep the striker, the ball and the goal in one picture: first from
  // behind the strike, then from behind the net.
- function replayCamera({view,from,end},b,narrow){
+ // Offside: seen along the line itself, so that nothing hides who is ahead.
+ const stripes=[0x36a3ff,0xff3b30].map(c=>{
+  const mat=new T.MeshBasicMaterial({color:c,transparent:true,depthWrite:false}),g=new T.Group()
+  const ground=new T.Mesh(new T.PlaneGeometry(.13,68),mat);ground.rotation.x=-PI/2;ground.position.y=.03
+  const wall=new T.Mesh(new T.PlaneGeometry(68,2.1),new T.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,side:T.DoubleSide}));wall.rotation.y=PI/2;wall.position.y=1.05
+  g.add(ground,wall);g.visible=false;scene.add(g);return g
+ })
+ function lines(shot){
+  const on=shot?.view==='line'
+  stripes.forEach((g,i)=>{
+   const k=on?i?shot.compare:shot.show:0
+   g.visible=k>0
+   if(!k)return
+   g.position.x=i?shot.to:shot.x
+   // Drawn from the far side towards the camera.
+   g.scale.z=k;g.position.z=-34*(1-k)
+   g.children[0].material.opacity=.95;g.children[1].material.opacity=.16
+  })
+ }
+ function replayCamera(shot,b,narrow){
+  const {view,from,end}=shot
+  if(view==='line'){
+   cam.fov=narrow?46:30
+   cx=(shot.x+shot.to)/2;cz=shot.z
+   
+   const near=1-smooth(shot.show*.4+shot.compare*.6)*.45
+   cam.position.set(cx,1+10.5*near,cz+23*near);cam.lookAt(cx,.9,cz)
+   return
+  }
   const mouth=end*52.5,bx=b.x*end>53.6?end*53.6:b.x
   if(view==='net'){
    cam.fov=narrow?58:38
