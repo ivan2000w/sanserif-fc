@@ -3,9 +3,12 @@
 // the replay to draw the same one. It never decides anything in the match.
 // k kind, t seconds since it began, s the leading side (1 left, -1 right),
 // ARMS, crossed for the line-up, stay so until the picture changes.
+// PUNCH, a goalkeeper's fists, h 1 with one hand.
 // h a number the movement may use: a height, or whether the player stays down.
-export const [SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS]=Array(14).keys()
-export const lasts=[.72,.52,.64,1.16,.8,.88,1.45,1.5,.72,.36,2.2,1.9,1,60]
+export const [SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS,PUNCH]=Array(15).keys()
+export const lasts=[.72,.52,.64,1.16,.8,.88,1.45,1.5,.72,.36,2.2,1.9,1,60,.8]
+// A goalkeeper's jump starts this long before the ball is in his gloves.
+export const contact=.36
 // The foot in front at this point of the stride.
 export const sides=p=>Math.cos(p.phase||0)<0?1:-1
 export function begin(p,k,s=sides(p),h=0){p.act={k,t:0,s:s<0?-1:1,h}}

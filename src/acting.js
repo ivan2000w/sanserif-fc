@@ -12,7 +12,8 @@ import {isParty} from './parties.js'
 import {stunt} from './stunts.js'
 import {folded,gazing} from './lineup.js'
 import {fresh as steps,setSkeleton,ankle,toes,choose,follow,ease as glide,land} from './matching.js'
-import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS,lasts} from './acts.js'
+import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS,PUNCH,lasts} from './acts.js'
+import {gloves,fisted} from './gloves.js'
 
 const {sin,cos,PI,hypot,atan2,sqrt,min,max,abs,exp}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
@@ -218,6 +219,7 @@ clipOf[PASS]={c:clips.pass,from:clips.pass.mark-reach[PASS],in:.1,out:.22}
 clipOf[TACKLE]={c:clips.tackle,from:0,in:.07,out:.14}
 clipOf[SLIDE]={c:clips.slide,from:0,in:.07,out:.16}
 clipOf[HEADER]={c:clips.jump,from:0,in:.08,out:.2}
+clipOf[PUNCH]={c:clips.jump,from:0,in:.08,out:.2}
 clipOf[STUMBLE]={c:clips.stumble,from:0,in:.09,out:.3}
 clipOf[TRIP]={c:clips.trip,from:0,in:.09,out:.3}
 clipOf[DIVE]={c:clips.divelow,from:0,in:.07,out:.2}
@@ -367,7 +369,7 @@ function rejoice(s,style,t,k,on){
  }
 }
 const spun=new T.Vector3(),spot=new T.Vector3(),knee=new T.Vector3()
-const lend={solve,limb,turn,hands,crouch,
+const lend={P,G,solve,limb,turn,hands,crouch,arm,setArm,
  // Look this way, whatever the neck and the back are doing.
  face(s,yaw,pitch,roll,k){solve(s);const q=s.q.slice(16,20);store(s,4,G[4].setFromEuler(eu.set(pitch,yaw,roll,'YXZ')));qb.fromArray(s.q,16);qa.fromArray(q).slerp(qb,k).toArray(s.q,16)},
  wrist(s,q,axis,angle){solve(s);const i=q<0?7:13;store(s,i,G[i].premultiply(qb.setFromAxisAngle(spun.set(...axis),angle)))},
@@ -380,7 +382,7 @@ const lend={solve,limb,turn,hands,crouch,
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
  is in metres on the pitch and `size` the scale of the body.
  Returns the pose; its root is relative to the player. */
-export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false,rub=0,thrown,calm=false,meets=0,joy=null,ready=null,strike=null}={}){
+export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,coming=null,rub=0,thrown,calm=false,meets=0,joy=null,ready=null,strike=null}={}){
  const o=v.acting??=fresh(),jump=hypot(p.x-o.x,p.z-o.z)>1.6||dt>.25||o.who!==p.id
  o.who=p.id
  const s=o.out,ang=p.ang,c=cos(ang),n=sin(ang)
@@ -554,7 +556,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   rejoice(s,joy.style,joy.t,k,k*clamp(1.3-speed/1.6))
  }
  // Who pumps a fist has it closed. See fist.js.
- s.fist=closed==='heart'?closed:closed||joy?.style===1&&joy.t>.12||w>.4&&o.act.k===REGRET&&o.act.h===4
+ s.fist=closed==='heart'?closed:closed||w>.4&&fisted(o.act)||joy?.style===1&&joy.t>.12||w>.4&&o.act.k===REGRET&&o.act.h===4
  // Reach for the ball with the tackling foot.
  const [bx,bz]=[ball.x-p.x,ball.z-p.z],lx=(bx*c-bz*n)/size[0],lz=(bx*n+bz*c)/size[2]
  solve(s)
@@ -577,25 +579,9 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   const rel=clamp(o.look-(m.at<0?o.yaw*.1:0),-1.1,1.1)*gaze*.8
   turn(s,3,o.nod*.16*gaze,rel*.42,0);turn(s,4,o.nod*.26*gaze+(extra.headTilt||0)*.6,rel*.5,0)
  }
- // A goalkeeper's hands.
- if(!p.slot&&!p.preview){
-  const d=hypot(lx,lz),y=ball.y/size[1]-(w>0&&o.act.k===HEADER?.25:0),away=w>0&&o.act.k===DIVE&&o.act.t<1.05
-  const want=away?0:p.grip?1:watch?ease((2.6-d)/1.4):0
-  o.hands=jump?want:mix(o.hands||0,want,1-exp(-dt*(away?22:p.grip?9:16)))
-  const at=p.grip?[0,1.13+.012*sin(clock*3),.36]:watch||!o.spot?[clamp(lx,-.7,.7),clamp(y,.16,2.6),clamp(lz,.25,.62)]:o.spot
-  // The ball is gathered in, it doesn't jump to the chest.
-  const pull=p.grip&&o.spot&&!jump?1-exp(-dt*9):1
-  o.spot=at.map((v,i)=>mix(o.spot?.[i]??v,v,pull))
-  // Down to a low ball with knees and back.
-  const low=clamp((.95-o.spot[1])/.7)*o.hands
-  if(low>.02&&!w)crouch(s,.27*low,-.1*low,.95*low)
-  if(o.hands>.01){
-   solve(s)
-   for(const q of [-1,1]){
-    const [X,Y,Z]=o.spot
-    arm(s,q,goal.set(X+q*.125,Y-.03,Z-.07),outwards.set(q*.7,-.7,-.35),o.hands,-1.85+1.35*low)
-   }
-  }
+ if(!p.slot&&!p.preview&&!joy){
+  if(coming)coming={...coming,y:coming.y/size[1],x:(coming.x*c-coming.z*n)/size[0],z:(coming.x*n+coming.z*c)/size[2]}
+  gloves(lend,s,o,{grip:p.grip,coming,act:o.act,w,speed,dt,clock,jump})
  }
  if(abs(otherWeight-(o.planned||0))>.4&&!jump)start(o)
  o.planned=otherWeight

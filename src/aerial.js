@@ -2,7 +2,7 @@
 // jump; the best placed one heads it. Without this the player the ball was
 // meant for got it every time, with defenders watching.
 import {trait} from './character.js'
-import {begin,doing,HEADER} from './acts.js'
+import {begin,doing,HEADER,PUNCH} from './acts.js'
 import {touched} from './offside.js'
 import {ease} from './feel.js'
 const {hypot,abs,exp,sqrt,max,min,sign,sin,cos,atan2}=Math
@@ -106,11 +106,27 @@ function clear(m,p,foes){
  m.stats[p.side].steals++;m.mark(p,'steals')
  m.fx('block')
 }
+// Somebody to jump into the keeper where he meets the ball.
+export const crowded=(m,k,x,z,room=2.1)=>m.teams[1-k.side].some(p=>!p.off&&far(p,x,z)<room)
+// The keeper has won it. The ball still has to get into the gloves.
+function gather(m,t){
+ const {b}=m,{p,fists}=t.hands,d=far(p,b.x,b.z)
+ if(d>.5&&b.y>1.5&&far(p,b.x+b.vx/90,b.z+b.vz/90)<d-.02)return 'wait'
+ delete t.hands
+ if(!fists||d>1.5)return d>1.5?false:p
+ // Fists, with bodies around him.
+ const dir=m.dir(p.side),a=atan2(dir*(.8+Math.random()*.4),(sign(b.z)||1)*(.2+Math.random()*.8)),v=11+Math.random()*4
+ if(!p.act){begin(p,PUNCH,1);p.act.t=.3}
+ loose(m,p,sin(a)*v,cos(a)*v,4)
+ m.mark(p,'saves');m.fx('save','Le gardien dégage du poing !')
+ return true
+}
 // Settles a ball that arrives at head height with both sides near it. Returns
 // true when the ball has been played, 'wait' while it is on its way to a
 // head, and a keeper who has caught it.
 export function duel(m){
  const {b,travel:t}=m
+ if(t?.hands)return gather(m,t)
  if(!high(m)||b.vy>=0||b.y>glove||b.y<1.45||t.age<.35||t.settled||m.opts.air===0)return false
  const gone=[]
  for(const p of m.p){
@@ -140,14 +156,10 @@ export function duel(m){
   return false
  }
  if(!win.slot){
-  // Caught cleanly when he has room for it.
-  if(!m.teams[t.p.side].some(p=>!p.off&&far(p,b.x,b.z)<1.6)||Math.random()<.5)return win
-  // Fists, with bodies around him.
-  const dir=m.dir(win.side),a=atan2(dir*(.8+Math.random()*.4),(sign(b.z)||1)*(.2+Math.random()*.8)),v=11+Math.random()*4
-  if(!win.act){begin(win,HEADER,1);win.act.t=.3}
-  loose(m,win,sin(a)*v,cos(a)*v,4)
-  m.mark(win,'saves');m.fx('save','Le gardien dégage du poing !')
-  return true
+  // Caught cleanly when he has room for it. In a crowd he has mostly made up
+  // his mind on the way up, see prepare() in match.js.
+  t.hands={p:win,fists:doing(win,PUNCH)||!doing(win,HEADER)&&crowded(m,win,b.x,b.z,1.6)&&Math.random()<.5}
+  return gather(m,t)
  }
  clear(m,win,mates)
  delete win.up

@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {build} from 'esbuild'
 import {Match} from '../src/match.js'
+import {arrival} from '../src/gloves.js'
 import {begin,tick,doing,packActs,validActs,readActs,lasts,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,WALL} from '../src/acts.js'
 const squad=JSON.parse(fs.readFileSync(new URL('../src/roster.json',import.meta.url)))
 const dt=1/60,{hypot,acos,abs,min,PI}=Math
@@ -73,7 +74,7 @@ setRest(at.map((p,i)=>({parent:parent[i],position:new T.Vector3(...p)})))
   const was=m.p.map(p=>[p.x,p.z])
   m.wait=false;m.update(dt,[0,0]);clock+=dt
   m.p.forEach((p,j)=>{
-   const s=perform(p,views[j],dt,clock,m.b,p===m.owner,size,{watch:!p.slot&&!m.owner})
+   const s=perform(p,views[j],dt,clock,m.b,p===m.owner,size,{coming:!p.slot&&!m.owner?arrival(p,m.b,{x:m.b.vx,y:m.b.vy,z:m.b.vz}):null})
    assert(s.q.every(Number.isFinite)&&s.root.every(Number.isFinite),'a finite pose')
    assert(s.root[1]>.05&&s.root[1]<1.75,'hips between the grass and a high jump: '+s.root[1])
    const jumped=hypot(p.x-was[j][0],p.z-was[j][1])>1
