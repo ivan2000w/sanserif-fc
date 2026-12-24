@@ -1,5 +1,7 @@
 import {goalCue,goalMusic,songControls} from './anthem.js'
 import {targetFor} from './throwin.js'
+import {strengths,gifts,give,offered} from './gifts.js'
+import {wild} from './character.js'
 import {styles,choose,choices,goalDelay} from './celebrations.js'
 import {gauge} from './power.js'
 import {moveLabel} from './moves.js'
@@ -86,7 +88,7 @@ function updatePanel(a){
  // Crop the original club portrait around the face, including off-centre profiles.
  const crop=badgeCrops[p.id]
  const icon=crop&&!pics[p.id]?badgePhoto(p,crop):face(p)
- $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+a.post.pos+' · '+label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD</div></div>'}
+ $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+a.post.pos+' · '+(wild(match)?strong(p.id,match.gifts):label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD')+'</div></div>'}
 function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" style="--left:'+(p.id===26?'54':'50')+'%;--width:'+(p.id===26?210:p.id===30?132:142)+'%;--up:'+(p.id===30?-14:p.id===6?-7:p.id===19?-12:p.id===14?-6:p.id===11?-8:-2)+'%">'}
 
 const levels={.7:'Découverte',.84:'Détente',1:'Standard',1.16:'Intense'}
@@ -166,6 +168,7 @@ const groupOf=p=>p.role==='GB'?'GB':p.role[0]==='D'?'DEF':p.role[0]==='M'?'MIL':
 const known=p=>p.lock||p.no!==def[p.id].no
 const num=p=>p.no+(known(p)?'':'*')
 const avatar=p=>'<div class="avatar">'+face(p)+'</div>'
+const strong=(id,list=gifts)=>list[id].map(k=>strengths[k].name).join(' · ')
 const statsLabel=p=>p.goals+' B · '+p.assists+' PD'
 const restore=()=>{sel=-1;match?.lineup();save();close()}
 const label=(q,sg,pl)=>q+' '+(+q>1?pl:sg)
@@ -181,6 +184,7 @@ function profile(id){
  let mast='<div class="mast"><img src="'+portrait(p)+'" alt="'+p.full+'"><div class="bio"><small>'+roleName[p.role]+(id===COACH?' &nbsp; · &nbsp; Coach':'')+'</small><h2>'+p.full+'</h2><div class="number">N° '+num(p)+' &nbsp; · &nbsp; '+p.role+'</div></div></div>'
  let card='<div class="studioMast">'+mast+'<button id="view3d">Voir en 3D ↗</button></div>'+'<div class="slot"><span>Jeu &nbsp; · &nbsp; N° '+num(p)+' &nbsp; · &nbsp; '+(index<11?'Titulaire '+spotsOf(tactic.formation)[index].pos:id===COACH?'Coach au bord du terrain':'Sur le banc')+'</span><button id="choose">'+(sel>=0&&sel!==index?'Permuter':index<11?'Changer de poste':'Placer dans le onze')+'</button></div>'
  card+='<div class="metrics">'+metrics.map(([l,v])=>'<div><strong>'+v+'</strong><br>'+l+'</div>').join('')+'</div>'
+ card+='<div class="gifts"><small>Ses deux points forts</small>'+gifts[id].map((k,i)=>'<label><select data-gift="'+i+'" aria-label="Point fort '+(i+1)+'">'+offered(id).map(o=>'<option value="'+o+'" '+(o===k?'selected':'')+'>'+strengths[o].name+'</option>').join('')+'</select><span>'+strengths[k].note+'</span></label>').join('')+'</div>'
  card+='<p class="mini">Cartons jaunes &nbsp; '+p.cards.split('/')[0]+' &nbsp; · &nbsp; Cartons rouges &nbsp; '+p.cards.split('/')[1]+'</p>'
  let note='Les matchs simulés ne modifient pas les statistiques de saison.'
  if(!known(p))note+=' * Numéro de jeu provisoire.'
@@ -190,6 +194,7 @@ function profile(id){
  const current=document.querySelector('.current'),container=document.querySelector('.players')
  container.scrollTop=Math.max(0,current.offsetTop-container.clientHeight*.45);container.scrollLeft=Math.max(0,current.offsetLeft-container.clientWidth*.35)
  $('filter').onchange=e=>{filter=e.target.value;profile(!filter||groupOf(p)===filter?id:def.find(t=>groupOf(t)===filter).id)}
+ document.querySelectorAll('[data-gift]').forEach(s=>s.onchange=()=>{give(id,+s.dataset.gift,s.value);const top=document.querySelector('.split article').scrollTop,all=$('modal').scrollTop;profile(id);document.querySelector('.split article').scrollTop=top;$('modal').scrollTop=all})
  $('sort').onchange=e=>{orderMode=e.target.value;profile(id)}
  bind('view3d',()=>showStudio(id))
  bind('back',backFromCard)
@@ -272,7 +277,7 @@ function showRoster(){
  if(!['roster','profile'].includes(state)){tabScroll=0;scrollTop=0}
  const ours=squadSide(),key=shapeOf(),spots=spotsOf(key),focus=document.activeElement?.dataset
  function row(p,i){
- return '<div class="poolrow '+(sel===i?'chosen':'')+'"><button class="inspect" aria-label="Fiche de '+p.full+'" data-profile="'+i+'">'+avatar(p)+'</button><button class="select" data-s="'+i+'"><div><strong>'+p.full+'</strong><small>'+(banned(p)?'Suspendu':(spots[i]?.pos||p.role)+' · '+statsLabel(p))+'</small></div><b>'+num(p)+'</b></button>'+(board?'<button title="Fiche de saison" data-profile="'+i+'">›</button>':'<input aria-label="Numéro de '+p.name+'" maxlength="2" inputmode="numeric" value="'+p.no+'" data-n="'+i+'"><button data-photo="'+i+'" title="Personnaliser la photo">+</button>')+'</div>'
+ return '<div class="poolrow '+(sel===i?'chosen':'')+'"><button class="inspect" aria-label="Fiche de '+p.full+'" data-profile="'+i+'">'+avatar(p)+'</button><button class="select" data-s="'+i+'"><div><strong>'+p.full+'</strong><small>'+(banned(p)?'Suspendu':(spots[i]?.pos||p.role)+' · '+strong(p.id))+'</small></div><b>'+num(p)+'</b></button>'+(board?'<button title="Fiche de saison" data-profile="'+i+'">›</button>':'<input aria-label="Numéro de '+p.name+'" maxlength="2" inputmode="numeric" value="'+p.no+'" data-n="'+i+'"><button data-photo="'+i+'" title="Personnaliser la photo">+</button>')+'</div>'
  }
  const people=ours?roster.slice(0,11).map(p=>({name:p.name,full:p.full,face:avatar(p)})):reds.cast.map(n=>({name:tales[n].short||tales[n].name,full:tales[n].name,face:'<div class="avatar">'+taleFace(tales[n])+'</div>'}))
  let field='<div class="formation"><svg viewBox="0 0 400 440" preserveAspectRatio="none"><g fill="none" stroke="white" opacity=".5" stroke-width="1.4"><path d="M1 1H399V439H1ZM1 220H399M95 1V72H305V1M95 439V368H305V439M152 1V27H248V1M152 439V413H248V439"/><circle cx="200" cy="220" r="48"/></g></svg>'+people.map((p,i)=>'<button class="guy '+(sel===i?'on':'')+'" aria-pressed="'+(sel===i)+'" aria-label="'+p.full+', '+spots[i].pos+'" style="left:'+spots[i].board[0]+'%;top:'+spots[i].board[1]+'%" data-s="'+i+'">'+p.face+'<em>'+spots[i].pos+'</em><span>'+p.name+'</span></button>').join('')+'</div>'
@@ -430,7 +435,7 @@ function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
  const settings=config?{...opts,weather:config.weather,seconds:config.seconds,tactics}:{...opts,tactics}
  match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,inCup?cupSettings(cup,settings):settings,fx)
  $('rival').textContent=match.rival.short
- if(config)match.celebrations=config.celebrations
+ if(config){match.celebrations=config.celebrations;match.gifts=config.gifts}
  if(teams)match.active=match.humans[online.room.seat].p
  $('netRole').hidden=!teams
  if(!teams)labels.forEach(el=>el.hidden=true)

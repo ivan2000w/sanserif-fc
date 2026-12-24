@@ -1,9 +1,11 @@
 import {startSkill} from './skills.js'
 import {tempo} from './feel.js'
 import {begin,TRIP} from './acts.js'
-// How each fairy-tale opponent plays. Only computer players of the visiting
-// side use this: when a friend controls that side everyone runs the same.
-// pace     running speed, 1 is a Sanserif player
+import {gifted} from './gifts.js'
+// How each player plays: the fairy-tale opponents by the traits below, Sanserif
+// players by their two strengths (gifts.js). When a friend controls the
+// visitors, everyone is equal.
+// pace     running speed, 1 is the usual one
 // tackle   extra reach of a standing challenge, metres
 // shield   how much closer an opponent must come to take the ball, metres
 // dribble  chance to try a feint when a defender closes in
@@ -12,7 +14,13 @@ import {begin,TRIP} from './acts.js'
 // range    longest shot, metres from the goal line
 // through, cross, chip   chance to look for that pass when it is on
 // leap     height at which the ball can be brought down
-export const plain={pace:1,tackle:0,shield:0,dribble:0,hold:1,range:18,through:.3,cross:.5,chip:0,leap:1.25}
+// shot     speed of a shot, 1 is the usual one
+// finish   what a keeper loses in reach against a shot from near, metres
+// thread   how much of their usual reach opponents have on a pass
+// fool     extra chance that a trick works
+// reflex   extra reach of a keeper against shots, metres
+export const plain={pace:1,tackle:0,shield:0,dribble:0,hold:1,range:18,through:.3,cross:.5,chip:0,leap:1.25,
+ shot:1,finish:0,thread:1,fool:0,reflex:0}
 export const traits={
  bear:{note:'Dégage très loin, droit sur ses attaquants.'},
  hare:{pace:1.13,hold:1.5,cross:.9,note:'Le plus rapide. Ne le laisse pas partir dans son couloir.'},
@@ -30,7 +38,7 @@ const full=Object.fromEntries(Object.entries(traits).map(([k,t])=>[k,{...plain,.
 export const wild=m=>!m.humans?.some(h=>h.side)
 // In the cup, each rival has a star who plays above their usual level.
 export const isStar=(m,p)=>!!p.tale&&m.rival?.star===p.tale.key&&!!m.opts.rival
-export const trait=(m,p)=>!p.tale||!wild(m)?plain:isStar(m,p)?m.starTrait??={...full[p.tale.key],...m.rival.boost}:full[p.tale.key]
+export const trait=(m,p)=>!wild(m)?plain:!p.tale?p.id>=0&&m.gifts?.[p.id]?gifted(plain,m.gifts[p.id]):plain:isStar(m,p)?m.starTrait??={...full[p.tale.key],...m.rival.boost}:full[p.tale.key]
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)

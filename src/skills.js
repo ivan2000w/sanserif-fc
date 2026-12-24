@@ -1,6 +1,7 @@
 // Dribbles. A skill is a short scripted run by the player on the ball. Only
 // the match host starts one and decides who is beaten; {kind,t,side,from,to}
 // is enough for every screen to draw the same feet and the same ball.
+import {trait} from './character.js'
 import {cadence} from './motion.js'
 const {PI,sin,cos,atan2,hypot,min,max,abs,random}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
@@ -74,7 +75,7 @@ function beat(m,p){
   if(!all&&abs(wrap(atan2(q.x-p.x,q.z-p.z)-s.from))>1.35)continue
   if(s.kind===NUTMEG&&q!==victim)continue
   // Committed defenders fall for it. That rewards waiting for the tackle.
-  let chance=skill.fool+(q.challengeAt!==undefined||q.kick>.2?.25:0)-.2*(p.tricks||0)-.08*(q.side?level:0)
+  let chance=skill.fool+trait(m,p).fool+(q.challengeAt!==undefined||q.kick>.2?.25:0)-.2*(p.tricks||0)-.08*(q.side?level:0)
   if(!q.slot)chance*=.55
   if(random()<chance){
    const human=m.humans?!!m.own(q):q===m.active

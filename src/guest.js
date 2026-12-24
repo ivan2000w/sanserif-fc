@@ -1,4 +1,5 @@
 import {gait} from './feel.js'
+import {pace} from './character.js'
 import {receive} from './multiplayer.js'
 import {cadence} from './motion.js'
 import {skills} from './skills.js'
@@ -16,8 +17,8 @@ function copyPose(out,p){
 // Replay only movement, on a detached player. Shots, contact, possession,
 // player assignment and the match clock always come from the host.
 function step(m,p,move,run,ms){
- const n=Math.ceil(ms/10)
- for(let i=0;i<n;i++)m.move(p,move[0],move[1],gait(move,run),ms/n/1000)
+ const n=Math.ceil(ms/10),fast=pace(m,p)
+ for(let i=0;i<n;i++)m.move(p,move[0],move[1],gait(move,run)*fast,ms/n/1000)
 }
 export class GuestMotion{
  constructor(){
