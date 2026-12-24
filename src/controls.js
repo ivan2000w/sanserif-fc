@@ -29,6 +29,7 @@ const groups=[
   ['Crochet : roulé de semelle, ou élastico en course','G + côté','Stick droit, côté','Stick droit, côté'],
   ['Râteau','G + arrière','Stick droit, arrière','Stick droit, arrière'],
   ['Coup du sombrero','G + avant','Stick droit, avant','Stick droit, avant'],
+  ['Contrôle orienté','Direction avant de recevoir','Direction avant de recevoir','Direction avant de recevoir'],
   ['Protéger le ballon','G maintenu','L2 maintenu','LT maintenu'],
   ['Roulette','En protégeant : côté','L2 + stick droit, côté','LT + stick droit, côté'],
   ['Petit pont','En protégeant : avant','L2 + stick droit, avant','LT + stick droit, avant']]],
@@ -36,6 +37,7 @@ const groups=[
   ['Changer de joueur','Espace','✕','A'],
   ['Tacler debout','X','○','B'],
   ['Duel aérien : saute juste avant le ballon','X','○','B'],
+  ['Épaule contre épaule : cours à côté du porteur','Pousse vers lui','Pousse vers lui','Pousse vers lui'],
   ['Tacle glissé','V','□','X'],
   ['Presser','C maintenu','△ maintenu','Y maintenu'],
   ['Contenir : recule face au porteur','G maintenu','L2 maintenu','LT maintenu']]]

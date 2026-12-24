@@ -4,6 +4,7 @@ import {protectedFrom} from './skills.js'
 import {begin,SLIDE,TACKLE} from './acts.js'
 import {smother} from './keeper.js'
 import {ease} from './feel.js'
+import {alongside} from './shoulder.js'
 // Distances are in metres. Only the match host assigns defensive runs.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -137,6 +138,8 @@ export function challenge(m,p){
  const o=m.owner,b=m.b,{shield}=trait(m,o)
  if(protectedFrom(m,p))return false
  if(!p.slot)return smother(m,p,o)
+ // Level with him it is shoulder against shoulder, see shoulder.js.
+ if(m.opts.shoulder!==0&&p.challengeAt===undefined&&alongside(m,p,o))return false
  if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+trait(m,p).tackle-shield
  const d=distance(o,p),ball=distance(b,p)
  const level=pace(m,p.side),reach=trait(m,p).tackle-shield
