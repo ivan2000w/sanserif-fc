@@ -102,7 +102,7 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
    }catch{}
   }
  }
- // The scorer's name, called by the speaker and shouted back by the stand.
+ // The scorer's name, first name from the speaker, surname from the stand.
  // Resolves when the last shout is over, or at once if something stops it.
  let chanting=null
  crowd.echo=async(name,times=3)=>{

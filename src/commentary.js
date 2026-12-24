@@ -82,7 +82,7 @@ export class Commentator{
   }
   this.crowd.cue('roar')
   const row=own?null:m.marks.get(who.id),n=row?.goals||0
-  // The scorer is named, then the stand shouts the name back three times.
+  // The scorer is named, then speaker and stand share the name, three times.
   const echo=()=>this.crowd.echo('nom'+who.id)
   const lines=own?['goal']:['g'+who.id,echo]
   const left=m.opts.seconds-m.elapsed
