@@ -80,7 +80,7 @@ export function express(m,p,dt){
  const look=p.look,ahead=enemy&&(enemy.x-p.x)*dir>-.4
  if(m.time>.24&&rim<t.range&&wide<13){
   // Take one more step towards goal when nobody is near.
-  if(rim<12||pressure<3.4||m.time>look.shot){m.fire('shot',null,[0,0],false,rim>18?.66:look.power);return true}
+  if(rim<12||pressure<3.4||m.time>look.shot){m.shoot(p);return true}
  }
  if(look.cross&&m.time>.3&&rim<21&&wide>=11){
   let best=-Infinity,target

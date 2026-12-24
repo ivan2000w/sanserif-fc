@@ -82,6 +82,17 @@ export function shotAim(m,p,[x,z]){
  const open=Math.abs(k.z)>.35?-Math.sign(k.z):p.z>0?-1:1
  return [x,open*.42]
 }
+// A computer player looks up before shooting: which side the goalkeeper leaves
+// open, seen from the ball, and how close to the post to go. Better opponents
+// read it more often. From far out they strike harder, or bend it.
+export function shotPick(m,p){
+ const k=m.teams[1-p.side][0],dir=m.dir(p.side),rim=max(1,52.5-p.x*dir)
+ const middle=p.z*clamp((52.5-k.x*dir)/rim,0,1),off=k.z-middle
+ const open=Math.abs(off)>.12?-Math.sign(off):p.z>0?-1:1
+ const reads=Math.random()<clamp(.2+.65*(m.opts.skill??1),.5,.95)
+ const far=rim>15,bend=far&&Math.random()<.45
+ return {aim:[0,(reads?open:-open)*(.44+Math.random()*.24)],power:bend?.55+Math.random()*.15:far?.62+Math.random()*.2:.4+Math.random()*.25,style:bend?'finesse':''}
+}
 // Across the goal line: near his post when the ball is close, nearer the
 // middle for a long shot, so that both corners stay in reach.
 export const keeperSpot=(z,threat)=>clamp(z*(.39-.21*clamp((threat-7)/13,0,1)),-3.15,3.15)

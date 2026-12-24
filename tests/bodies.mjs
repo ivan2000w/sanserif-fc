@@ -1,0 +1,35 @@
+// Bodies on the ground: nobody lies inside somebody else.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Match} from '../src/match.js'
+import {begin,SLIDE,TRIP} from '../src/acts.js'
+import {gap,lying,makeRoom,trunk} from '../src/bodies.js'
+import {whistle} from '../src/fouls.js'
+const squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url))),dt=1/90,{hypot,PI}=Math
+const make=()=>{const m=new Match(squad,{seconds:600,skill:1,loose:0,fouls:0},()=>{});for(const p of m.p){p.x=-45+p.slot*2;p.z=p.side?-30:-26};m.wait=false;m.bot=()=>{};m.relieve=()=>false;return m}
+
+// A fallen body has a length, a standing one has not
+{const p={x:0,z:0,ang:0};assert(!lying(p));assert.deepEqual(trunk(p),[0,0,0,0])
+ begin(p,TRIP,1,1);assert(!lying(p),'still on the way down');p.act.t=.5;assert(lying(p));p.act.t=9;assert(lying(p),'fouled players stay down')
+ begin(p,SLIDE,1);p.act.t=.5;assert(lying(p));p.act.t=1.1;assert(!lying(p),'back up')}
+
+// A foul from every side: apart soon after, without a jump
+let worst=0
+for(let i=0;i<24;i++)for(const speed of [0,5]){
+ const m=make(),a=m.teams[0][9],o=m.teams[1][5],r=i/24*2*PI
+ m.claim(o);m.active=a;Object.assign(o,{x:0,z:0,ang:0,vx:0,vz:speed});Object.assign(a,{x:-1.1*Math.sin(r),z:-1.1*Math.cos(r),ang:r,slide:.5});begin(a,SLIDE,i%2?1:-1);a.act.t=.12
+ m.called={p:a,o,kind:'slide',back:false};whistle(m);assert(m.delay>0)
+ for(let n=0;n<.8/dt;n++){
+  const was=[a,o].map(p=>[p.x,p.z]);m.update(dt,[0,0])
+  ;[a,o].forEach((p,k)=>worst=Math.max(worst,hypot(p.x-was[k][0],p.z-was[k][1])))
+ }
+ {const [x,z,X,Z]=trunk(o),k=Math.max(0,Math.min(1,((m.b.x-x)*(X-x)+(m.b.z-z)*(Z-z))/((X-x)**2+(Z-z)**2)));assert(hypot(m.b.x-x-(X-x)*k,m.b.z-z-(Z-z)*k)>.55,'the ball lies free')}
+ assert(gap(a,o)>.6,`from ${i*15} degrees at ${speed} m/s: ${gap(a,o)}`)
+}
+assert(worst<.15,'nobody jumps: '+worst)
+
+// Players standing apart are left alone, and nobody leaves the pitch
+{const m=make(),[a,b]=[m.p[3],m.p[14]];Object.assign(a,{x:52,z:33.9,ang:0});Object.assign(b,{x:52.2,z:33.8,ang:0});begin(b,TRIP,1,1);b.act.t=1
+ const far=m.p[7],at=[far.x,far.z];for(let i=0;i<60;i++)makeRoom(m,dt)
+ assert.deepEqual([far.x,far.z],at);for(const p of [a,b])assert(p.x<=52.38&&p.z<=33.94)}
+console.log('Bodies passed')

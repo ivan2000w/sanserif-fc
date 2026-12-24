@@ -62,6 +62,8 @@ try{
  const old=JSON.parse(localStorage.getItem(storageId)||'null')
  if(old){
  Object.assign(opts,old.opts)
+ // Levels keep their name when their strength is retuned.
+ opts.skill={.84:.88,1.16:1.2}[opts.skill]??opts.skill
  for(const [id,data] of Object.entries(old.pics||{}))if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data))pics[id]=data
  const valid=new Set(),used=new Set(),group=[]
  for(let {id,no} of old.numbers||[]){
@@ -105,7 +107,7 @@ function updatePanel(a){
 function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" style="--left:'+(p.id===26?'54':'50')+'%;--width:'+(p.id===26?210:p.id===30?132:142)+'%;--up:'+(p.id===30?-14:p.id===6?-7:p.id===19?-12:p.id===14?-6:p.id===11?-8:-2)+'%">'}
 
 // 0 follows the player, see level.js.
-const levels={0:'Automatique',.7:'Découverte',.84:'Détente',1:'Standard',1.16:'Intense'}
+const levels={0:'Automatique',.7:'Découverte',.88:'Détente',1:'Standard',1.2:'Intense'}
 function summary(){$('setting').textContent='2 × '+opts.seconds+' s  ·  '+levels[opts.skill]+'  ·  '+['Jour','Soir','Pluie'][opts.weather]}
 summary();welcome()
 

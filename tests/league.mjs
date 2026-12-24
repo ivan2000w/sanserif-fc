@@ -32,7 +32,7 @@ assert.deepEqual(drawn(5,2,'turquoise','roses'),drawn(5,2,'turquoise','roses'))
 {
  let l=freshLeague(0,1,42)
  for(let day=0;day<days;day++){
-  const set=leagueSettings(l,{seconds:45,skill:.84}),m=new Match(squad,set,()=>{})
+  const set=leagueSettings(l,{seconds:45,skill:.88}),m=new Match(squad,set,()=>{})
   assert.equal(m.rival.name,field[opponent(l)].name);assert.equal(m.shapes[1],field[opponent(l)].formation)
   const p=m.teams[0][9];for(let i=0;i<2;i++)m.mark(p,'goals');m.mark(m.teams[0][8],'assists')
   const star=m.p.find(q=>q.tale?.key===m.rival.star);assert(star);m.mark(star,'goals')
