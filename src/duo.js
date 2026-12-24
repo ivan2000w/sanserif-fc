@@ -1,3 +1,4 @@
+import {stick} from './stick.js'
 import {commands,neutral} from './multiplayer.js'
 import {level} from './power.js'
 
@@ -104,8 +105,7 @@ export class Duo{
    const menu=!!pad.buttons[9]?.pressed
    if(menu&&!s.was.menu&&pad.index!==list[0].index)this.menu=true
    s.was.menu=menu
-   const axis=i=>Math.abs(pad.axes[i]||0)>.19?pad.axes[i]:0
-   s.stick=[axis(0),axis(1)]
+   s.stick=stick(pad.axes[0],pad.axes[1])
    for(const [i,action] of Object.entries(buttons)){
     const on=!!pad.buttons[i]?.pressed
     if(on&&!s.was[i])s.press(m,action,now)

@@ -1,3 +1,4 @@
+import {stick} from './stick.js'
 import {tales} from './tales.js'
 import {traits} from './character.js'
 // [action, keyboard, PlayStation, Xbox]
@@ -95,9 +96,9 @@ export function controller(){
  let pad
  try{pad=Array.from(navigator.getGamepads?.()||[]).find(g=>g?.connected!==false&&g?.mapping==='standard')}catch{}
  const pressed=i=>!!pad?.buttons[i]?.pressed
- const axis=i=>Math.abs(pad?.axes[i]||0)>.19?pad.axes[i]:0
- const x=pressed(14)||pressed(15)?+pressed(15)-pressed(14):axis(0)
- const z=pressed(12)||pressed(13)?+pressed(13)-pressed(12):axis(1)
+ const [sx,sz]=stick(pad?.axes[0],pad?.axes[1])
+ const x=pressed(14)||pressed(15)?+pressed(15)-pressed(14):sx
+ const z=pressed(12)||pressed(13)?+pressed(13)-pressed(12):sz
  const ps=!!pad&&/sony|054c|dualshock|dualsense|wireless controller|playstation/i.test(pad.id)
  const id=pad?(ps?'PlayStation':'Manette standard'):''
  // Right stick: one skill per flick, back to the centre before the next.

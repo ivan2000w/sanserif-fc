@@ -1,3 +1,5 @@
+import {pacer,report} from './pace.js'
+import {follower} from './follow.js'
 import {goalGroup,smooth} from './group.js'
 import {BENCH,LENS} from './parties.js'
 import {goalDelay,soloLead,styleFor} from './celebrations.js'
@@ -18,12 +20,12 @@ export function view(root,people,roster){
  const ren=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(), cam=new T.PerspectiveCamera(39,1,.15,180)
  root.replaceChildren(ren.domElement);scene.background=new T.Color(0x304961)
- // Reduce only the 3D drawing buffer after sustained missed frames.
+ // Reduce only the 3D drawing buffer when pictures come late, see pace.js.
  // HUD and control hit areas always stay at native CSS resolution.
- let quality=1,slow=0,fast=0
+ const pace=pacer(),lens=follower()
  // A video asks for a picture of its own size, then gives the screen back.
  let fixed=null
- function resize(){if(fixed)return;ren.setPixelRatio(quality*Math.min(1.55,devicePixelRatio,1800/innerWidth));ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?52:31;cam.updateProjectionMatrix()}
+ function resize(){if(fixed)return;ren.setPixelRatio(pace.scale*Math.min(1.55,devicePixelRatio,1800/innerWidth));ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?52:31;cam.updateProjectionMatrix()}
  resize();window.addEventListener('resize',resize)
  let seed=8;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
  const hemi=new T.HemisphereLight(0xfffaff,0xb8baac,2.0),sun=new T.DirectionalLight(0xfff3d6,2.15)
@@ -90,12 +92,7 @@ export function view(root,people,roster){
  const pk=m.pk,weather=m.opts.weather||0,goal=m.restart?.type==='goal'
  let still=!m.throwIn&&weather!==2&&(m.wait||pk?.stage==='aim')
  if(!still&&!document.hidden&&dt>0&&dt<.1){
-  slow=dt>.024?slow+dt:Math.max(0,slow-dt*.65)
-  fast=dt<.019?fast+dt:Math.max(0,fast-dt*6)
-  if((slow>1.4&&quality>.7)||(fast>7&&quality<1)){
-   quality=slow>1.4?Math.max(.7,quality-.15):Math.min(1,quality+.15)
-   slow=fast=0;resize()
-  }
+  if(pace.frame(dt))resize()
  }
  // While the game waits for a restart, thirty pictures a second are enough.
  // The time of the skipped ones counts, or everyone would move in slow motion.
@@ -157,8 +154,8 @@ export function view(root,people,roster){
  }else{
  // A corner shows the kicker and the whole penalty area until the ball drops.
  const corner=m.corner&&zoom!==2&&(!m.corner.taken||m.travel?.age<1.1&&!m.owner)?Math.sign(m.corner.p.x):0
- cx+=((corner?corner*(narrow?43:44):clamp(b.x*.92+active.x*.08+b.vx*.135,-48,48))-cx)*mix
- cz+=((corner?Math.sign(m.corner.p.z)*(m.corner.p.z>0?narrow?15:19:8):clamp(b.z*.94+active.z*.06+b.vz*.12,-31,31))-cz)*mix
+ const open=lens.open(b,m.owner,active,dt,mix===1)
+ ;[cx,cz]=lens.move(corner?[corner*(narrow?43:44),Math.sign(m.corner.p.z)*(m.corner.p.z>0?narrow?15:19:8)]:open,dt,mix===1)
  setPiece+=((corner?1:0)-setPiece)*mix
  if(zoom===2){
  cam.fov=narrow?64:48
@@ -186,7 +183,7 @@ export function view(root,people,roster){
  bench(people,m,b,dt,goal?time:-1,cam,come&&{x:come.x,z:come.z,t:come.party.t,caught:come.party.caught})
  referees(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
- lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing,b,goal,quality>.8)
+ lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing,b,goal,pace.level<2)
  if(m.film?.set>=0)present(ren,cam,m.film.set,m.rival,players,dt)
  else ren.render(scene,cam)
  render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot||!!m.film;render.free=!!m.free
@@ -251,6 +248,12 @@ export function view(root,people,roster){
  }
  render.players=ps=>people=ps
  render.canvas=ren.domElement
+ // For the pause menu: how evenly it ran, how many pixels, on which chip.
+ render.pace=()=>{
+  const gl=ren.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info'),chip=info?String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)):''
+  const said=report(pace.seen)
+  return said&&said+' · '+gl.drawingBufferWidth+' × '+gl.drawingBufferHeight+(chip?' · '+(chip.match(/Apple M\d+[^,)]*|Intel[^,)]*|AMD[^,)]*|Radeon[^,)]*|SwiftShader/)?.[0]||chip.slice(0,40)):'')
+ }
  render.frame=(w,h)=>{
   fixed=w?[w,h]:null;cache=null
   if(!w)return resize()

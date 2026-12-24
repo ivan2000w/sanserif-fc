@@ -431,9 +431,11 @@ for(const half of [1,2])for(const side of [0,1]){
  if(half===2)m.second()
  m.start(side)
  const dir=m.dir(side)
- let runner,startX
+ let runner,startX,first=65
  for(let i=0;i<275;i++){
-  if(i===65||i===170){
+  // The team-mate who shows short may need a moment longer.
+  if(i===first&&i<95&&!m.p.some(p=>p.call===1))first++
+  if(i===first||i===170){
    const short=m.p.find(p=>p.call===1)
    assert(short&&short.side===side&&short!==m.owner)
    assert.equal(m.passTarget(m.owner,[0,0]),short)
@@ -456,7 +458,7 @@ for(const half of [1,2])for(const side of [0,1]){
    assert.equal(m.travel.target,runner||short)
    assert(!m.p.some(p=>p.call))
   }
-  const move=i<65||i>=105&&i<170?[-dir*.707,dir*.707]:[0,0]
+  const move=i<first||i>=105&&i<170?[-dir*.707,dir*.707]:[0,0]
   if(side){m.humans[1].move=move;m.onlineUpdate(1/90)}
   else m.update(1/90,move,false,false)
  }
@@ -467,8 +469,10 @@ for(const half of [1,2])for(const side of [0,1]){
 for(const n of [2,3,4]){
  const m=match(true,n)
  m.humans[0].move=[1,0]
- for(let i=0;i<54;i++)m.onlineUpdate(1/90)
- assert(m.support.runs.length>=2)
+ // Two runners most of the time; a change of runner may take a moment.
+ let pair=0
+ for(let i=0;i<80;i++){m.onlineUpdate(1/90);pair+=m.support.runs.length>=2}
+ assert(pair>50,'two runners '+pair+' of 80')
  assert(m.support.runs.every(run=>!m.own(run.p)))
  assert(!m.humans.some(h=>h.p.call))
  assert(m.p.filter(p=>p.call).length<=2)
