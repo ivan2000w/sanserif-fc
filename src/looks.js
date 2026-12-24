@@ -1,10 +1,10 @@
 // Hair, skin and kit palette, with artistic proportions.
 const fittings=[
- ['crop',0xd79a78,0x6a4e3b,1.01,1.05,1,1.12],
+ ['crop',0xd79a78,0x4c3627,1.01,1.05,1,1.12],
  ['sweep',0xd6a27f,0x15110f,1,1,2,1.08],
- ['longband',0xe6b296,0x3d2a21,1.04,1.05,2,1.08],
- ['waves',0xe9b99c,0x5b3a27,1.01,1.02,2,1.08],
- ['crew',0xf0c5ad,0x6b4a35,1,1,0,1.14],
+ ['longband',0xe6b296,0x35241c,1.04,1.05,2,1.08],
+ ['waves',0xe9b99c,0x4b2f20,1.01,1.02,2,1.08],
+ ['crew',0xf0c5ad,0x5a3d2b,1,1,0,1.14],
  ['capbun',0xc98d69,0x17120f,.99,1.01,2,1.08],
  ['knot',0xdcab90,0x4c382c,1.02,1,.5,1.02],
  ['quiff',0xd2a07a,0x2a211c,1.02,1.06,2,1.08],
@@ -24,7 +24,7 @@ const fittings=[
  ['crop',0xd9a387,0x3e3027,1.04,1.09,2,1.14],
  ['waves',0xe2ae90,0x4d3626,1.03,.97,.55,1.08],
  ['crew',0xe3a886,0x6b492f,1,1.09,2,1.15],
- ['fringe',0xdda88b,0x4a3527,1.03,.96,.6,0.98],
+ ['fringe',0xdda88b,0x3d2b20,1.03,.96,.6,0.98],
  ['visor',0xe0a68b,0x5d3f2c,1,1.12,2,1.14],
  ['bare',0xe3b38a,0x6a4c38,.985,.98,.4,1.0],
  ['sweep',0xc08068,0x2f2c2b,1.015,1.02,.6,1.0],
