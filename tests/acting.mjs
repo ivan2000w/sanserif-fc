@@ -89,6 +89,22 @@ setRest(at.map((p,i)=>({parent:parent[i],position:new T.Vector3(...p)})))
  console.log('Joints that jump between two frames: '+sudden+' of '+frames+', at most '+worst.toFixed(0)+' degrees')
  assert(frames>1e6&&sudden/frames<2e-5)
 }
+{
+ // Shoulder to shoulder: the one who pushes leans in, the one who is losing it
+ // is bent the other way, and nobody's trunk goes through the other one.
+ const chest=(side,k,ball)=>{
+  const p={id:3,slot:4,x:0,z:0,vx:0,vz:6.5,ang:0,phase:0,lean:{side,k}},v={};let s,x=0
+  for(let i=0;i<90;i++){p.phase+=dt*9.6;p.z+=p.vz*dt;s=perform(p,v,dt,i*dt,{x:0,y:.1,z:p.z+.8,vx:0,vy:0,vz:6.5},ball,[1,1,1],{});if(i>=45){
+   const q=new T.Quaternion(),at=new T.Vector3(...s.root)
+   for(const [b,l] of [[0,.12],[1,.18],[2,.27]]){q.multiply(new T.Quaternion(...s.q.slice(b*4,b*4+4)));at.add(new T.Vector3(0,l,0).applyQuaternion(q))}
+   x+=at.x/45}}
+  return x
+ }
+ for(const side of [1,-1])for(const ball of [true,false]){
+  const strong=chest(side,1,ball)*side,weak=chest(side,.2,ball)*side
+  assert(strong>.12&&strong<.36,'leans in: '+strong.toFixed(2));assert(weak<.02&&weak>-.25,'gives way: '+weak.toFixed(2))
+ }
+}
 console.log('Verified slides, kicks, falls, what guests see and smooth poses.')
 {
  // The knee slide travels, stops short of the hoardings and ends in the huddle.

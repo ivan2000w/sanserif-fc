@@ -52,13 +52,16 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const q=before&&dt>0&&dt<.1?{x:(ball.x-before.x)/dt,y:(ball.y-before.y)/dt,z:(ball.z-before.z)/dt}:null
   drift=q&&Math.hypot(q.x,q.y,q.z)<60?q:null
  }
- let duel=0,duelBack=0,rubbing=null
+ let duel=0,duelBack=0,rubbing=null,touching=0
  const beside=(p,q)=>{
   const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz)||1,side=(dx*Math.cos(p.ang)-dz*Math.sin(p.ang))/d
   return Math.max(0,Math.min(1,(1.35-d)/.4))*(Math.abs(side)>.5?side:0)
  }
  function contact(team,owner){
   duel=duelBack=0;rubbing=null
+  // Only bodies that touch lean on each other, see shoulder.js.
+  const [a,b]=team.filter(p=>p.lean)
+  touching=a&&b?Math.max(0,Math.min(1,(1.2-Math.hypot(a.x-b.x,a.z-b.z))/.35)):0
   if(!owner?.slot)return
   let best=1.35
   for(const q of team){
@@ -150,7 +153,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   // comes from acting.js, and the two are blended where they meet.
   if(planned){animate(bones,m);readBones(bones,posed,m.hip,m.shift||0)}
   const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,joy,ready:track||afterGoal?null:v.ready,other:posed,otherWeight:planned,calm:player.act?.k===ARMS,
-   coming:!p.slot&&!owner&&!p.off&&drift?arrival(p,ball,drift):null,still:!!track,thrown,strike:track||afterGoal&&scored?null:boot.swing(p),meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
+   coming:!p.slot&&!owner&&!p.off&&drift?arrival(p,ball,drift):null,still:!!track,thrown,strike:track||afterGoal&&scored?null:boot.swing(p),touching,meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
   v.cocked=p.windup>.05&&!p.act?v.acting.leg:0
   if(v.fist!==s.fist||v.wide!==v.drawn){v.fist=s.fist;v.drawn=v.wide;v.detail(v.wide,v.fist)}

@@ -51,4 +51,17 @@ for(const fast of [2,8.5]){
 {const push=setup=>{const m=make(),[a,b]=[m.teams[0][7],m.teams[1][6]];m.owner=null;Object.assign(a,{x:0,z:0,ang:0,vx:4,vz:0});Object.assign(b,{x:.5,z:0,ang:0,vx:0,vz:0});setup(m,b);jostle(m,dt);return b.vx}
  const free=push(()=>{}),own=push((m,b)=>{m.owner=b}),held=push((m,b)=>{m.owner=b;b.shield=true})
  assert(free>own&&own>held&&held>0)}
+// A defender who catches a runner up from behind gets level and leans on him,
+// most of the time; the rest of the time he puts in a foot.
+{let level=0,feet=0;const n=40
+ for(let i=0;i<n;i++){
+  const m=make(),bot=Match.prototype.bot,o=m.teams[0][9],q=m.teams[1][4],d=m.dir(0)
+  Object.assign(o,{x:-20*d,z:0,vx:6*d,vz:0,ang:d*PI/2});Object.assign(q,{x:-21.6*d,z:i%2?1.1:-1.1,vx:7*d,vz:0,ang:d*PI/2});m.claim(o);m.follow();m.guard=0
+  m.bot=(p,t)=>p===q?bot.call(m,p,t):0
+  let near=9,held=0
+  for(let t=0;t<1.6&&m.owner===o;t+=dt){m.update(dt,[d*.8,0]);if(q.lean){held+=dt;near=Math.min(near,hypot(q.x-o.x,q.z-o.z))}if(q.act)break}
+  if(held>.15&&near<.85)level++;else if(q.act)feet++
+ }
+ console.log('caught up from behind: '+level+' of '+n+' shoulder to shoulder, '+feet+' with the foot')
+ assert(level>n*.4,'gets level')}
 console.log('Bodies passed')
