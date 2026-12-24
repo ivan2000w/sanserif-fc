@@ -346,14 +346,24 @@ export class Match{
  const X=dir*range(tx,-48,47),Z=range(z*dir+b.z*.24,-30,30)
  this.walk(p,X,Z,stroll(length(p.x-X,p.z-Z),6.6*g),dt)
  }
- // Jump in time for a ball that arrives at head height.
- leapFor(){
+ // Get ready for a ball in the air: jump in time when it arrives at head
+ // height, draw the leg back and open up to the goal for a volley.
+ prepare(dt){
  const t=this.travel,b=this.b
- if(!t||t.kind==='shot')return
  for(const p of this.p){
-  if(p.act||!p.slot||p.off||p.block>0||p!==t.target&&!(p.volley?.until>this.elapsed))continue
-  const away=Math.max(0,D(p,b)-.45)/Math.max(4,length(b.vx,b.vz)),y=b.y+b.vy*away-4.905*away*away
-  if(away<.36&&away>.1&&y>1.45&&y<2.5&&(p.x-b.x)*b.vx+(p.z-b.z)*b.vz>0){begin(p,HEADER,1);p.act.t=.36-away}
+  const volley=p.volley?.until>this.elapsed,comes=t&&t.kind!=='shot'&&!p.act&&p.slot&&!p.off&&p.block<=0&&(p===t.target||volley)
+  let cocked=0
+  if(comes&&(p.x-b.x)*b.vx+(p.z-b.z)*b.vz>0){
+   const away=Math.max(0,D(p,b)-.45)/Math.max(4,length(b.vx,b.vz)),y=b.y+b.vy*away-4.905*away*away
+   if(away<.36&&away>.1&&y>1.45&&y<2.5){begin(p,HEADER,1);p.act.t=.36-away}
+   else if(volley&&y<=1.45&&away<.36){
+    cocked=Math.min(1,(.36-away)/.26)
+    const goal=Math.atan2(this.dir(p.side)*52.5-p.x,-p.z)-p.ang
+    p.ang+=Math.atan2(Math.sin(goal),Math.cos(goal))*Math.min(1,dt*20*cocked)
+   }
+  }
+  if(cocked||p.cocked)p.windup=cocked
+  p.cocked=cocked>0
  }
  }
  // The dive that goes with p.dive. Arrives with the ball, at its height.
@@ -479,7 +489,7 @@ export class Match{
  if(!this.humans&&this.travel?.kind==='loose'&&!this.owner&&this.manual<=0&&this.relieve(this.active,hunters[0],dt))this.active=hunters[0]
  if(!this.humans&&this.manual<=0&&this.owner?.side===1&&this.relieve(this.active,hunters[0],dt))this.active=hunters[0]
  if(!this.humans&&!this.owner&&this.travel?.age>(this.travel?.land?2.36:1.65)&&this.manual<=0)this.active=hunters[0]
- park(this);keepAway(this);if(!this.owner)this.leapFor()
+ park(this);keepAway(this);if(!this.owner)this.prepare(dt)
  organise(this,dt)
  organiseSupport(this)
  for(let p of this.p){
