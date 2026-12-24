@@ -62,3 +62,19 @@ for(const style of parties)for(const [x,z] of [[50,3],[-51,-20],[24,31],[-30,0]]
 assert.equal(rolling(release-.01),null)
 {let z=0;for(let t=release;t<release+3;t+=dt){assert(rolling(t)>=z);z=rolling(t)}assert(z>pins.at(-1)[1],'the ball reaches the last pin')}
 console.log('Verified '+parties.length+' celebrations with '+frames+' joint positions, at most '+worst.toFixed(0)+' degrees between two frames.')
+{
+ // The two hands of the heart meet at the fingertips and at the thumbs, and leave a gap between.
+ const out='node_modules/.heart-'+process.pid+'.mjs'
+ await build({stdin:{contents:"export {readRig} from './src/rig.js';export {clenched,heart} from './src/fist.js'",resolveDir:process.cwd()},bundle:true,format:'esm',platform:'node',external:['three'],outfile:out,logLevel:'error'})
+ const {readRig,clenched,heart}=await import(pathToFileURL(out));fs.rmSync(out)
+ const rig=readRig(fs.readFileSync('src/body.sfc')),p=clenched(rig,'heart').position.array,g=rig.geometry.attributes,shoulder=rig.joints[11].position,wrist=rig.joints[13].position
+ const c=Math.cos(rig.spread),s=Math.sin(rig.spread),lean=heart.lean,points=[]
+ for(let i=0;i<g.position.count;i++){
+  if(![0,1,2,3].some(j=>g.skinIndex.array[i*4+j]===13&&g.skinWeight.array[i*4+j]>.5))continue
+  const X=shoulder.x-p[3*i],Y=p[3*i+1]-shoulder.y,l=wrist.y-shoulder.y-X*s-Y*c,t=X*c-Y*s+wrist.x-shoulder.x
+  points.push([l*Math.sin(lean)+t*Math.cos(lean)-heart.middle,l*Math.cos(lean)-t*Math.sin(lean)])
+ }
+ const reach=(a,b)=>Math.max(...points.filter(q=>q[1]>a&&q[1]<b).map(q=>q[0]))
+ assert(abs(reach(.03,.08))<.012,'fingertips meet: '+reach(.03,.08));assert(abs(reach(-.09,-.045))<.012,'thumbs meet: '+reach(-.09,-.045))
+ assert(reach(-.02,.02)<-.02,'a gap between: '+reach(-.02,.02))
+}

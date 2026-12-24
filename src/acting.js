@@ -311,6 +311,8 @@ const lend={solve,limb,turn,hands,crouch,
  // Look this way, whatever the neck and the back are doing.
  face(s,yaw,pitch,roll,k){solve(s);const q=s.q.slice(16,20);store(s,4,G[4].setFromEuler(eu.set(pitch,yaw,roll,'YXZ')));qb.fromArray(s.q,16);qa.fromArray(q).slerp(qb,k).toArray(s.q,16)},
  wrist(s,q,axis,angle){solve(s);const i=q<0?7:13;store(s,i,G[i].premultiply(qb.setFromAxisAngle(spun.set(...axis),angle)))},
+ // Both hands upright, tipped towards each other by `lean`, palms facing: half a heart each.
+ upright(s,lean,k){solve(s);for(const q of [-1,1]){const i=q<0?7:13;qb.copy(G[2]).multiply(qa.setFromEuler(eu.set(PI,0,q*lean,'ZXY')));store(s,i,G[i].slerp(qb,k))}},
  // The chest straight above the hips.
  square(s,k){solve(s);spun.set(0,0,1).applyQuaternion(G[2]);turn(s,1,0,-atan2(spun.x,spun.z)*k,0)},
  at:(x,y,z)=>spot.set(x,y,z),ankle:q=>P[q<0?10:16].toArray(),
@@ -460,7 +462,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   rejoice(s,joy.style,joy.t,k,k*clamp(1.3-speed/1.6))
  }
  // Who pumps a fist has it closed. See fist.js.
- s.fist=closed||joy?.style===1&&joy.t>.12||w>.4&&o.act.k===REGRET&&o.act.h===4
+ s.fist=closed==='heart'?closed:closed||joy?.style===1&&joy.t>.12||w>.4&&o.act.k===REGRET&&o.act.h===4
  // Reach for the ball with the tackling foot.
  const [bx,bz]=[ball.x-p.x,ball.z-p.z],lx=(bx*c-bz*n)/size[0],lz=(bx*n+bz*c)/size[2]
  solve(s)
