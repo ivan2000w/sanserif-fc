@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
 import {Film,walkOut} from '../src/film.js'
+import {lines,presented,staged,cards} from '../src/lineup.js'
+import {formations} from '../src/formations.js'
+import {ARMS} from '../src/acts.js'
 
 const squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url)))
 const solo=()=>new Match(squad,{seconds:90,skill:1,fouls:0},()=>{})
@@ -15,7 +18,7 @@ const watch=(film,m,aspect=1.7,each=()=>{})=>{
   for(const p of m.p)if(p.off)assert(Math.abs(p.x)>99,'sent off means gone')
   if(scene.film)assert([...scene.film.at,...scene.film.to,scene.film.fov].every(Number.isFinite))
   each(scene)
- })){time+=1/30;assert(time<20,'every scene ends');assert.equal(picture(m),before,'the match is untouched')}
+ })){time+=1/30;assert(time<30,'every scene ends');assert.equal(picture(m),before,'the match is untouched')}
  assert.equal(picture(m),before);assert(!film.playing);return {names,time}
 }
 {
@@ -23,9 +26,9 @@ const watch=(film,m,aspect=1.7,each=()=>{})=>{
  const m=solo(),film=new Film();film.open(m)
  const seen=watch(film,m,1.7,()=>{
   const all=m.p.filter(p=>!p.off)
-  for(const a of all)for(const b of all)if(a!==b)assert(Math.hypot(a.x-b.x,a.z-b.z)>.9,'room between players')
+  for(const a of all)for(const b of all)if(a!==b)assert(Math.hypot(a.x-b.x,a.z-b.z)>(film.name in lines?.55:.9),'room between players')
  })
- assert.deepEqual(seen.names,walkOut());assert(seen.time>9&&seen.time<14)
+ assert.deepEqual(seen.names,walkOut());assert(seen.time>24&&seen.time<29)
  film.open(m,false);assert.deepEqual(watch(film,m,.5).names,['stadium'])
 }
 {
@@ -44,5 +47,16 @@ const watch=(film,m,aspect=1.7,each=()=>{})=>{
  film.close(m,true,m.teams[0][7]);assert.deepEqual(watch(film,m,1.7,s=>{party||=s.restart?.type==='goal'}).names,['won']);assert(party)
  let sad=false
  film.close(m,false,m.teams[0][7]);watch(film,m,.5,()=>{sad||=!!m.teams[0][7].act});assert(sad)
+}
+for(const formation of Object.keys(formations))for(const aspect of [.46,1.33,1.78,2.17]){
+ // The line-up: everyone is shown once, inside the picture, arms crossed.
+ const m=new Match(squad,{seconds:90,skill:1,fouls:0,tactics:[{formation},null]},()=>{}),shown=[]
+ for(const name of Object.keys(lines)){
+  const cast=presented(m,name,aspect),at=cards(m,name,aspect),{places}=staged(m,name,lines[name].time-.05,aspect)
+  shown.push(...cast.map(c=>c.p))
+  assert(cast.length&&at.every(c=>c.left>7&&c.left<93),formation+' '+name+' fits '+aspect)
+  for(const {p} of cast){const q=places.get(p);assert(q.act.k===ARMS&&q.act.t>1.2,'time to see the arms crossed');assert(q.vz<.3)}
+ }
+ assert.equal(shown.length,22);assert.equal(new Set(shown).size,22)
 }
 console.log('film ok')

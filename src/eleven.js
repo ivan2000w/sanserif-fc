@@ -11,7 +11,7 @@ import {celebrate,choices,KNEE_SLIDE,kneesAt} from './celebrations.js'
 import {looks} from './looks.js'
 import {heads,readDistant} from './head.js'
 import {react,around,embrace} from './group.js'
-import {KNEES} from './acts.js'
+import {KNEES,ARMS} from './acts.js'
 import {isParty,rolling,BOWLING,SELFIE} from './parties.js'
 import {pose,animate} from './motion.js'
 import {runUp} from './deadball.js'
@@ -127,7 +127,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   // Celebrations and hugs are drawn by motion.js. All the rest
   // comes from acting.js, and the two are blended where they meet.
   if(planned){animate(bones,m);readBones(bones,posed,m.hip,m.shift||0)}
-  const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,joy,ready:track||afterGoal?null:v.ready,other:posed,otherWeight:planned,
+  const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,joy,ready:track||afterGoal?null:v.ready,other:posed,otherWeight:planned,calm:player.act?.k===ARMS,
    watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,thrown,meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
   if(v.fist!==s.fist||v.wide!==v.drawn){v.fist=s.fist;v.drawn=v.wide;v.detail(v.wide,v.fist)}

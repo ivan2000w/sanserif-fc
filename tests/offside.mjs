@@ -44,7 +44,7 @@ const make=(opts={},C=Match)=>{
  assert(Math.abs(m.restart.x-23*d)<.01&&Math.abs(m.restart.z-4)<.01)
  assert.equal(m.proof.p,q);assert.equal(m.proof.line,20*d)
  const text=verdictText(m.proof);assert.equal(text.who,q.name);assert.equal(text.gap,'3,00 m');assert.equal(text.than,m.proof.by.name)
- for(let i=0;i<90*6;i++)m.step(1/90)
+ for(let i=0;i<90*6;i++)m.update(1/90,[0,0])
  assert(!m.delay);assert.equal(m.flagged,null)}
 
 // A real pass, the whole way through: called when ahead, not when level
@@ -54,7 +54,7 @@ for(const [x,called] of [[27,true],[14,false]]){
   const {m,d,a,q}=make();q.x=x*d;q.z=1
   for(const p of m.teams[1])if(p.slot)p.z=p.slot*3+5
   m.fire('pass',q,[d,0],false,.5)
-  for(let i=0;i<200&&!m.verdict&&m.owner!==q;i++)m.step(1/90)
+  for(let i=0;i<200&&!m.verdict&&m.owner!==q;i++)m.update(1/90,[0,0])
   if(m.verdict?.kind==='offside')n++
  }
  assert(called?n>8:n===0,`pass to ${x}: ${n} calls`)
@@ -65,7 +65,7 @@ for(const [x,called] of [[27,true],[14,false]]){
 
 // The replay stops at the pass with both lines, and leaves the match alone
 {const {m,d,a,q}=make(),r=new Replay();q.x=24*d
- for(let i=0;i<60;i++){r.record(m,1/30);if(i===45)judgePass(m,a);m.elapsed+=1/30;q.x+=.05*d}
+ for(let i=0;i<60;i++){r.record(m);if(i===45)judgePass(m,a);m.elapsed+=1/30;q.x+=.05*d}
  touched(m,q);flag(m);m.delay=1;assert(r.challenged(m));r.prove(m);assert.equal(m.proof,null);assert(r.playing)
  const before=m.p.map(p=>[p.x,p.z]).join(),shots=[]
  for(let i=0;i<400&&r.playing;i++)r.step(m,1/30,v=>shots.push({...v.shot,at:q.x*d}))

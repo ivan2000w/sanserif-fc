@@ -5,6 +5,7 @@ import {cadence} from './motion.js'
 import {goalDelay,soloLead} from './celebrations.js'
 import {begin,tick,REGRET} from './acts.js'
 import {habit} from './pause.js'
+import {lines,staged} from './lineup.js'
 
 const {sin,cos,atan2,hypot,min,max,PI,sign}=Math
 const clamp=(v,a,b)=>max(a,min(b,v)),mix=(a,b,k)=>a+(b-a)*k
@@ -12,16 +13,12 @@ const smooth=t=>{const k=clamp(t,0,1);return k*k*(3-2*k)}
 const fields=['x','z','ang','phase','vx','vz','kick','slide','dive']
 const quiet={kick:0,slide:0,dive:0}
 
-// Two lines come out between the benches and stop facing the main stand.
-const walk=1.5,gapX=1.05,gapZ=1.55,front=-27.5,lineZ=-18
+// Two lines come out between the benches.
+const walk=1.5,gapX=1.05,gapZ=1.55,front=-27.5
 const order=team=>team.filter(p=>!p.off)
 function marching(p,i,side,t){
  const z=front-i*gapZ+walk*t
  return {...quiet,x:(side?1:-1)*gapX,z,ang:0,vx:0,vz:walk}
-}
-const spot=(i,side)=>(side?1:-1)*(1.3+i*1.02)
-function standing(p,i,side){
- return {...quiet,x:spot(i,side),z:lineZ,ang:0,vx:0,vz:0}
 }
 const wide=cam=>cam<1
 // Each shot: seconds, where everyone is, and the camera: position, target, angle.
@@ -31,10 +28,10 @@ const shots={
   camera:(t,k,a)=>({at:[mix(-42,-24,k),mix(21,12,k),mix(33,31,k)],to:[mix(6,0,k),mix(5,2,k),mix(-16,-24,k)],fov:wide(a)?66:46})},
  tunnel:{time:4.4,place:marching,
   camera:(t,k,a)=>{const z=front+walk*t;return wide(a)?{at:[mix(.25,-.15,k),1.95,z+mix(7.4,6,k)],to:[0,1.05,z-2.5],fov:58}:{at:[mix(-3.4,-2.1,k),1.5,z+mix(6.6,5,k)],to:[.2,1.15,z-2.5],fov:36}}},
- line:{time:5,place:standing,
-  camera:(t,k,a)=>{const x=mix(-11.2,-2.2,k);return {at:[x+1.5,1.62,lineZ+(wide(a)?4.3:3.5)],to:[x-.7,1.42,lineZ],fov:wide(a)?52:36}}}
+ // Then the line-up, see lineup.js.
+ ...lines
 }
-export const walkOut=(full=true)=>full?['stadium','tunnel','line']:['stadium']
+export const walkOut=(full=true)=>full?['stadium','tunnel',...Object.keys(lines)]:['stadium']
 
 export class Film{
  constructor(){this.clear()}
@@ -89,9 +86,17 @@ export class Film{
   }
   const t=this.clock,fresh=this.fresh
   this.clock+=dt;this.fresh=false
-  let film=null,view
+  let film=null,view,eyes=null
   const teams=m.teams.map(order),cast=this.cast.filter((q,i)=>!m.p[i].off)
-  if(shot){
+  if(lines[this.name]){
+   const set=staged(m,this.name,t,aspect)
+   for(const [p,place] of set.places){
+    const q=this.cast[m.p.indexOf(p)]
+    Object.assign(q,quiet,{act:null},place);q.phase+=cadence(q.vz)*dt
+   }
+   film=set.film;eyes=set.eyes
+   view={active:m.teams[film.set][0],last:m.last,restart:null,delay:0}
+  }else if(shot){
    teams.forEach((team,side)=>team.forEach((p,i)=>{
     const q=this.cast[m.p.indexOf(p)],phase=q.phase
     Object.assign(q,shot.place(p,i,side,t));q.act=null
@@ -125,7 +130,8 @@ export class Film{
    elapsed:fresh?0:1,...view
   }).map(([k,value])=>[k,{value,writable:true}])))
   // Out of the way: on the centre spot, in a net, or where everyone is looking.
-  const ball=this.kind==='won'?{x:end*49,y:.205,z:0,vx:0,vy:0,vz:0}:{x:this.kind==='lost'?-49:0,y:.205,z:this.name==='line'?24:this.kind==='half'?-41:0,vx:0,vy:0,vz:0}
+  // In the line-up they look into the camera.
+  const ball=eyes?{x:eyes[0],y:eyes[1],z:eyes[2],vx:0,vy:0,vz:0}:this.kind==='won'?{x:end*49,y:.205,z:0,vx:0,vy:0,vz:0}:{x:this.kind==='lost'?-49:0,y:.205,z:this.kind==='half'?-41:0,vx:0,vy:0,vz:0}
   const live=m.p.map(p=>[fields.map(k=>p[k]),p.act,p.skill,p.throwPhase])
   try{
    m.p.forEach((p,i)=>{

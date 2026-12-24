@@ -9,7 +9,8 @@ import {trick,brace} from './skills.js'
 import {grip} from './throwin.js'
 import {isParty} from './parties.js'
 import {stunt} from './stunts.js'
-import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,lasts} from './acts.js'
+import {folded,gazing} from './lineup.js'
+import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS,lasts} from './acts.js'
 
 const {sin,cos,PI,hypot,atan2,sqrt,min,max,abs,exp}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
@@ -150,6 +151,7 @@ clipOf[KNEES]={c:clips.knees,from:0,in:.12,out:.25}
 clipOf[TRAP]={c:null,in:.12,out:.16}
 clipOf[REGRET]={c:null,in:.34,out:.45}
 clipOf[WALL]={c:null,in:.3,out:.2}
+clipOf[ARMS]={c:null,in:.62,out:.3}
 // A fouled player ends up on the ground holding a leg.
 const lying=.5
 function actPose(a,clock,out){
@@ -293,6 +295,7 @@ const spun=new T.Vector3(),spot=new T.Vector3()
 const lend={solve,limb,turn,hands,crouch,
  // Look this way, whatever the neck and the back are doing.
  face(s,yaw,pitch,roll,k){solve(s);const q=s.q.slice(16,20);store(s,4,G[4].setFromEuler(eu.set(pitch,yaw,roll,'YXZ')));qb.fromArray(s.q,16);qa.fromArray(q).slerp(qb,k).toArray(s.q,16)},
+ wrist(s,q,axis,angle){solve(s);const i=q<0?7:13;store(s,i,G[i].premultiply(qb.setFromAxisAngle(spun.set(...axis),angle)))},
  at:(x,y,z)=>spot.set(x,y,z),ankle:q=>P[q<0?10:16].toArray(),
  spin(s,axis,angle){qb.setFromAxisAngle(spun.set(...axis),angle);qa.fromArray(s.q,0).premultiply(qb).toArray(s.q,0)}}
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
@@ -402,6 +405,8 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    s.root[1]-=.03*w*m
   }else if(act.k===WALL){
    crouch(s,.03*w,0,.14*w);turn(s,4,.12*w,0,0);guarded(s,w)
+  }else if(act.k===ARMS){
+   folded(lend,s,act,w,clock,id)
   }else if(act.k===REGRET){
    // Legs keep walking underneath. Whoever sprints has other worries.
    feelings(s,act,w*(act.h>2?1:clamp((5-speed)/2)),clock)
@@ -451,7 +456,8 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   }
  }
  // Eyes on the ball. Not while rolling over the grass.
- const gaze=p.preview||joy?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:o.act?.k===REGRET?.12:.25)
+ if(o.act?.k===ARMS)gazing(lend,s,o.act,id)
+ const gaze=p.preview||joy||o.act?.k===ARMS?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:o.act?.k===REGRET?.12:.25)
  if(gaze>.02){
   const aware=ease((o.sole||0))*(hasBall?1:0),own=p.grip||thrown!==undefined&&thrown<1,yaw=own?0:aware>.5?.75*sin(clock*1.15+id):clamp(atan2(lx,lz),-1.15,1.15)*(abs(atan2(lx,lz))>2.5?0:1),far=hypot(lx,lz),pitch=own||aware>.5?.08:clamp(atan2(1.6-ball.y,max(1.6,far)),-.5,.6)
   o.look=jump?yaw:mix(o.look??yaw,yaw,1-exp(-dt*7));o.nod=jump?pitch:mix(o.nod??pitch,pitch,1-exp(-dt*7))
