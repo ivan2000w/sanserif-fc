@@ -19,6 +19,7 @@ import {formations,standard,spotsOf,refit,readTactic} from './formations.js'
 import{view}from'./scene.js'
 import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance,matchFacts,topScorers,otherResults} from './cup.js'
 import * as season from './league.js'
+import {balance,grade,learn,readLevel} from './level.js'
 import {clockText} from './clock.js'
 import {Replay} from './replay.js'
 import {Coach,keyName} from './coach.js'
@@ -28,7 +29,7 @@ import {best} from './report.js'
 import {COACH} from './bench.js'
 import {tales} from './tales.js'
 import {atmosphere} from './atmosphere.js'
-const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:.7,zoom:1,weather:0,sound:1,voice:1,replay:1,shake:1,walk:1}
+const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:0,zoom:1,weather:0,sound:1,voice:1,replay:1,shake:1,walk:1}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
 // Two sides can be set up: the club squad, and the fairy-tale eleven for
 // whoever captains it online.
@@ -45,6 +46,9 @@ const coach=new Coach({
 })
 let cup=readCup(null),cupMatch=false
 try{cup=readCup(localStorage.getItem(cupId))}catch{}
+const levelId='sfc-level-1'
+let level=readLevel(null)
+try{level=readLevel(localStorage.getItem(levelId))}catch{}
 const leagueId='sfc-league-1'
 let league=season.readLeague(null),leagueMatch=false
 try{league=season.readLeague(localStorage.getItem(leagueId))}catch{}
@@ -96,7 +100,8 @@ function updatePanel(a){
  $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+a.post.pos+' · '+(wild(match)?strong(p.id,match.gifts):label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD')+'</div></div>'}
 function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" style="--left:'+(p.id===26?'54':'50')+'%;--width:'+(p.id===26?210:p.id===30?132:142)+'%;--up:'+(p.id===30?-14:p.id===6?-7:p.id===19?-12:p.id===14?-6:p.id===11?-8:-2)+'%">'}
 
-const levels={.7:'Découverte',.84:'Détente',1:'Standard',1.16:'Intense'}
+// 0 follows the player, see level.js.
+const levels={0:'Automatique',.7:'Découverte',.84:'Détente',1:'Standard',1.16:'Intense'}
 function summary(){$('setting').textContent='2 × '+opts.seconds+' s  ·  '+levels[opts.skill]+'  ·  '+['Jour','Soir','Pluie'][opts.weather]}
 summary();welcome()
 
@@ -329,12 +334,20 @@ function showRoster(){
 }
 
 // The whole result in one screen: score, cup progress, man of the match.
-const ladder=Object.keys(levels).map(Number).sort((a,b)=>a-b)
-// Offer the next difficulty after a clear result. The player decides.
+// Offer the automatic difficulty after a clear result. The player decides.
 function advise(gap){
- const i=ladder.indexOf(match.opts.skill),to=ladder[i+(gap>1?1:gap<-1?-1:0)]
- if(i<0||Math.abs(gap)<2||to===undefined)return null
- return {to,text:gap>0?'Belle maîtrise. Envie d’un adversaire plus coriace ?':'Match difficile. Un niveau plus doux laisse plus de temps sur le ballon.'}
+ if(!opts.skill||match.humans?.length>1||Math.abs(gap)<2)return null
+ return gap>0?'Belle maîtrise. Envie d’un adversaire qui progresse avec toi ?':'Match difficile. L’adversaire peut s’adapter à ton niveau.'
+}
+// The automatic level moves once per match, after the last whistle.
+function relevel(){
+ if(match.follows&&!match.learned){
+  const was=grade(level);level=learn(level,match);match.learned=[was,grade(level)]
+  try{localStorage.setItem(levelId,JSON.stringify(level))}catch{}
+ }
+ if(!match.learned)return ''
+ const [was,now]=match.learned
+ return '<div class="advice"><span>'+(now>was?'L’adversaire sera un peu plus fort au prochain match.':now<was?'L’adversaire sera un peu plus doux au prochain match.':'L’adversaire reste à ton niveau.')+'</span><b>Niveau '+now+' / 10'+(now>was?' ↑':now<was?' ↓':'')+'</b></div>'
 }
 function fullTime(){
  const score=finalScore(match),[a,b]=score.goals,draw=!score.pens&&a===b
@@ -371,11 +384,12 @@ function fullTime(){
   (score.pens?'<p class="pens">Tirs au but : '+score.pens.join(' − ')+'</p>':'')+(note?'<p class="note">'+note+'</p>':'')
  if(man)html+='<div class="star">'+avatar(man)+'<div><small>Homme du match</small><strong>'+man.full+'</strong><span>'+star.text+'</span></div></div>'
  const move=wasCup||leagueMatch||match.pk?null:advise(a-b)
- if(move)html+='<div class="advice"><span>'+move.text+'</span><button id="level">Passer en '+levels[move.to]+'</button></div>'
+ if(move)html+='<div class="advice"><span>'+move+'</span><button id="level">Passer en automatique</button></div>'
+ html+=relevel()
  html+=statLines()+goalLines()+'<div class="actions"><button id="cont" class="go">'+next+'</button>'+
   (draw&&!wasCup&&!leagueMatch?'<button id="decide">Tirs au but</button>':'')+'<button id="quit">Accueil</button></div>'
  modal(html,'pause')
- if(move)bind('level',()=>{opts.skill=move.to;save();$('level').textContent='C’est noté';$('level').disabled=true})
+ if(move)bind('level',()=>{opts.skill=0;save();$('level').textContent='C’est noté';$('level').disabled=true})
  bind('quit',home);bind('cont',go);if($('decide'))bind('decide',shootout)
 }
 function statLines(){
@@ -472,8 +486,9 @@ function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
  const selection=config?config.ids.map(([id,no])=>({...def[id],no})):roster
  // Online, the host sends both formations with the kick-off.
  const tactics=config?config.tactics:[{...tactic},rivalTactic]
- const settings=config?{...opts,weather:config.weather,seconds:config.seconds,tactics}:{...opts,tactics}
+ const skill=opts.skill||level.at,settings=config?{...opts,skill,weather:config.weather,seconds:config.seconds,tactics}:{...opts,skill,tactics}
  match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,cupMatch?cupSettings(cup,settings):leagueMatch?season.leagueSettings(league,settings):settings,fx)
+ match.follows=!opts.skill&&!teams&&!pk
  $('rival').textContent=match.rival.short
  if(config){match.celebrations=config.celebrations;match.gifts=config.gifts}
  if(teams)match.active=match.humans[online.room.seat].p
@@ -846,7 +861,7 @@ function tick(t){
    replay.record(match,t/1000)
   }
  }
- else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),sprinting(),pressing())
+ else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else{if(match.follows)balance(match,dt/n);match.update(dt/n,move(),sprinting(),pressing())}
  if(opts.replay&&!online.playing&&!match.pk)replay.record(match)
  if(!match.pk)feelContacts()
  stadium.tick(dt);paint(dt);teach(dt);if(!online.playing&&(match.interval||match.over)){if(match.over&&!match.pk&&opts.walk&&closed!==match)finale();else if(match.interval&&opts.walk&&rested!==match)breather();else pause()}}
