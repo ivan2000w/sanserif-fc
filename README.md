@@ -61,7 +61,9 @@ Contre l’ordinateur, chaque personnage a sa façon de jouer, décrite dans **C
 
 ## Le coach et le banc
 
-Adonis dirige l’équipe depuis la ligne de touche, en pull noir avec son brassard orange. Il suit le ballon, donne des consignes et fête les buts. Les autres joueurs de Sanserif qui ne sont pas dans le onze sont assis sur les deux bancs, avec leur visage. Ils se lèvent et sortent du banc quand Sanserif marque. Un changement dans **Effectif** se voit aussi sur le banc. Si tu places Adonis dans le onze, il joue et quitte la ligne de touche. Le code est dans `src/bench.js`.
+Adonis dirige l’équipe depuis la ligne de touche, en pull noir avec son brassard orange. Il suit le ballon, donne des consignes et fête les buts. Les autres joueurs de Sanserif qui ne sont pas dans le onze sont assis sur les bancs de gauche, avec leur visage. À droite, sept nains en maillot de l’adversaire et leur coach, une sorcière, vivent le match de leur côté. Ils se lèvent et sortent du banc quand Sanserif marque. Un changement dans **Effectif** se voit aussi sur le banc. Si tu places Adonis dans le onze, il joue et quitte la ligne de touche. Le code est dans `src/bench.js`.
+
+Le public suit aussi le match : il se lève sur une occasion, applaudit un tir manqué de peu et saute de joie, mais seulement dans le camp qui marque. Le code est dans `src/mood.js` et `src/crowd.js`.
 
 ## Commentaires et ambiance
 

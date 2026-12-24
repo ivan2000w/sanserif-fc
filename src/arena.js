@@ -1,7 +1,8 @@
 import {scoreboards,flags} from './stands.js'
 import {supporters} from './crowd.js'
 import {bowl,FRONT,CORNER} from './bowl.js'
-import {seats,SEAT} from './bench.js'
+import {feelings} from './mood.js'
+import {seats,shelters,SEAT} from './bench.js'
 import {skies,splashes,wetTurf} from './weather.js'
 import * as T from 'three'
 export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun}){
@@ -49,8 +50,9 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
   for(let y=0;y<96;y+=4){c.fillStyle='#0613281f';c.fillRect(0,y,w,1)}
  })
  ribbon.wrapS=boards.wrapS=T.RepeatWrapping
- const seconds={value:0},cheer={value:0},dusk={value:0}
- const crowd=supporters({rand,time:seconds,cheer,dusk})
+ const seconds={value:0},dusk={value:0}
+ const feel=feelings(),mood={joys:{value:new T.Vector2()},ups:{value:new T.Vector2()},clapping:{value:new T.Vector2()},lows:{value:new T.Vector2()},focus:{value:0}}
+ const crowd=supporters({rand,time:seconds,mood,dusk})
  const build=bowl({tex,dusk,crowd,maps:{boards,ribbon}})
  const updateScreens=scoreboards(scene,tex,basic,make,box),banners=flags(tex)
  const halo=tex(128,128,c=>{
@@ -69,18 +71,18 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
   const lights=new T.Points(lamps,glow);g.add(lights);night.push(lights)
   const props=s.body(),NAVY=0x142a55,GOLD=0xe2b85f,DARK=0x2b323b,WHITE=0xeceff0
   banners.add(g,s,props)
-  if(!r)for(const k of [-1,1]){
+  if(!r)for(const {x} of shelters){
    // Dugouts: a clear canopy over a row of padded seats.
-   const x=k*11
    props.box(x,.08,1.25,9.6,.16,1.9,0x8a9096);props.box(x,1.05,.4,9.6,2,.08,0xb9c4d0)
    for(let i=0;i<5;i++)props.box(x,2.02+.13*Math.sin(i*.75),0.5+i*.36,9.6,.05,.4,0xa9c3d4,0,{glow:.25})
    for(const e of [-4.8,4.8])props.box(x+e,1.05,1.15,.07,2,1.6,0x9fb8c8,0,{glow:.2})
   }
-  if(!r)for(const {x,i} of seats){
-   props.box(x,SEAT.top-.07,.88,.66,.14,.6,i%3?0x4a72b8:GOLD);props.box(x,1.02,.58,.66,.86,.13,i%3?0x4a72b8:GOLD)
+  if(!r)for(const {x,i,side} of seats){
+   const pad=!(i%3)?GOLD:side?0xb23a45:0x4a72b8
+   props.box(x,SEAT.top-.07,.88,.66,.14,.6,pad);props.box(x,1.02,.58,.66,.86,.13,pad)
   }
   // Photographers' stools and broadcast cameras along the boards.
-  for(const u of [-.8,-.45,.45,.8]){
+  for(const u of [-.8,r?-.45:-.55,.45,.8]){
    const x=u*s.half
    for(const k of [-1,1])props.beam([x,1.2,.62],[x+.3*k,.02,.9],.05,DARK)
    props.beam([x,1.2,.62],[x,.02,.25],.05,DARK)
@@ -94,7 +96,7 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  let lines=new T.BufferGeometry();lines.setAttribute('position',new T.BufferAttribute(droplets,3))
  let rain=new T.LineSegments(lines,new T.LineBasicMaterial({color:0xe0f5ff,transparent:true,depthWrite:false,opacity:.41}));scene.add(rain)
  let current=-1
- return (cam,weather,dt,chase,side,close,m,goal)=>{
+ return (cam,weather,dt,chase,side,close,m,goal,ball,roar)=>{
  updateScreens(m,goal,cam)
  dusk.value=weather?1:0
  banners.time.value+=Math.min(dt,.1)*(goal?5.3:3.2)
@@ -103,7 +105,8 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  const turn=seconds.value/9,step=Math.min(1,(turn%1)*9)
  boards.offset.x=(Math.floor(turn)+step*step*(3-2*step))/8%1
  ribbon.offset.x=seconds.value*.006%1
- cheer.value+=((goal?1:0)-cheer.value)*(1-Math.exp(-7*dt))
+ const f=feel(m,ball,dt,roar)
+ mood.joys.value.set(...f.joy);mood.ups.value.set(...f.up);mood.clapping.value.set(...f.clap);mood.lows.value.set(...f.low);mood.focus.value=f.focus
  // Hide the stand between the television camera and the pitch.
  stands[2].visible=chase;stands[1].visible=!chase||!!side;stands[3].visible=!chase||!side
  if(close)stands.forEach(s=>s.visible=true)
