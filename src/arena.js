@@ -59,8 +59,11 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
   c.fillStyle=g;c.fillRect(0,0,128,128)
  })
  const glow=new T.PointsMaterial({map:halo,size:7,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false})
+ let rim
  for(let r=0;r<4;r++){
-  const s=build(r),g=s.group
+  const s=build(r,r===2?'middle':'all'),g=s.group
+  // The near stand opens in the middle for the camera and keeps its corners.
+  if(r===2){rim=s.rim();scene.add(rim,build(r,'ends').group)}
   scene.add(g);stands.push(g)
   const lamps=new T.BufferGeometry();lamps.setAttribute('position',new T.Float32BufferAttribute(s.lamps,3))
   const lights=new T.Points(lamps,glow);g.add(lights);night.push(lights)
@@ -104,6 +107,7 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  // Hide the stand between the television camera and the pitch.
  stands[2].visible=chase;stands[1].visible=!chase||!!side;stands[3].visible=!chase||!side
  if(close)stands.forEach(s=>s.visible=true)
+ rim.visible=!stands[2].visible
  if(current!==weather){
  current=weather;night.forEach(glow=>glow.visible=!!weather);rain.visible=weather===2
  shade.forEach(m=>m.visible=!weather)

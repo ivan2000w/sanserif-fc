@@ -82,7 +82,7 @@ export function view(root,people,roster){
  const referees=officials({scene,tex,flat,dark,rig,farRig,perform,writeBones,small})
  const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small,perform,writeBones})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
- let netActive=false,near=0,skipped=0
+ let netActive=false,near=0,setPiece=0,skipped=0
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
  function render(b,active,dt,zoom,labels,m){
  const pk=m.pk,weather=m.opts.weather||0,goal=m.restart?.type==='goal'
@@ -153,8 +153,11 @@ export function view(root,people,roster){
  cam.fov=narrow?49:24;cam.position.set(narrow?25:30.9,2.14,-.42)
  cam.lookAt(52.5,-.26,0);cx=46;cz=0
  }else{
- cx+=(clamp(b.x*.92+active.x*.08+b.vx*.135,-48,48)-cx)*mix
- cz+=(clamp(b.z*.94+active.z*.06+b.vz*.12,-31,31)-cz)*mix
+ // A corner shows the kicker and the whole penalty area until the ball drops.
+ const corner=m.corner&&zoom!==2&&(!m.corner.taken||m.travel?.age<1.1&&!m.owner)?Math.sign(m.corner.p.x):0
+ cx+=((corner?corner*(narrow?43:44):clamp(b.x*.92+active.x*.08+b.vx*.135,-48,48))-cx)*mix
+ cz+=((corner?Math.sign(m.corner.p.z)*(m.corner.p.z>0?narrow?15:19:8):clamp(b.z*.94+active.z*.06+b.vz*.12,-31,31))-cz)*mix
+ setPiece+=((corner?1:0)-setPiece)*mix
  if(zoom===2){
  cam.fov=narrow?64:48
  let dir=m.dir(active.side);cam.position.set(cx-dir*(narrow?10.5:6.6),cx*dir< -37?5:2.75,cz-dir*1.53)
@@ -163,7 +166,7 @@ export function view(root,people,roster){
  cam.fov=narrow?50:27
  // Close enough to know the players. Move in further as play nears a goal.
  near+=(smooth((Math.abs(b.x)-26)/17)-near)*(mix===1?1:1-Math.exp(-1.6*dt))
- const k=q*(small?.7:.77)*(1-.14*near)
+ const k=q*((small?.7:.77)*(1-.14*near)+setPiece*(narrow?.2:.3))
  // Upright screens look down more, so the pitch fills them and not the stands.
  if(narrow){cam.position.set(cx*.8,28*k,cz*.9+34*k);cam.lookAt(cx,.8,cz+3.4)}
  else{cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-1.25)}}
