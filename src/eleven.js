@@ -15,6 +15,7 @@ import {KNEES,ARMS} from './acts.js'
 import {isParty,rolling,BOWLING,SELFIE} from './parties.js'
 import {pose,animate} from './motion.js'
 import {runUp} from './deadball.js'
+import {striker} from './boot.js'
 import {perform,rejoices,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
 import {printKit,homeShirt} from './kit.js'
 import {rivals} from './cup.js'
@@ -36,6 +37,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   scene.add(model.body)
   return {...model,map,shadow:flat(.85,.59,.012,dark)}
  })
+ const boot=striker()
  let clock=0,colours=rivals.rouges,held=null
  // How close the nearest opponent runs beside the player on the ball, from
  // -1 on the right to 1 on the left, and the same seen by the opponent.
@@ -73,8 +75,9 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
   if(!show)return
-  const player=track||(afterGoal&&scored?react(p,afterGoal,scored):runUp(v,p,dead,dt))
+  const player=track||(afterGoal&&scored?react(p,afterGoal,scored):boot.body(runUp(v,p,dead,dt,boot.behind(p)),p))
   const {ang,x,z,side,id:k,no,tale}=player
+  v.shown=ang
   const look=tale||looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:homeShirt
   const identity=[k,tale?.key,no,shirt,!!crest?.naturalWidth].join('-')
@@ -128,14 +131,15 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   // comes from acting.js, and the two are blended where they meet.
   if(planned){animate(bones,m);readBones(bones,posed,m.hip,m.shift||0)}
   const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,joy,ready:track||afterGoal?null:v.ready,other:posed,otherWeight:planned,calm:player.act?.k===ARMS,
-   watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,thrown,meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
+   watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,thrown,strike:track||afterGoal&&scored?null:boot.swing(p),meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
+  v.cocked=p.windup>.05&&!p.act?v.acting.leg:0
   if(v.fist!==s.fist||v.wide!==v.drawn){v.fist=s.fist;v.drawn=v.wide;v.detail(v.wide,v.fist)}
   const c=Math.cos(ang),n=Math.sin(ang),rx=s.root[0]*v.size[0],rz=s.root[2]*v.size[2]
   const px=x+rx*c+rz*n,pz=z-rx*n+rz*c
   body.position.set(px,s.root[1]*ht+(p.act?0:p.lift||0)+(m.jump||0),pz)
   body.rotation.set(0,ang,0)
-  if(p.grip&&p===owner){
+  if(p.grip&&p===owner||boot.carried(p)){
    // The ball a goalkeeper holds is drawn in the hands.
    const [w,h,d]=v.size;palms(s,hands)
    held={x:x+hands.x*w*c+hands.z*d*n,y:hands.y*h,z:z-hands.x*w*n+hands.z*d*c}
@@ -154,14 +158,16 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
  return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null,dead=null,style=null)=>{
   colours=rival;held=null
   clock+=Math.min(dt,.1)
+  const shift=boot.update(team,vs,ball,dt,owner)
   contact(team,owner)
   expect(team,ball,shootout?ball:owner)
   if(scored&&!group)scored={...scored,spots:around(team,scored)}
+  if(shift)ball={...ball,x:ball.x+shift.x,y:ball.y+shift.y,z:ball.z+shift.z}
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
    const visible=center?track||Math.hypot(p.x-(center.view||center).x,p.z-(center.view||center).z)>(center.view?8:3.8):!shootout||p===shootout.kicker||p===shootout.keeper
    draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,p===hero?style??styles[p.id]:1,afterGoal,track,camera,scored,dead)
   })
-  return held
+  return held||(shift?{shift}:null)
  }
 }
