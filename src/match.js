@@ -19,7 +19,7 @@ import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFre
 import {makeRoom,jostle} from './bodies.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP} from './acts.js'
-import {gait,meet,drive,facing,arrive,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
+import {gait,meet,drive,facing,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -292,11 +292,13 @@ export class Match{
  p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
  let vel=length(p.vx,p.vz)
  if(vel>.6||p!==this.owner){
-  let a=(vel>.6?facing(p,dx,dz,speed):Math.atan2(this.b.x-p.x,this.b.z-p.z))-p.ang
+  const look=p===this.owner||!p.slot||this.steered(p)?null:watching(this,p,vel)
+  let a=(look??(vel>.6?facing(p,dx,dz,speed):Math.atan2(this.b.x-p.x,this.b.z-p.z)))-p.ang
   p.ang+=range(Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*16),-dt*11,dt*11)
  }
  p.phase+=dt*cadence(vel);if(p.heavy)p.heavy=p.heavy<.02?0:p.heavy*Math.exp(-dt*4.2);p.kick=Math.max(0,p.kick-dt*2.85);p.block=Math.max(0,p.block-dt)
  }
+ steered(p){return this.humans?!!this.own(p):p===this.active}
  walk(p,x,z,speed,dt){x=hold(this,p,x);this.move(p,x-p.x,z-p.z,Math.min(speed*pace(this,p),arrive(length(p.x-x,p.z-z))),dt)}
  bot(p,dt,hunter){
  let b=this.b,o=this.owner,dir=this.dir(p.side),g=p.side?this.opts.skill:1,attack=(o||this.last).side===p.side
@@ -343,23 +345,23 @@ export class Match{
  return}
  if(!attack){
  // Collapse towards the ball and keep a central route to goal covered.
- const depth=dir*b.x,back=p.post.line===1
+ const recover=dir*(p.x-b.x)>0,c=b
+ const depth=Math.max(dir*c.x,dir*b.x),back=p.post.line===1
  const line=range(depth-(caught(this)?24:15),-46.5,-3)
  const width=back ? .76 : .73
  const x=dir*range(line+p.post.drop,-47,45)
- const z=range(p.post.z*dir*width+b.z*(back ? .33 : .48),-31,31)
- const recover=dir*(p.x-b.x)>0
+ const z=range(p.post.z*dir*width+c.z*(back ? .33 : .48),-31,31)
  const pace=(recover?8.24:6.67)+(g-1)*3.7
- this.walk(p,x,z,back||recover?pace:stroll(length(p.x-x,p.z-z),pace),dt)
+ station(this,p,x,z,recover?pace:stroll(length(p.x-x,p.z-z),pace),dt)
  return
  }
  if(supportRun(this,p,dt))return
- let {z,anchor,push,line}=p.post,depth=b.x*dir
+ let {z,anchor,push,line}=p.post,q=this.pivot,c={x:(q.x+b.x)/2,z:(q.z+b.z)/2},depth=c.x*dir
  let tx=anchor+depth*(line===1?.53:.77)
  if(push!==undefined)tx=Math.max(tx,depth+push)
  if(depth>30&&push!==undefined)z*=.57
- const X=dir*range(tx,-48,47),Z=range(z*dir+b.z*.24,-30,30)
- this.walk(p,X,Z,stroll(length(p.x-X,p.z-Z),6.6*g),dt)
+ const X=dir*range(tx,-48,47),Z=range(z*dir+c.z*.24,-30,30)
+ station(this,p,X,Z,stroll(length(p.x-X,p.z-Z),6.6*g),dt)
  }
  // Get ready for a ball in the air: jump in time when it arrives at head
  // height, draw the leg back and open up to the goal for a volley.
@@ -512,7 +514,7 @@ export class Match{
  if(!this.humans&&this.manual<=0&&this.owner?.side===1&&this.relieve(this.active,hunters[0],dt))this.active=hunters[0]
  if(!this.humans&&!this.owner&&this.travel?.age>(this.travel?.land?2.36:1.65)&&this.manual<=0)this.active=hunters[0]
  park(this);keepAway(this);if(!this.owner)this.prepare(dt)
- organise(this,dt)
+ organise(this,dt);centre(this,dt)
  organiseSupport(this)
  for(let p of this.p){
  p.shield=p.contain=false

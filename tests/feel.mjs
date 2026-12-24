@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
 import {SharedMatch,sides} from '../src/multiplayer.js'
-import {gait,jog,sprint,meet,ease,shotPick,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser,reaction,beaten} from '../src/feel.js'
+import {station,gait,jog,sprint,meet,ease,shotPick,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser,reaction,beaten} from '../src/feel.js'
 import {Coach,lessons,keyName} from '../src/coach.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
 const solo=(skill=1)=>new Match(squad,{seconds:900,skill,fouls:0},()=>{})
@@ -213,4 +213,25 @@ console.log('Verified that a ball past the goalkeeper is not caught.')
  }
  assert(goals>24&&goals<135,goals+' of 300 from twenty metres')
  console.log('Verified that opponents threaten from range:',goals,'of 300.')
+}
+{
+ // Off the ball: open to the play up to a jog, face first in a run, and no
+ // running there and back for a pass that moves the play by a metre or two.
+ const near=(a,b)=>Math.abs(Math.atan2(Math.sin(b-a),Math.cos(b-a)))
+ const m=solo(1);stage(m);const p=m.teams[1][6],o=m.teams[0][8]
+ Object.assign(o,{x:0,z:0});m.claim(o);m.follow();Object.assign(p,{x:0,z:12,ang:0,vx:0,vz:0})
+ for(let i=0;i<90;i++)m.move(p,0,1,2.6,dt)
+ assert(p.vz>2.4&&near(p.ang,Math.PI)<.15,'steps back facing the ball')
+ for(let i=0;i<90;i++)m.move(p,0,1,7.5,dt)
+ assert(near(p.ang,0)<.15,'runs face first')
+ const you=m.active;Object.assign(you,{x:0,z:12,ang:0,vx:0,vz:0});m.owner=null
+ for(let i=0;i<60;i++)m.move(you,0,1,2.6,dt)
+ assert(near(you.ang,0)<.2,'whoever is steered goes where the stick points')
+ Object.assign(p,{x:10,z:0,vx:0,vz:0,settled:false})
+ for(let i=0;i<30;i++)station(m,p,10.3,0,6,dt)
+ for(let i=0;i<120;i++)station(m,p,10+1.6*Math.sin(i/9),0,6,dt)
+ assert(Math.abs(p.x-10)<.05,'holds the position')
+ for(let i=0;i<150;i++)station(m,p,14,0,6,dt)
+ assert(Math.abs(p.x-14)<.8,'and goes when the play has moved on')
+ console.log('Verified players off the ball: facing the play and holding their place.')
 }
