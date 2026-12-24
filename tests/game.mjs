@@ -138,7 +138,7 @@ console.log('32 head meshes, foot placement, solo and guest shot/pass power and 
 
 import {celebrate,styles,validStyle,closeTime,choices} from '../src/celebrations.js'
 assert(choices.length===32&&choices.every(validStyle))
-assert.deepEqual([...styles.keys()],[0,1,3,5,6,7,8,9,10,11,12,13,14])
+assert.deepEqual([...styles.keys()],[0,1,3,5,6,7,8,9,10,11,12,13,15,16,17,18,19,14])
 for(const removed of [2,4])assert(!validStyle(removed))
 for(const style of styles.keys()){
  for(let i=0;i<130;i++){

@@ -8,6 +8,7 @@ import {looks} from './looks.js'
 import {printKit,homeShirt,badge} from './kit.js'
 import {pose,animate,cadence} from './motion.js'
 import {smooth} from './group.js'
+import {hugged} from './parties.js'
 import {taleHead} from './taleHeads.js'
 
 const {sin,cos,PI,abs,exp,hypot,atan2,acos,sqrt,max,min}=Math
@@ -33,6 +34,9 @@ export function staff(playing,roster){
  const on=new Set(playing)
  return {coach:!on.has(COACH),bench:roster.map(p=>p.id).filter(id=>id!==COACH&&!on.has(id))}
 }
+
+// Where they stand then, from left to right.
+const round=[-2.75,-2,-1.3,-.6,.15,.85,1.55,2.3].map((x,i)=>({x:x-9,z:i%2?-34.55:-35.1}))
 
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
 const near=(a,b)=>atan2(sin(b-a),cos(b-a))
@@ -73,6 +77,8 @@ const arms={
  shout:b=>both(b,s=>[s*.105,.215,.2],s=>[s*.45,-1,.1],true),
  clap:(b,t)=>{const o=.035+.1*abs(sin(t*9));both(b,s=>[s*o,.08,.33],s=>[s,-.6,-.1],true)},
  // Both hands push the team up the pitch.
+ // Arms round whoever comes running.
+ hug:(b,t)=>both(b,s=>[s*.19,.16+.03*sin(t*8+s),.43],s=>[s,-.2,-.1],true),
  press:(b,t)=>{const k=.5+.5*sin(t*6);both(b,s=>[s*.2,.12+.06*k,.3+.19*k],s=>[s,-.7,-.1],true)},
  // The roar of the club portrait: elbows out, fists by the waist.
  roar:(b,t)=>{const k=.02*sin(t*24);both(b,s=>[s*.27,-.1+k,.25],s=>[s,-.1,-.55],true)},
@@ -262,9 +268,13 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
   if(ours)return depth>24?(r<.6?'press':'shout'):r<.35?'point':r<.6?'clap':r<.8?'folded':'hips'
   return depth<-20?(r<.6?'shout':'point'):r<.4?'folded':r<.7?'hips':'press'
  }
- function coach(v,boss,people,m,b,dt,goal,scored,cam,k){
+ function coach(v,boss,people,m,b,dt,goal,scored,cam,k,meet){
   let speed=0,z=-35.5,want=boss.x
-  if(goal>=0){boss.going=false;if(scored&&goal>1.9)want=boss.home+clamp(b.x*.05,-3,3)}
+  if(meet){
+   // The scorer comes over: out to the line, and into each other's arms.
+   want=-9;z=-33.75;boss.going=false
+   const d=want-boss.x;speed=abs(d)<.03?0:clamp(abs(d)*3.2,.2,4)*Math.sign(d)
+  }else if(goal>=0){boss.going=false;if(scored&&goal>1.9)want=boss.home+clamp(b.x*.05,-3,3)}
   else{
    want=boss.home+clamp(b.x*.12,-4,4)+.5*sin(clock*.23+boss.side*2)
    // Room for a throw-in or a winger on the line.
@@ -273,12 +283,12 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
    if(abs(want-boss.x)<.2)boss.going=false
    if(boss.going)speed=clamp(abs(want-boss.x)*1.4,.5,1.7)*Math.sign(want-boss.x)
   }
-  boss.vx+=(speed-boss.vx)*(1-exp(-dt*5));boss.x+=boss.vx*dt
+  boss.vx+=(speed-boss.vx)*(1-exp(-dt*(meet?14:5)));boss.x+=boss.vx*dt
   if(k===1&&goal<0){boss.x=want;boss.vx=0;boss.going=false}
   boss.z+=(z-boss.z)*(k===1?1:1-exp(-dt*2.2))
   const pace=abs(boss.vx),walking=pace>.35
   boss.phase+=dt*cadence(pace)
-  const face=walking?Math.sign(boss.vx)*1.25:clamp(atan2(b.x-boss.x,b.z-boss.z),-1.1,1.1)
+  const face=meet&&!walking?0:walking?Math.sign(boss.vx)*1.25:clamp(atan2(b.x-boss.x,b.z-boss.z),-1.1,1.1)
   boss.ang+=near(boss.ang,face)*(k===1?1:1-exp(-dt*5))
   if(!seen(v,boss.x,boss.z,cam,12))return
   // The same steps and foot work as the players.
@@ -286,27 +296,28 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
   writeBones(v.bones,s)
   let lift=0
   if(goal>=0&&scored){
-   const roar=goal<1.9
+   const roar=meet?meet.t<hugged:goal<1.9
    p.lean=roar?-.13+.03*sin(goal*25):.02;p.headTilt=roar?-.2:-.12
-   if(!roar&&goal<4.6)lift=.3*abs(sin(goal*6.3))
+   if(!roar&&(meet||goal<4.6))lift=.3*abs(sin(goal*6.3))
   }else if(goal>=0){p.lean=.12+.1*smooth(goal);p.headTilt=.14*smooth(goal-.6)}
   // Knees give on the way up and down.
   if(lift)for(const j of [8,14]){v.bones[j].rotateX(-1.1*lift);v.bones[j+1].rotateX(2*lift);v.bones[j+2].rotateX(.9*lift)}
   v.bones[1].rotateX(p.lean*.55);v.bones[2].rotateX(p.lean*.45);v.bones[4].rotateX(p.headTilt)
-  const act=goal>=0?(scored?(goal<1.9?'roar':goal<4.6?'raised':'clap'):goal<2.3?'head':'hips'):walking?'':gesture(m,b,boss.side)
+  const act=goal>=0?(scored?meet?meet.t<-.25?'raised':meet.t<hugged?'hug':'raised':(goal<1.9?'roar':goal<4.6?'raised':'clap'):goal<2.3?'head':'hips'):walking?'':gesture(m,b,boss.side)
   if(act)arms[act](v.bones,clock)
   v.walking=true
   settle(v,v.fresh?1:k===1?1:1-exp(-dt*(goal>=0?13:7)))
   const c=cos(boss.ang),n=sin(boss.ang),rx=s.root[0]*size[0],rz=s.root[2]*size[2]
   place(v,boss.x+rx*c+rz*n,s.root[1]*size[1]+lift,boss.z-rx*n+rz*c,boss.ang,0)
  }
- function substitute(v,seat,m,b,dt,goal,scored,cam,k){
+ function substitute(v,seat,m,b,dt,goal,scored,cam,k,spot){
   const {look,seed}=v,ht=look.height
   v.style=(seat.i+(seat.x>0?5:7))*2%7%3
   let x=seat.x,z=SEAT.z,up=0,out=0,t=0
   if(goal>=0&&scored){
    t=goal-.08-.42*seed;up=smooth(t/.45);out=smooth((t-.3)/1.05)
-   z+=(1.75+.35*noise(v.id+80))*out;x-=.35*Math.sign(x)*out
+   if(spot){out=smooth((t-.3)/1.5);x+=(spot.x-x)*out;z+=(spot.z-z)*out}
+   else{z+=(1.75+.35*noise(v.id+80))*out;x-=.35*Math.sign(x)*out}
   }
   if(!seen(v,x,z,cam,small?5:7))return
   const yaw=clamp(atan2(b.x-x,b.z-z),-1.15,1.15),floor=z>SEAT.edge?0:SEAT.floor
@@ -332,7 +343,7 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
   v.shadow.visible=out>0||!v.wide
  }
  let last=''
- return (people,m,b,dt,goal,cam)=>{
+ return (people,m,b,dt,goal,cam,meet)=>{
   print(m.rival)
   const playing=people.filter(p=>!p.side).map(p=>p.id),key=playing.join()
   if(key!==last){
@@ -347,9 +358,13 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
   mode=now;clock+=step
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   const lost=goal>=0&&!scored
-  if(crew.coach)coach(figure(COACH),bosses[0],people,m,b,step,goal,scored,cam,k)
+  if(crew.coach)coach(figure(COACH),bosses[0],people,m,b,step,goal,scored,cam,k,meet)
   coach(figure(RIVAL),bosses[1],people,m,b,step,goal,lost,cam,k)
-  crew.bench.forEach((id,i)=>substitute(figure(id),order[0][i],m,b,step,goal,scored,cam,k))
+  // The nearest reserves gather round when the scorer comes to the bench.
+  const spots=new Map()
+  if(meet)crew.bench.map((_,i)=>i).filter(i=>order[0][i]).sort((i,j)=>abs(order[0][i].x+9)-abs(order[0][j].x+9)).slice(0,round.length)
+   .sort((i,j)=>order[0][i].x-order[0][j].x).forEach((i,n)=>spots.set(i,round[n]))
+  crew.bench.forEach((id,i)=>substitute(figure(id),order[0][i],m,b,step,goal,scored,cam,k,spots.get(i)))
   for(let i=0;i<(small?5:7);i++)substitute(figure(RIVAL+1+i),order[1][i],m,b,step,goal,lost,cam,k)
  }
 }

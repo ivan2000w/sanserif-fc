@@ -5,7 +5,7 @@ import {soloLead} from './celebrations.js'
 // spot, up to four team-mates join, and from `at` seconds on the act begins.
 // Like group.js, everything follows from the frozen goal and the shared clock.
 // The poses are in stunts.js.
-export const [FLIP,ROBOT,BOWLING,FISHING,TRAIN,ROWING,CRADLE,SELFIE]=[6,7,8,9,10,11,12,13]
+export const [FLIP,ROBOT,BOWLING,FISHING,TRAIN,ROWING,CRADLE,SELFIE,LENS,SHIRT,FRIEND,BENCH,CLAP]=[6,7,8,9,10,11,12,13,15,16,17,18,19]
 const {sin,cos,atan2,hypot,sqrt,min,max,abs,sign,PI}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
@@ -21,6 +21,12 @@ const reel=t=>{const u=clamp((t-hooked)/(landed-hooked))*4,n=Math.floor(u);retur
 // Metres in front of the scorer and to the left, and the way they face.
 const beside=(gap,back=0)=>i=>({x:[-1,1,-2,2][i]*gap,z:-back*abs([-1,1,-2,2][i]),ang:0})
 const file=gap=>i=>({x:0,z:-(i+1)*gap,ang:0})
+// When the hands meet, for everyone in front of the stand: faster and faster.
+export const claps=[.75,1.85,2.65,3.25,3.7,4.05,4.35]
+// The scorer lets go of the coach and turns to the pitch.
+export const hugged=1.5
+// `home` puts the scorer somewhere else than close by, `face` is the way they
+// look, `count` how many come along. A second `cam` in `then` takes over at `cut`.
 // The view: angle from the front, metres away, height, and the middle of it.
 const plans={
  [FLIP]:{at:1.05,cam:{turn:.75,drift:-.25,r:5.4,y:1.25,look:1.15}},
@@ -30,8 +36,13 @@ const plans={
  [TRAIN]:{at:1.75,mates:file(.74),cam:{turn:.5,drift:-.12,r:8.8,y:2.5,look:.8,z:.2}},
  [ROWING]:{at:1.9,mates:file(.92),cam:{turn:1.2,drift:-.05,r:6.4,y:1.55,look:.55,z:-1.5}},
  [CRADLE]:{at:1.8,mates:beside(.88,.1),cam:{turn:.32,drift:-.13,r:6.1,y:1.5,look:.98}},
- [SELFIE]:{at:1.7,mates:i=>({x:[-.56,.54,-1.06,1.04][i],z:[-.3,-.28,-.62,-.64][i],ang:[.12,-.12,.26,-.26][i]}),cam:{turn:.02,drift:.02,r:4.1,y:1.62,look:1.32,end:-.9}}
+ [SELFIE]:{at:1.7,mates:i=>({x:[-.56,.54,-1.06,1.04][i],z:[-.3,-.28,-.62,-.64][i],ang:[.12,-.12,.26,-.26][i]}),cam:{turn:.02,drift:.02,r:4.1,y:1.62,look:1.32,end:-.9}},
+ [LENS]:{at:1.7,late:.45,behind:true,home:s=>({x:clamp(s.x,-44,44),z:clamp(s.z+5,-20,26)}),mates:i=>({x:[-.62,.6,-1.12,1.1][i],z:[-.95,-.9,-1.35,-1.4][i],ang:[.1,-.1,.2,-.2][i]}),cam:{lens:1.55,y:1.5,look:1.47}},
+ [SHIRT]:{at:1.75,behind:true,mates:i=>({x:[-1.2,1.2,-1.95,1.95][i],z:[-1.1,-1.1,-1.6,-1.6][i],ang:[.35,-.35,.45,-.45][i]}),cam:{turn:.09,drift:-.035,r:4.3,y:1.25,look:1.4,end:-.5}},
+ [BENCH]:{at:1.75,face:PI,home:()=>({x:-9,z:-33.1}),way:1,mates:i=>({x:[1.15,-1.3,1.95,2.7][i],z:[-.25,.45,-.65,-.05][i],ang:[-.6,.9,-.75,-.9][i]}),cam:{turn:.95,drift:-.17,r:8.2,y:1.75,look:1.02,z:-.7}},
+ [CLAP]:{at:2,face:PI,count:6,home:s=>({x:clamp(s.x,-34,34),z:-24.5}),mates:i=>({x:[-1,1,-2,2,-3,3][i]*1.02,z:0,ang:0}),cam:{turn:.42,drift:-.07,r:8.6,y:1.35,look:1.75},cut:2.25,then:{turn:PI-.62,drift:.09,r:6.9,y:1.5,look:1.12}}
 }
+plans[FRIEND]=plans[SHIRT]
 export const isParty=style=>style in plans
 // Seconds of one run in the player's profile.
 export const partyLoop=4.6
@@ -57,30 +68,39 @@ function run(p,from,to,ang,t,at){
 const radius=3.1,pace=2.5
 function track(s,way){const a=s/radius;return {x:way*radius*(1-cos(a)),z:radius*sin(a),ang:way*a}}
 
+// Those far away are already on their way when the camera cuts to the scorer.
+function nearer(from,to){
+ const dx=from.x-to.x,dz=from.z-to.z,d=hypot(dx,dz)
+ if(d>9){from.x=to.x+dx/d*9;from.z=to.z+dz/d*9}
+}
 export function party(people,hero,time,style,coast){
  const plan=plans[style],t=time-soloLead,group=new Map(),start=coast(hero,soloLead)
- const wide=!!plan.mates,home={x:clamp(start.x,wide?-42.5:-48.5,wide?42.5:48.5),z:clamp(start.z,-25,wide?20:28)}
+ const wide=!!plan.mates,home=plan.home?.(start)||{x:clamp(start.x,wide?-42.5:-48.5,wide?42.5:48.5),z:clamp(start.z,-25,wide?20:28)}
  // Everybody faces the stand with the cameras, whichever goal it was.
- const way=-sign(home.x)||1,act=t-plan.at
- const lead=t<=0?coast(hero,time):run(hero,start,home,0,t,plan.at)
- lead.party={style,t:act,role:0}
+ const way=plan.way||-sign(home.x)||1,face=plan.face||0,act=t-plan.at
+ if(style===LENS){start.x=home.x-way*1.3;start.z=home.z-5.6}
+ nearer(start,home)
+ const lead=t<=0?coast(hero,time):run(hero,start,home,face,t,plan.at)
+ lead.party={style,t:act,role:0,on:t>0}
  lead.join=0
  group.set(hero,lead)
  if(plan.mates){
-  const near=people.filter(p=>p!==hero&&p.side===hero.side&&p.slot&&!p.off).sort((a,b)=>hypot(a.x-hero.x,a.z-hero.z)-hypot(b.x-hero.x,b.z-hero.z)||a.slot-b.slot).slice(0,4)
+  const near=people.filter(p=>p!==hero&&p.side===hero.side&&p.slot&&!p.off).sort((a,b)=>hypot(a.x-hero.x,a.z-hero.z)-hypot(b.x-hero.x,b.z-hero.z)||a.slot-b.slot).slice(0,plan.count||4)
   // Nobody crosses over: whoever comes from the left stands on the left.
   const spots=near.map((_,i)=>({i,...plan.mates(i)})),order=[...near].sort((a,b)=>a.x-b.x)
   // Onlookers stand where they don't block the view.
   for(const s of spots)if(s.far){s.x*=-way;s.ang*=-way}
-  if(style===CRADLE||style===SELFIE)spots.sort((a,b)=>a.x-b.x)
-  const list=style===CRADLE||style===SELFIE?order:near
+  const row=[CRADLE,SELFIE,LENS,SHIRT,FRIEND,BENCH,CLAP].includes(style)
+  if(row)spots.sort((a,b)=>(a.x-b.x)*(face?-1:1))
+  const list=row?order:near
   list.forEach((p,n)=>{
-   const spot=spots[n],to={x:home.x+spot.x,z:home.z+spot.z}
-   const from=coast(p,min(max(0,time),soloLead)),dx=from.x-to.x,dz=from.z-to.z,d=hypot(dx,dz)
+   const spot=spots[n],to={x:home.x+spot.x*cos(face)+spot.z*sin(face),z:home.z-spot.x*sin(face)+spot.z*cos(face)}
+   const from=coast(p,min(max(0,time),soloLead))
    if(t<=0){group.set(p,{...from,party:null,join:0});return}
-   // Those far away are already on their way when the camera cuts to the scorer.
-   if(d>9){from.x=to.x+dx/d*9;from.z=to.z+dz/d*9}
-   const q=run(p,from,to,spot.ang,t,plan.at-.05)
+   nearer(from,to)
+   // Not between the scorer and the camera.
+   if(plan.behind)from.z=min(from.z,to.z-1.2)
+   const q=run(p,from,to,spot.ang+face,t,plan.at-.05+(plan.late||0))
    q.party={style,t:act,role:spot.i+1};q.join=0
    group.set(p,q)
   })
@@ -94,8 +114,15 @@ export function party(people,hero,time,style,coast){
   }
  }
  if(style===FISHING)for(const q of group.values())if(q.party?.role===1&&act>0){q.z-=reel(act)*3.75;q.vx=q.vz=0}
+ if(style===BENCH&&act>hugged)for(const q of group.values())q.ang=turn(q.ang,.35+.25*[0,-1,1,-1.4,1.4][q.party?.role||0],smooth((act-hugged-.05*(q.party?.role||0))/.45))
  // The camera moves from the scorer to the whole scene.
- const c=plan.cam,k=smooth(t/plan.at),on=style===TRAIN?smooth(act/1.5):0
+ if(plan.cam.lens){
+  // One camera on the grass, and the scorer runs right up to it.
+  const X=home.x+way*.12,Z=home.z+plan.cam.lens,k=smooth(t/plan.at),dx=X-lead.x,dz=Z-lead.z
+  lead.view={x:lead.x,z:lead.z,ang:atan2(dx,dz),r:hypot(dx,dz),y:mix(1.1,plan.cam.y,k),look:mix(1.2,plan.cam.look,k)}
+  return group
+ }
+ const second=plan.cut&&act>plan.cut,c=second?plan.then:plan.cam,k=second?1:smooth(t/plan.at),on=style===TRAIN?smooth(act/1.5):0
  lead.view={x:mix(lead.x,home.x+way*radius*on,k),z:mix(lead.z,home.z+(c.z||0),k),ang:way*(c.turn+c.drift*max(0,t-1)),
   r:mix(wide?4.6:c.r,c.r,k)+(c.end||0)*smooth((act-.6)/2.2),y:mix(1.5,c.y,k),look:mix(1.15,c.look,k)}
  return group

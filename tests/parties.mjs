@@ -7,11 +7,11 @@ import * as T from 'three'
 import {Match} from '../src/match.js'
 import {goalGroup} from '../src/group.js'
 import {styles,choices,styleFor,soloLead,goalDelay,SURPRISE} from '../src/celebrations.js'
-import {isParty,rolling,release,pins,BOWLING,FLIP,ROBOT} from '../src/parties.js'
+import {isParty,rolling,release,pins,BOWLING,FLIP,ROBOT,LENS,CLAP} from '../src/parties.js'
 const squad=JSON.parse(fs.readFileSync(new URL('../src/roster.json',import.meta.url)))
 const {hypot,abs,min,acos,PI}=Math,dt=1/60
 const parties=[...styles.keys()].filter(isParty)
-assert.equal(parties.length,8)
+assert.equal(parties.length,13)
 assert(new Set(choices).size>10,'the squad shows most of them without choosing')
 {
  // A surprise is the same for everyone who knows the score, and it varies.
@@ -36,8 +36,8 @@ for(const style of parties)for(const [x,z] of [[50,3],[-51,-20],[24,31],[-30,0]]
  const views=new Map(),last=new Map();let before=null
  for(let t=0;t<goalDelay;t+=dt){
   const group=goalGroup(m.p,hero,t,style),lead=group.get(hero),act=lead.party.t
-  assert.equal(group.size,[FLIP,ROBOT].includes(style)?1:5);assert(!group.has(m.teams[0][2]))
-  assert(Object.values(lead.view).every(Number.isFinite)&&lead.view.r>2.5)
+  assert.equal(group.size,[FLIP,ROBOT].includes(style)?1:style===CLAP?7:5);assert(!group.has(m.teams[0][2]))
+  assert(Object.values(lead.view).every(Number.isFinite)&&lead.view.r>(style===LENS?1:2.5))
   for(const [p,q] of group){
    assert(abs(q.x)<52.4&&abs(q.z)<34,'on the pitch')
    const was=before?.get(p)

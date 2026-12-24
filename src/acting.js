@@ -311,6 +311,8 @@ const lend={solve,limb,turn,hands,crouch,
  // Look this way, whatever the neck and the back are doing.
  face(s,yaw,pitch,roll,k){solve(s);const q=s.q.slice(16,20);store(s,4,G[4].setFromEuler(eu.set(pitch,yaw,roll,'YXZ')));qb.fromArray(s.q,16);qa.fromArray(q).slerp(qb,k).toArray(s.q,16)},
  wrist(s,q,axis,angle){solve(s);const i=q<0?7:13;store(s,i,G[i].premultiply(qb.setFromAxisAngle(spun.set(...axis),angle)))},
+ // The chest straight above the hips.
+ square(s,k){solve(s);spun.set(0,0,1).applyQuaternion(G[2]);turn(s,1,0,-atan2(spun.x,spun.z)*k,0)},
  at:(x,y,z)=>spot.set(x,y,z),ankle:q=>P[q<0?10:16].toArray(),
  spin(s,axis,angle){qb.setFromAxisAngle(spun.set(...axis),angle);qa.fromArray(s.q,0).premultiply(qb).toArray(s.q,0)}}
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`

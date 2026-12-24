@@ -1,4 +1,5 @@
 import {goalGroup,smooth} from './group.js'
+import {BENCH,LENS} from './parties.js'
 import {goalDelay,soloLead,styleFor} from './celebrations.js'
 import {stadium} from './arena.js'
 import {buildTeam,rig,farRig,newHead,neckline,boots} from './eleven.js'
@@ -179,7 +180,10 @@ export function view(root,people,roster){
  lines(m.shot)
  cam.zoom=fixed&&hero&&!view?1.35:1
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
- bench(people,m,b,dt,goal?time:-1,cam)
+ // Phones fetch a detailed head only when it is needed, here before the run to the camera.
+ if(small&&group&&style===LENS)newHead.prepare([...group.keys()].filter(p=>!p.tale).map(p=>p.id))
+ const come=group&&style===BENCH&&elapsed>0?group.get(hero||scorer):null
+ bench(people,m,b,dt,goal?time:-1,cam,come&&{x:come.x,z:come.z,t:come.party.t})
  referees(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
  lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing,b,goal,quality>.8)
