@@ -1,3 +1,4 @@
+import {gait} from './feel.js'
 import {receive} from './multiplayer.js'
 import {cadence} from './motion.js'
 import {skills} from './skills.js'
@@ -15,7 +16,7 @@ function copyPose(out,p){
 // player assignment and the match clock always come from the host.
 function step(m,p,move,run,ms){
  const n=Math.ceil(ms/10)
- for(let i=0;i<n;i++)m.move(p,move[0],move[1],run?9.25:7.22,ms/n/1000)
+ for(let i=0;i<n;i++)m.move(p,move[0],move[1],gait(move,run),ms/n/1000)
 }
 export class GuestMotion{
  constructor(){
