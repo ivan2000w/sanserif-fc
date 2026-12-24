@@ -208,7 +208,7 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
    const throat=neckline(id,guest&&look)
    model.tint=()=>model.paint([0xffffff,skin,kit.shirt,guest?rival.shorts:kit.shirt,guest?rival.socks:kit.shirt,trim,boots[id%6],0x171b25,0xdebd75,kit===kits.keeper?trim:skin,id%6===1?0x263545:trim],throat.shade)
    model.tint()
-   model.neck(throat.girth)
+   model.neck(throat.girth);model.fine(look.fine)
   }
   const v={...model,id,look,seed:noise(id),style:0,shadow:flat(.85,.59,.012,dark),stored:bones.map(b=>b.quaternion.clone())}
   scene.add(body);body.visible=false

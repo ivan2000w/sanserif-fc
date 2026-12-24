@@ -1,3 +1,5 @@
+import {faceSkin,hairLight} from './flesh.js'
+import {growStrands} from './strands.js'
 import * as T from 'three'
 
 // Close-up head of a player, built from one file in tetes/. The file holds the
@@ -88,7 +90,7 @@ const mesh=(position,index,color)=>{
  g.setIndex(new T.BufferAttribute(index,1));g.computeVertexNormals()
  return g
 }
-const linear=rgb=>new T.Color().setRGB(...rgb.map(v=>v/255),T.SRGBColorSpace).toArray()
+export const linear=rgb=>new T.Color().setRGB(...rgb.map(v=>v/255),T.SRGBColorSpace).toArray()
 
 // All hair of one head as a single mesh with vertex colours. Sizes are known
 // in advance, so the arrays are filled in place.
@@ -209,6 +211,10 @@ export function lookalike({faces,irises},pack){
  whole.dispose()
  const add=(g,m,shadow,name='')=>{const o=new T.Mesh(g,m);o.castShadow=shadow;o.name=name;head.add(o)}
  const flesh=new T.MeshStandardMaterial({color:0xffffff,roughness:.56,bumpScale:1.4,side:T.DoubleSide})
+ // Brings the painted face to the tone of the neck and arms.
+ if(pack.painted){const to=linear(pack.skin),from=linear(pack.painted);flesh.color.setRGB(...to.map((v,i)=>v/from[i]))}
+ // Players marked fine have hair of strands and skin that light enters.
+ if(pack.fine){flesh.roughness=.6;faceSkin(flesh)}
  paint(flesh,'map',pack.block('skin'));paint(flesh,'bumpMap',pack.block('relief'))
  add(face,flesh,true)
  // The sculpted eyeballs face inwards.
@@ -225,7 +231,8 @@ export function lookalike({faces,irises},pack){
  }
  // Tightly coiled hair scatters light, so it gets no shine at all.
  const strands={vertexColors:true,side:T.DoubleSide}
- add(growHair(pack),pack.gloss>.9?new T.MeshLambertMaterial(strands):new T.MeshStandardMaterial({...strands,roughness:pack.gloss}),true,'hair')
+ if(pack.fine)add(growStrands(pack),hairLight(new T.MeshStandardMaterial({...strands,roughness:.9}),pack.gloss>.9?.25:1),true,'hair')
+ else add(growHair(pack),pack.gloss>.9?new T.MeshLambertMaterial(strands):new T.MeshStandardMaterial({...strands,roughness:pack.gloss}),true,'hair')
  const [m,corners]=pack.extra
  if(m){
   const bytes=pack.block('extra'),tones=bytes.subarray(2*corners+6*m,2*corners+9*m)
