@@ -43,7 +43,8 @@ export class SharedMatch extends Match{
   this.wait=!!this.throwIn||this.humans.some(h=>h.side===this.owner.side&&!h.away)
   this.assign()
  }
- get local(){return this.humans[0].p}
+ // With two players on one device, the view follows whoever takes a kick.
+ get local(){return this.humans[this.view||0].p}
  own(p){return this.humans.find(h=>h.p===p&&!h.away)}
  // The game plays for someone who drops out, until they are back.
  setAway(index,gone){

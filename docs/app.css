@@ -379,3 +379,24 @@ body.film #hud,body.film #touch,body.film #receiver,body.film .mate{visibility:h
 #modal.league .actions{position:sticky;bottom:calc(-1*clamp(14px,2.4vw,36px));z-index:4;margin:8px 0 0;padding:10px 0 14px;background:#0d1930}
 @media(max-width:660px){#home .modes{grid-template-columns:1fr 1fr}#home .modes button:not(.go){font-size:14px}}
 .advice b{flex:none;color:var(--g);font-size:15px}
+
+/* Two players on one device. */
+#seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
+.seat{display:flex;gap:12px;background:#20314b;border-radius:8px;padding:12px 14px;border-top:3px solid #4f8fc4}.seat.j2{border-top-color:#d2475d}
+.seat b{font:900 20px/1.1 var(--face)}.seat p{margin:5px 0 0;font-size:12.5px;color:#c4d2e8;line-height:2}.seat p span{white-space:nowrap;margin-right:9px;display:inline-block}.seat kbd{font-size:12px;font-weight:bold;color:#fff;padding:2px 7px;border-radius:4px;background:#0d1930;display:inline-block;line-height:1.4}
+.duo #hud .mate{min-width:26px;text-align:center}.duo .mate i{display:block;height:3px;border-radius:2px;background:var(--g);margin-top:1px}
+.duo #touch,.duo #tips,.duo #receiver,.duo #control,.duo #coach,.duo #power{display:none!important}
+#halves{display:none}.duo #halves{display:flex;position:absolute;inset:0;pointer-events:none}
+@media(pointer:coarse){.duo #map{display:none}}
+.half{position:relative;flex:1}.half.alone{flex:none;width:56%}
+.half .area{position:absolute;left:0;top:30%;bottom:0;width:50%;pointer-events:auto;touch-action:none}
+.ring{position:absolute;left:14px;bottom:max(16px,var(--b,0px));width:84px;height:84px;border-radius:50%;border:2px solid #ffffff90;background:#0b1d3638;pointer-events:none}
+.ring i{position:absolute;inset:27%;border-radius:50%;background:#ffffffc0}.ring.sprint{border-color:var(--g)}
+.half .keys{position:absolute;right:12px;bottom:max(16px,var(--b,0px));display:grid;grid-template-columns:auto auto;gap:7px;justify-items:end}
+.half .keys button{width:54px;height:54px;border-radius:50%;padding:0;font-size:12px;pointer-events:auto;touch-action:none;color:#fff;background:#1b4567d0;border:1px solid #fff6}
+.half.j2 .keys button{background:#a12035d0}.half .keys [data-a=lob]{align-self:end}.half .keys [data-a=pass]{grid-column:1/-1;width:62px;height:62px}
+body.film #halves,body.replay #halves{display:none}
+.half+.half{border-left:1px dashed #ffffff30}
+@media(max-width:660px){#seats{grid-template-columns:1fr}#home .modes button:nth-of-type(6){grid-column:auto}#home .modes button:last-child{grid-column:1/-1}}
+@media(max-width:660px) and (orientation:portrait){.ring{width:70px;height:70px;left:8px}.half .keys{right:6px;gap:5px}.half .keys button{width:44px;height:44px;font-size:11px}.half .keys [data-a=pass]{width:52px;height:52px}}
+.coop .half.j2 .keys button{background:#8c5a10d8}
