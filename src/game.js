@@ -19,11 +19,12 @@ import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance,matchFact
 import {clockText} from './clock.js'
 import {Replay} from './replay.js'
 import {Coach,keyName} from './coach.js'
+import {Contacts,contactSound,shaker} from './contact.js'
 import {best} from './report.js'
 import {COACH} from './bench.js'
 import {tales} from './tales.js'
 import {atmosphere} from './atmosphere.js'
-const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:.7,zoom:1,weather:0,sound:1,voice:1,replay:1}
+const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:.7,zoom:1,weather:0,sound:1,voice:1,replay:1,shake:1}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
 // Two sides can be set up: the club squad, and the fairy-tale eleven for
 // whoever captains it online.
@@ -91,18 +92,27 @@ summary();welcome()
 
 const anthem=goalMusic()
 const stadium=atmosphere(()=>sound,opts,name=>$('app')?.dataset[name]||name+'.bin')
+const contacts=new Contacts(),touchSound=contactSound(()=>sound,()=>!!opts.sound),shake=shaker(()=>!!opts.shake)
+// Kicks, first touches, tackles and bounces, heard and felt.
+function feelContacts(){
+ for(const {kind,force,mine} of contacts.look(match)){touchSound[kind](force);if(mine)shake(kind,force)}
+}
  function beep(f,to,t,gain){if(!sound||!opts.sound)return
  let osc=sound.createOscillator(),g=sound.createGain(),s=sound.currentTime;osc.frequency.value=f;osc.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.value=gain;g.gain.exponentialRampToValueAtTime(.0001,s+t);osc.connect(g);g.connect(sound.destination);osc.start(s);osc.stop(s+t)}
 function fx(type,msg,cue=type==='goal'?goalCue(match):0){
  online.effect(type,cue)
  if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'">'+msg;ttl=goal?(match.delay||goalDelay):1.65}
  stadium.effect(type)
+ if(type==='goal'||type==='post')shake(type)
  if(!opts.sound)return
- if(type==='added')return
+ if(type==='goal')touchSound.net()
+ // The boot and the ball make their own sound, see feelContacts.
+ if(type==='added'||type==='tackle'||(type==='shot'||type==='pass')&&!match?.pk)return
+ if(type==='save'){touchSound.save();return}
  if(type==='skill')beep(150,70,.09,.1)
  else if(type==='goal'&&cue)anthem.play(sound,cue)
  else if(type==='post')beep(620,410,.32,.2)
- else if(type==='shot'||type==='pass'||type==='tackle')beep(198,48,.14,type==='shot'?.32:.18)
+ else if(type==='shot'||type==='pass')touchSound.kick(.8)
  else {beep(3090,2770,.33,.032);beep(3160,2850,.35,.024)}
 }
 function modal(html,mode){state=mode;$('modal').className=mode;resetKeys();$('cover').hidden=false;$('modal').innerHTML=html;$('modal').scrollTop=0}
@@ -121,7 +131,7 @@ function guide(){
  bind('lessons',()=>{coach.restart();$('lessons').textContent='Les conseils reviendront dans ton prochain match solo.';$('lessons').disabled=true})
 }
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
- for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['sound','Son du match',{1:'Activé',0:'Coupé'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}]]){
+ for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['sound','Son du match',{1:'Activé',0:'Coupé'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
  html+='<label class="line">'+name+'<select id="'+id+'">'+Object.entries(choices).map(([v,l])=>'<option value="'+v+'" '+(+v===opts[id]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'}
  modal(html+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div>','setup')
  bind('chooseSong',()=>$('songFile').click())
@@ -736,6 +746,7 @@ function tick(t){
  }
  else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),sprinting(),pressing())
  if(opts.replay&&!online.playing&&!match.pk)replay.record(match)
+ if(!match.pk)feelContacts()
  stadium.tick(dt);paint(dt);teach(dt);if(!online.playing&&(match.interval||match.over))pause()}
  requestAnimationFrame(tick)}
 requestAnimationFrame(tick)
