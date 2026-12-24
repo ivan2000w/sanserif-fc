@@ -1,5 +1,5 @@
 import {cadence} from './motion.js'
-import {goalDelay,soloLead} from './celebrations.js'
+import {goalDelay,soloLead,KNEE_SLIDE,kneesAt} from './celebrations.js'
 
 const {sin,cos,atan2,hypot,exp,PI}=Math
 const unit=x=>Math.min(1,Math.max(0,x))
@@ -29,14 +29,14 @@ function approach(d,t,speed){
 export function goalGroup(people,hero,time,style){
  const t=Math.max(0,time-soloLead),angle=hero.ang,s=sin(angle),c=cos(angle)
  const lead=coast(hero,time),end=coast(hero,goalDelay)
- const flight=style===0?4.4:0
- const u=unit(t/2.26),travel=flight*smooth(u)
+ const knees=style===KNEE_SLIDE,flight=style===0?4.4:knees?3.4:0
+ const u=knees?unit((time-kneesAt)/1.5):unit(t/2.26),travel=flight*(knees?1-(1-u)**2.4:smooth(u))
  // Shorten an airplane run near the goal line so it never runs into the net.
  const room=Math.min(1,(52.25-Math.abs(end.x))/4.4,(33.8-Math.abs(end.z))/4.4)
  const scale=unit(room)
  lead.x+=s*travel*scale;lead.z+=c*travel*scale
  end.x+=s*flight*scale;end.z+=c*flight*scale
- lead.airSpeed=flight*scale*6*u*(1-u)/2.26
+ lead.airSpeed=knees?0:flight*scale*6*u*(1-u)/2.26
  lead.airPhase=travel*scale*3.05
  lead.join=smooth((t-1.48)/.78)
  lead.ang+=lead.join*.13*sin(3*t)
@@ -67,6 +67,8 @@ export function goalGroup(people,hero,time,style){
   if(time>=wait){q.vx=v*sin(heading);q.vz=v*cos(heading)}
   group.set(p,q)
  }
+ // An inner player keeps the free arm up until the next one has arrived.
+ for(const q of group.values())if(q.sideOfGroup&&!q.outer)q.beside=[...group.values()].find(o=>o.outer&&o.sideOfGroup===q.sideOfGroup)?.join||0
  return group
 }
 
@@ -94,7 +96,8 @@ export function embrace(m,p,t){
   }else if(p.outer){
    goal=[sign*(.43+.23*lift),-.39,-1.04-.35*lift,-sign*.24]
   }else{
-   goal=[sign*1.51,.73,-.55,-sign*.38]
+   const u=p.beside??1
+   goal=[sign*blend(.75+.4*lift,1.51,u),blend(-.7-.35*lift,.73,u),blend(-1.35+.3*lift,-.55,u),-sign*.38*u]
   }
   return arm.map((a,i)=>blend(a,goal[i],f))
  }

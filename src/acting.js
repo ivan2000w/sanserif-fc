@@ -6,7 +6,7 @@ import * as T from 'three'
 import moves from './moves.sfc'
 import {cadence} from './motion.js'
 import {trick,brace} from './skills.js'
-import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,lasts} from './acts.js'
+import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,lasts} from './acts.js'
 
 const {sin,cos,PI,hypot,atan2,sqrt,min,max,abs,exp}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
@@ -139,6 +139,7 @@ clipOf[STUMBLE]={c:clips.stumble,from:0,in:.09,out:.3}
 clipOf[TRIP]={c:clips.trip,from:0,in:.09,out:.18}
 clipOf[DIVE]={c:clips.divelow,from:0,in:.07,out:.2}
 clipOf[ROLL]={c:clips.roll,from:clips.roll.mark-.1,in:.1,out:.2}
+clipOf[KNEES]={c:clips.knees,from:0,in:.12,out:.25}
 clipOf[TRAP]={c:null,in:.12,out:.16}
 // A fouled player ends up on the ground holding a leg.
 const lying=.5
@@ -175,7 +176,7 @@ function setArm(s,side,[spread,swing,bend,inward],k,run=0){
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
  is in metres on the pitch and `size` the scale of the body.
  Returns the pose; its root is relative to the player. */
-export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false}={}){
+export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false,rub=0}={}){
  const o=v.acting??=fresh(),jump=hypot(p.x-o.x,p.z-o.z)>1.6||dt>.25||o.who!==p.id
  o.who=p.id
  const s=o.out,ang=p.ang,c=cos(ang),n=sin(ang)
@@ -198,6 +199,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  o.pace=jump?speed:o.pace+(speed-o.pace)*(1-exp(-dt*(speed>o.pace?9:13)))
  const stretch=locomotion(p,o.pace,speed,(o.back?-1:1)*p.phase/(2*PI),alert,clock)
  copy(s,S)
+ o.rub=jump?0:mix(o.rub||0,clamp(rub,-1,1),1-exp(-dt*9))
  const breath=sin(clock*2.6+(p.id||0)*2.6)*(1-clamp(speed/2))
  // Skills and shielding move the feet, hips and arms of the stride.
  const extra={bank:0,twist:0,lean:0,hip:0,windup:0,headTilt:0}
@@ -239,6 +241,12 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  else o.leg=cos(p.phase)<0?1:-1
  if(extra.arm)for(const q of [-1,1])setArm(s,q,extra.arm(q),.75)
  if(arms)for(const q of [-1,1])setArm(s,q,arms(q),1)
+ // Shoulder to shoulder with an opponent: lean in and hold him off.
+ if(abs(o.rub)>.03&&!w){
+  const q=o.rub<0?-1:1,k=abs(o.rub)*clamp(speed/3)
+  turn(s,1,.06*k,0,-q*.16*k);turn(s,2,0,-q*.12*k,-q*.12*k);turn(s,4,0,0,q*.18*k)
+  setArm(s,q,[q*.62,-.12,-.95,-q*.2],.75*k)
+ }
  if(signal>.01)setArm(s,1,[1.35+.1*sin(wave),-.45,-1.44+.15*sin(wave),-.12],signal)
  if(w>0){
   const act=o.act
@@ -273,7 +281,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   }
  }
  // Eyes on the ball. Not while rolling over the grass.
- const gaze=p.preview?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE)?0:.25)
+ const gaze=p.preview?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:.25)
  if(gaze>.02){
   const yaw=clamp(atan2(lx,lz),-1.15,1.15)*(abs(atan2(lx,lz))>2.5?0:1),far=hypot(lx,lz),pitch=clamp(atan2(1.6-ball.y,max(1.6,far)),-.5,.6)
   o.look=jump?yaw:mix(o.look??yaw,yaw,1-exp(-dt*7));o.nod=jump?pitch:mix(o.nod??pitch,pitch,1-exp(-dt*7))

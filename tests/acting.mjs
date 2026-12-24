@@ -8,7 +8,8 @@ import {Match} from '../src/match.js'
 import {begin,tick,doing,packActs,validActs,readActs,lasts,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP} from '../src/acts.js'
 const squad=JSON.parse(fs.readFileSync(new URL('../src/roster.json',import.meta.url)))
 const dt=1/60,{hypot,acos,abs,min,PI}=Math
-const solo=()=>new Match(squad,{seconds:600,skill:1,fouls:0},()=>{})
+// loose:0 because half the slides now knock the ball away instead.
+const solo=(more={loose:0})=>new Match(squad,{seconds:600,skill:1,fouls:0,...more},()=>{})
 const run=(m,s,move=[0,0])=>{for(let t=0;t<s;t+=dt)m.update(dt,move)}
 const clear=m=>{for(const p of m.p){p.x=-45+p.slot*2;p.z=p.side?-30:-26;p.vx=p.vz=0};m.wait=false;m.bot=()=>{};m.relieve=()=>false}
 {
@@ -51,7 +52,7 @@ const at=[[0,.9,0],[0,1.02,0],[0,1.2,0],[0,1.47,0],[0,1.56,0],[-.18,1.42,0],[-.1
 const parent=[-1,0,1,2,3,2,5,6,0,8,9,2,11,12,0,14,15]
 setRest(at.map((p,i)=>({parent:parent[i],position:new T.Vector3(...p)})))
 {
- const m=solo(),views=m.p.map(()=>({})),last=m.p.map(()=>null),size=[1,1,1]
+ const m=solo({}),views=m.p.map(()=>({})),last=m.p.map(()=>null),size=[1,1,1]
  let frames=0,sudden=0,worst=0
  // Nobody holds the controls: the computer plays for both teams.
  Object.defineProperty(m,'active',{get:()=>({x:0,z:0,vx:0,vz:0,slot:0}),set(){}})
@@ -75,3 +76,22 @@ setRest(at.map((p,i)=>({parent:parent[i],position:new T.Vector3(...p)})))
  assert(frames>1e6&&sudden/frames<2e-5)
 }
 console.log('Verified slides, kicks, falls, what guests see and smooth poses.')
+{
+ // The knee slide travels, stops short of the hoardings and ends in the huddle.
+ const {goalGroup}=await import('../src/group.js'),{KNEE_SLIDE,validStyle,goalDelay}=await import('../src/celebrations.js')
+ assert(validStyle(KNEE_SLIDE))
+ const m=solo(),hero=m.teams[0][9];Object.assign(hero,{x:38,z:4,ang:PI/2,vx:5,vz:0})
+ let x=hero.x
+ for(let t=0;t<goalDelay;t+=.05){const p=goalGroup(m.p,hero,t,KNEE_SLIDE).get(hero);assert(p.x>=x-.001&&p.x-x<.5&&p.x<52.4);x=p.x}
+ assert(x>40)
+}
+{
+ // A slide that only knocks the ball away brings the carrier down as well.
+ const m=solo({}),a=m.teams[0][9],o=m.teams[1][5],random=Math.random
+ clear(m);m.claim(o);m.guard=0;m.active=a
+ Object.assign(o,{x:0,z:0,ang:PI/2});Object.assign(a,{x:-1.7,z:0});m.follow()
+ m.action('KeyV',[1,0],.5)
+ Math.random=()=>.1
+ try{for(let i=0;i<20&&m.owner;i++)m.update(dt,[0,0])}finally{Math.random=random}
+ assert(!m.owner&&m.travel.kind==='loose'&&doing(o,TRIP)&&doing(a,SLIDE))
+}
