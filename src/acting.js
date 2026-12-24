@@ -43,6 +43,20 @@ export function readMoves(bytes){
  return clips
 }
 export const clips=readMoves(moves)
+// The person recorded for `stand` looks aside. Turn neck and head to the front,
+// so that the eyes start from there when they follow the ball.
+for(let f=0,{q,count}=clips.stand,all=new T.Quaternion(),own=new T.Quaternion(),aside=new T.Quaternion(),nose=new T.Vector3(),up=new T.Vector3(0,1,0);f<count;f++){
+ all.identity()
+ for(let b=0,i=f*N*4;b<5;b++,i+=4){
+  own.fromArray(q,i)
+  if(b>2){
+   nose.set(0,0,1).applyQuaternion(aside.copy(all).multiply(own))
+   aside.setFromAxisAngle(up,-atan2(nose.x,nose.z)*(b<4?.7:1))
+   own.premultiply(all).premultiply(aside).premultiply(aside.copy(all).invert()).normalize().toArray(q,i)
+  }
+  all.multiply(own)
+ }
+}
 
 // A pose: rotations relative to the parent bone, the hips, and which feet
 // carry weight (1 right, 2 left).

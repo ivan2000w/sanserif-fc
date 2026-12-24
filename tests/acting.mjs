@@ -53,6 +53,18 @@ const at=[[0,.9,0],[0,1.02,0],[0,1.2,0],[0,1.47,0],[0,1.56,0],[-.18,1.42,0],[-.1
 const parent=[-1,0,1,2,3,2,5,6,0,8,9,2,11,12,0,14,15]
 setRest(at.map((p,i)=>({parent:parent[i],position:new T.Vector3(...p)})))
 {
+ // Someone standing still faces the way they stand, and looks at the ball.
+ const facing=(ball,opts,preview)=>{
+  const p={id:3,x:0,z:0,vx:0,vz:0,ang:0,phase:0,slot:4,number:5,preview},v={},q=new T.Quaternion();let s
+  for(let i=0;i<180;i++)s=perform(p,v,1/60,i/60,{...ball,y:.1,vx:0,vy:0,vz:0},false,[1,1,1],opts)
+  for(let b=0;b<5;b++)q.multiply(new T.Quaternion(...s.q.slice(b*4,b*4+4)))
+  const nose=new T.Vector3(0,0,1).applyQuaternion(q);return Math.atan2(nose.x,nose.z)*180/PI
+ }
+ for(const [opts,preview] of [[{}],[{calm:true}],[{},true]])assert(Math.abs(facing({x:0,z:20},opts,preview))<15,'the head points forward')
+ const left=facing({x:15,z:15},{}),right=facing({x:-15,z:15},{})
+ assert(left>20&&left<60&&right<-20&&right>-60,'the eyes follow the ball to both sides: '+left+' '+right)
+}
+{
  const m=solo({}),views=m.p.map(()=>({})),last=m.p.map(()=>null),size=[1,1,1]
  let frames=0,sudden=0,worst=0
  // Nobody holds the controls: the computer plays for both teams.
