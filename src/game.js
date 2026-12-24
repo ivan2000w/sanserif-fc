@@ -594,7 +594,7 @@ function release(key){
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
  if(e.code==='Escape'){if(state==='studio')return $('back').click();if(state==='online')return online.leave();if(state==='netpause'){if(online.host)online.continueGame();return}if(state==='profile'){return backFromCard()}if(state==='roster'&&prep)return prep.back();if(state==='game'){if(replay.playing)replay.stop();else pause()}else if(state==='pause'&&!match.interval&&!match.over)resume();else if(state!=='pause'&&state!=='home'){match?.lineup();close()}return}
- if(state==='game'){e.preventDefault();if(skipFilm())return;hit(e.code)}
+ if(state==='game'){e.preventDefault();if(skipFilm()&&!/^(Arrow|Key[WASDZQ]$)/.test(e.code))return;hit(e.code)}
 })
 window.addEventListener('keyup',e=>release(e.code))
 window.addEventListener('blur',()=>{resetKeys();if(state==='game'){if(online.playing)online.send(null,[0,0],false,false);else pause()}})
