@@ -4,6 +4,7 @@ import {Match} from '../src/match.js'
 import {SharedMatch,packet,receive,sides} from '../src/multiplayer.js'
 import {judge,whistle,clear,setPiece,foulDelay} from '../src/fouls.js'
 import {clockText} from '../src/clock.js'
+import {WALL,HEADER} from '../src/acts.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
 const random=Math.random
 const fixed=(v,f)=>{Math.random=()=>v;try{return f()}finally{Math.random=random}}
@@ -111,5 +112,18 @@ for(const side of [0,1]){
  m.second();assert(!m.extra&&m.elapsed===0)
  m.elapsed=101.1;m.extra=2;m.claim(m.teams[0][10]);m.owner.x=-35;m.wait=false;m.update(dt,[0,0]);assert(m.over,'patience has a limit')
  assert(/^90\+\d$/.test(m.minute()))
+}
+{
+ // The wall stands until the kick, jumps with a shot and breaks up otherwise.
+ for(const kind of ['shot','pass']){
+  const m=new Match(squad,{seconds:90,skill:1},()=>{})
+  m.stop('Faute',0,m.dir(0)*30,-4,'foul');m.delay=0;m.resumePlay()
+  const wall=m.p.filter(p=>p.act?.k===WALL)
+  assert(m.free.direct&&wall.length>2&&wall.every(p=>p.side))
+  for(let i=0;i<200;i++)m.update(1/60,[0,0])
+  assert(m.free&&wall.every(p=>p.act?.k===WALL))
+  m.fire(kind,kind==='pass'?m.teams[0][7]:null,[1,0])
+  assert(wall.every(p=>kind==='shot'?p.act.k===HEADER:!p.act))
+ }
 }
 console.log('Verified fouls, cards, walls, free kicks, penalties and what online guests see.')

@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {build} from 'esbuild'
 import {Match} from '../src/match.js'
-import {begin,tick,doing,packActs,validActs,readActs,lasts,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP} from '../src/acts.js'
+import {begin,tick,doing,packActs,validActs,readActs,lasts,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,WALL} from '../src/acts.js'
 const squad=JSON.parse(fs.readFileSync(new URL('../src/roster.json',import.meta.url)))
 const dt=1/60,{hypot,acos,abs,min,PI}=Math
 // loose:0 because half the slides now knock the ball away instead.
@@ -32,8 +32,9 @@ const clear=m=>{for(const p of m.p){p.x=-45+p.slot*2;p.z=p.side?-30:-26;p.vx=p.v
 {
  const m=solo(),a=m.teams[0][9];clear(m);m.claim(a);Object.assign(a,{x:20,z:0});m.active=a;m.follow()
  m.action('KeyX',[1,0],.5);assert(doing(a,SHOT));run(m,1);assert(!a.act)
- // Every movement ends by itself. Only a fouled player stays down.
- for(const k of lasts.keys()){begin(a,k);for(let t=0;t<lasts[k]+.05;t+=dt)tick(a,dt);assert(!a.act)}
+ // Every movement ends by itself. Only a fouled player stays down, and a
+ // wall stands until the kick (see fouls.mjs).
+ for(const k of lasts.keys()){begin(a,k);for(let t=0;t<lasts[k]+.05;t+=dt)tick(a,dt);assert(k===WALL?doing(a,WALL):!a.act)}
  begin(a,TRIP,1,1);for(let t=0;t<4;t+=dt)tick(a,dt);assert(doing(a,TRIP))
  // The same movement on a guest's screen.
  begin(m.p[3],DIVE,-1,.7);m.p[3].act.t=.4
