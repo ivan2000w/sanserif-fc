@@ -70,6 +70,16 @@ export class Replay{
   this.from=strike(this.frames)
   this.pass=0;this.clock=0
  }
+ // One goal kept earlier, for a video: the move, then from behind the net unless the celebration follows.
+ load({frames},single){
+  this.frames=frames.slice();this.passes=single?passes.ours.slice(0,1):passes.ours;this.final=this.frames.at(-1);this.from=strike(this.frames);this.pass=0;this.clock=0;this.scored=false
+ }
+ // Puts everyone where they were when the ball crossed the line.
+ hold(m,draw){
+  const live=capture(m),last=this.final
+  try{show(m,last,last,0);draw()}finally{show(m,live,live,0)}
+ }
+ get span(){return this.frames.at(-1).t-this.frames[0].t}
  stop(){this.clock=null;this.done=true;this.frames=[]}
  // Calls draw with a view of the match at the replayed instant.
  step(m,dt,draw){
@@ -83,6 +93,7 @@ export class Replay{
   const a=frames[i-1],b=frames[i]
   const scorer=m.last.slot||!m.last.side?m.last:m.teams[1][10]
   const over=t>span
+  this.scored=over
   const scene=Object.create(m,Object.fromEntries(Object.entries({
    active:scorer,owner:over?null:a.owner,throwIn:null,throwAim:null,travel:null,wait:false,
    elapsed:fresh?0:1,shot:{view,from:this.from,end:Math.sign(m.b.x)},restart:over?m.restart:null,
