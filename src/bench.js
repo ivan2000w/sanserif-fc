@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {createBody} from './rig.js'
 import {looks} from './looks.js'
-import {printKit} from './kit.js'
+import {printKit,homeShirt} from './kit.js'
 import {pose,animate,cadence} from './motion.js'
 import {smooth} from './group.js'
 
@@ -131,10 +131,10 @@ function withIndex(geometry,index){
  return g
 }
 
-export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detailed,boots,small,perform,writeBones}){
+export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small,perform,writeBones}){
  const crest=document.querySelector('img.crest')
  const map=()=>tex(small?512:1024,small?256:512,()=>{})
- const kits={player:{map:map(),shirt:0x142442},keeper:{map:map(),shirt:0x037e76},coach:{map:map(),shirt:0x16171a}}
+ const kits={player:{map:map(),shirt:homeShirt},keeper:{map:map(),shirt:0x037e76},coach:{map:map(),shirt:0x16171a}}
  let printed=null
  // One print for the bench: names and numbers face the seat backs.
  function print(){
@@ -167,14 +167,18 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detaile
   if(coach){
    // Black jumper and trousers, and the orange armband on the left forearm.
    const spread=rig.spread,black=kit.shirt
-   model.paint([0xffffff,skin,black,0x1b1c20,0x1b1c20,black,0x24262b,0xe9e9e6,0xf0532d,skin,0xe9e9e6],true,(slot,x,y)=>{
+   model.paint([0xffffff,skin,black,0x1b1c20,0x1b1c20,black,0x24262b,0xe9e9e6,0xf0532d,skin,0xe9e9e6],.56,(slot,x,y)=>{
     if(slot===1&&!(abs(x)<.125&&y>.47)){
      const along=(abs(x)-.197)*sin(spread)-(y-.481)*cos(spread)
      return x>.2&&along>.4&&along<.5?8:2
     }
     return slot===5&&y<-.4?3:slot
    })
-  }else model.paint([0xffffff,skin,kit.shirt,kit.shirt,kit.shirt,trim,boots[id%6],0x171b25,0xdebd75,kit===kits.keeper?trim:skin,id%6===1?0x263545:trim],detailed(id))
+  }else{
+   const throat=neckline(id)
+   model.paint([0xffffff,skin,kit.shirt,kit.shirt,kit.shirt,trim,boots[id%6],0x171b25,0xdebd75,kit===kits.keeper?trim:skin,id%6===1?0x263545:trim],throat.shade)
+   model.neck(throat.girth)
+  }
   const v={...model,id,look,seed:noise(id),style:0,shadow:flat(.85,.59,.012,dark),stored:bones.map(b=>b.quaternion.clone())}
   scene.add(body);body.visible=false
   let light=null

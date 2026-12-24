@@ -69,33 +69,53 @@ export function createBody(rig,map,far){
  // Fixed conservative bounds avoid CPU skinning for visibility checks.
  body.boundingSphere=new T.Sphere(new T.Vector3(0,0,0),1.65)
  // `clothe` can give a vertex another colour slot, for long sleeves and trousers.
- function paint(colors,shadeNeck=false,clothe=null){
+ function paint(colors,neckShade=0,clothe=null){
   const palette=colors.map(c=>new T.Color(c))
   for(const {color,geometry,shade,surface} of new Set([near,distant])){
    surface.forEach((slot,i)=>{
     const at=geometry.attributes.position
     const c=palette[clothe?clothe(slot,at.getX(i),at.getY(i)):slot]
     let q=shade[i]
-    if(shadeNeck&&slot===1){
+    if(neckShade&&slot===1){
      // Soft occlusion where the neck meets the underside of the jaw.
      const y=geometry.attributes.position.getY(i)
-     if(Math.abs(geometry.attributes.position.getX(i))<.12)q*=1-.56*T.MathUtils.smoothstep(y,.541,.62)
+     if(Math.abs(geometry.attributes.position.getX(i))<.12)q*=1-neckShade*T.MathUtils.smoothstep(y,.541,.62)
     }
     color.setXYZ(i,q*c.r,q*c.g,q*c.b)
    })
    color.needsUpdate=true
   }
  }
+ // Widen the bare neck above the collar. The shared meshes are left untouched.
+ let neckGirth=1
+ const widened=(base,surface)=>{
+  if(neckGirth===1)return base
+  const position=base.clone()
+  surface.forEach((slot,i)=>{
+   const y=base.getY(i)
+   if(slot!==1||y<.5||Math.abs(base.getX(i))>.1)return
+   const k=1+(neckGirth-1)*T.MathUtils.smoothstep(y,.5,.57)
+   position.setX(i,base.getX(i)*k);position.setZ(i,base.getZ(i)*k)
+  })
+  return position
+ }
  // Fists are only worth it close up, and only once somebody makes one.
  let fists=null
+ const fistPosition=()=>widened(rig.fists.position||near.geometry.attributes.position,near.surface)
+ function neck(girth=1){
+  neckGirth=girth
+  for(const {g,geometry,surface} of new Set([near,distant]))g.setAttribute('position',widened(geometry.attributes.position,surface))
+  fists?.setAttribute('position',fistPosition())
+ }
  const detail=(wide,fist)=>{
   if(fist&&!wide&&!fists){
    rig.fists??=clenched(rig)
    fists=new T.BufferGeometry()
    for(const key in g.attributes)fists.setAttribute(key,rig.fists[key]||g.attributes[key])
+   fists.setAttribute('position',fistPosition())
    fists.setIndex(g.index)
   }
   body.geometry=wide?distant.g:fist?fists:near.g
  }
- return {body,bones,paint,detail}
+ return {body,bones,paint,neck,detail}
 }

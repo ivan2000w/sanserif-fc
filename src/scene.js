@@ -1,7 +1,7 @@
 import {goalGroup,smooth} from './group.js'
 import {goalDelay,soloLead} from './celebrations.js'
 import {stadium} from './arena.js'
-import {buildTeam,rig,farRig,newHead,detailed,boots} from './eleven.js'
+import {buildTeam,rig,farRig,newHead,neckline,boots} from './eleven.js'
 import {deadBall} from './deadball.js'
 import {touchline} from './bench.js'
 import {perform,writeBones} from './acting.js'
@@ -71,7 +71,9 @@ export function view(root,people,roster){
  }
 
  const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
- const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detailed,boots,small,perform,writeBones})
+ // Fetch the detailed heads of the starting eleven before the first close-up.
+ if(!small)setTimeout(()=>newHead.prepare(people.filter(p=>!p.side&&!p.tale).map(p=>p.id)),2500)
+ const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small,perform,writeBones})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
  let netActive=false,near=0,skipped=0
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
