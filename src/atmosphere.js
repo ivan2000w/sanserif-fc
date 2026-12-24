@@ -110,8 +110,10 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
   if(!name||!on()||!pack('foule')?.has(name))return
   const mine=chanting={stop(){if(chanting===mine)chanting=null;if(mine.item)fade([mine.item],.2)}}
   try{
-   const buffer=await clip('foule',name)
+   // Two recordings of the stand take turns, so no shout repeats exactly.
+   const other=name.replace('nom','nomb'),buffers=[await clip('foule',name),await clip('foule',pack('foule').has(other)?other:name)]
    for(let i=0;i<times&&chanting===mine&&on();i++){
+    const buffer=buffers[i%2]
     const c=ctx(),source=c.createBufferSource(),out=c.createGain()
     source.buffer=buffer;source.playbackRate.value=1+i*.015;out.gain.value=1.2+i*.15
     source.connect(out);out.connect(crowdBus);mine.item={source,out}
