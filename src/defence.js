@@ -1,6 +1,7 @@
 import {trait,missed,wild} from './character.js'
 import {judge,enabled} from './fouls.js'
 import {protectedFrom} from './skills.js'
+import {ease} from './feel.js'
 // Distances are in metres. Only the match host assigns defensive runs.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -94,7 +95,7 @@ export function defend(m,p,dt){
    m.walk(p,clamp(b.x+b.vx*lead,-52,52),clamp(b.z+b.vz*lead,-33.8,33.8),8.49+.46*level+burst,dt)
   }else{
    const lead=clamp(d*(.052+.016*level),.045,.69+.19*level)
-   const speed=8.23+.7*level+burst
+   const speed=8.23+.7*level+burst-(p.side?.35*ease(m):0)
    // Come round a stationary player shielding the ball.
    if(d<2.6&&d>distance(p,o)+.18&&Math.hypot(o.vx,o.vz)<2.5){
     const side=Math.sign((p.x-o.x)*(b.z-o.z)-(p.z-o.z)*(b.x-o.x))||1
@@ -135,7 +136,7 @@ export function challenge(m,p){
   if(m.elapsed<p.challengeAt)return false
   delete p.challengeAt
   if(d<1.8+reach&&ball<1.13+.13*level+reach&&ball<d+.18)return !judge(m,p,o,'poke')
-  p.block=.26
+  p.block=.26+(p.side?.22*ease(m):0)
   if(d<1.95)judge(m,p,o,'tackle')
   missed(m,p)
   return false
@@ -145,6 +146,6 @@ export function challenge(m,p){
  if(facing<.14||ball>d+.18)return false
  p.kick=.88
  if(ball<.82&&d<1.45)return !judge(m,p,o,'poke')
- p.challengeAt=m.elapsed+.112-.029*level
+ p.challengeAt=m.elapsed+.112-.029*level+(p.side?.1*ease(m):0)
  return false
 }

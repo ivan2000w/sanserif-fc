@@ -47,6 +47,7 @@ const tricks=`<p class="mini"><b>Quand dribbler</b> · Attends que le défenseur
  <p class="mini"><b>Quel tir choisir</b> · Enroulée : la plus précise pour viser un coin. Rasante : au ras du sol, dans la surface. Piquée : quand le gardien sort. De loin, une frappe chargée à fond part vite mais passe souvent à côté ou au-dessus.</p>`
 export const guideHTML=`
  <div class="bar"><div><small>Sanserif FC</small><h2>Commandes</h2></div><button id="back">Retour</button></div>
+ <button id="lessons" class="lessons">Revoir les conseils pendant le match</button>
  <div class="touchGuide"><p>Le triangle doré indique ton joueur. Les boutons changent selon que ton équipe attaque ou défend.</p>
  <h3>Les bases</h3>`+cards([
  ['Pouce gauche','Pose-le n’importe où à gauche pour te déplacer et viser. Pousse jusqu’au bord du cercle pour sprinter.'],
@@ -65,6 +66,7 @@ export const guideHTML=`
  ['Dribble, puis glisse','Sur le côté : crochet ou élastico. En arrière : râteau. Vers l’avant : coup du sombrero.'],
  ['Dribble maintenu','Protège le ballon avec le corps. Glisse ensuite sur le côté pour une roulette, vers l’avant pour un petit pont.']
  ])+tricks+`<h3>Touche</h3><p class="mini">Vise, puis choisis Courte ou Longue.</p>
+ <h3>Passe à l’avance</h3><p class="mini">Appuie sur Passe, Appel ou Lob avant de recevoir le ballon : ton joueur le joue en une touche.</p>
  <h3>Fautes</h3><p class="mini">Un tacle glissé par derrière est presque toujours sifflé. Au coup franc, vise un côté et maintiens Tir. Glisse à gauche pour contourner le mur, vers le haut pour passer au-dessus. Deux cartons jaunes font un rouge.</p>
  <p class="mini">Le jeu marche dans les deux sens. Le mode paysage montre plus de terrain. Pour jouer en plein écran sur iPhone, ouvre le menu Partager de Safari puis « Sur l’écran d’accueil ».</p></div>
  <div class="keyGuide">
@@ -73,6 +75,7 @@ export const guideHTML=`
  <p><b>Dribbles au clavier</b> · Garde G enfoncé et appuie sur une nouvelle direction. Le geste part tout de suite.</p>
  <p><b>Touche</b> · Vise avec les flèches ou le stick. Maintiens puis relâche la passe (Espace, ✕ ou A) pour servir le joueur proche. Au-delà de 73 %, la touche devient longue. Utilise le lob (V, □ ou X) pour jouer long.</p>
  <p><b>Fautes</b> · Un tacle glissé par derrière est presque toujours sifflé. À portée de but, vise un côté et dose le tir (X, ○ ou B), avec R pour contourner le mur ou E pour passer au-dessus. Une faute dans la surface donne un penalty. Deux cartons jaunes font un rouge.</p>
+ <p><b>En une touche</b> · Appuie sur une passe avant de recevoir le ballon : ton joueur la donne dès qu’il le touche. Une étiquette verte montre qui recevra ta passe. En défense, le triangle blanc montre le joueur que tu vas prendre.</p>
  <p><b>Appels de balle</b> · Repère la main levée et le cercle vert sur le radar. Sans viser, joue court (Espace, ✕ ou A) ou en profondeur (C, △ ou Y) pour servir le coéquipier qui fait cet appel. Pour choisir un autre joueur, vise dans sa direction.</p>
  <p><b>Corner et reprise</b> · Au corner, le lob (V, □ ou X) envoie un centre dans la surface. Appuie sur le tir (X, ○ ou B) avant l’arrivée du ballon pour reprendre de la tête ou de volée. Le même geste marche sur une passe ou un ballon repoussé.</p>
  <div class="pairbox"><small id="padInfo">Manette · en attente</small><p>Branche la manette en USB ou associe-la en Bluetooth dans les réglages de ton appareil. Sur PS4, manette éteinte, maintiens SHARE + PS jusqu’au clignotement puis sélectionne Wireless Controller. Reviens ici et appuie sur une touche pour tester.</p>
