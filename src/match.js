@@ -8,6 +8,7 @@ import {startSkill,startFeint,endSkill,skillStep,skillBall,shieldStep,contain,pr
 import {cadence} from './motion.js'
 import {setCorner,holdCorner,cornerTarget} from './corner.js'
 import {rebound,parry,firstTime,finish} from './rebound.js'
+import {linger,missed,missDelay} from './pause.js'
 import {rivals} from './cup.js'
 import {tales} from './tales.js'
 import {trait,wild,pace,fallen,express,longClear} from './character.js'
@@ -415,7 +416,7 @@ export class Match{
  }
  if(best){const height=b.y
  if(t.kind==='shot'&&!best.slot){
- this.mark(best,'saves')
+ this.mark(best,'saves');missed(t.p)
  if(parry(this,best))return
  best.dive=0;this.fx('save','Arrêt du gardien')}
  const pace=length(b.vx,b.vz);firstTouch(this,best,pace,height)
@@ -441,8 +442,12 @@ export class Match{
  if(!own)this.mark(this.last,'goals')
  if(helper)this.mark(helper,'assists')
  this.stats[side].goals++;this.log.push([side,this.minute(),who,helper?.name]);this.stop((side?'But des '+this.rival.name.slice(4)+(own?'':' · '+who):'BUT !  '+who),1-side,0,0,'goal')
- }else if(this.last.side===side)this.stop('Six mètres',1-side,Math.sign(b.x)*47,0,'clear')
+ }else{
+ const wide=this.travel?.kind==='shot'&&this.travel.p.side===side&&this.travel.p
+ if(this.last.side===side)this.stop('Six mètres',1-side,Math.sign(b.x)*47,0,'clear')
  else this.stop('Corner',side,Math.sign(exit.x)*51.85,(Math.sign(exit.z)||Math.sign(this.travel?.p.z)||1)*33.65)
+ if(wide){missed(wide);this.delay=missDelay}
+ }
  return true
  }
  // While defending, change player only when another one is clearly better
@@ -463,7 +468,7 @@ export class Match{
  this.aimed=m
  if(this.interval||this.over)return
  for(const p of this.p)tick(p,dt)
- if(this.delay){tumble(this,dt);this.delay-=dt;if(this.delay<=0){this.delay=0;this.resumePlay()}return}
+ if(this.delay){tumble(this,dt);linger(this,dt);this.delay-=dt;if(this.delay<=0){this.delay=0;this.resumePlay()}return}
  if(this.throwIn){updateThrow(this,dt,m,run);return}
  recoverThrow(this,dt)
  if(this.wait){if(this.corner||this.free||!this.active.slot||!m[0]&&!m[1])return;this.wait=false}

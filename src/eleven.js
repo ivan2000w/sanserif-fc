@@ -1,4 +1,3 @@
-import {throwArms} from './throwPose.js'
 import distance from './distance.sfc'
 import faces from './faces.sfc'
 import brown from './eye-0.webp'
@@ -11,7 +10,7 @@ import {readRig,createBody} from './rig.js'
 import {celebrate,choices,KNEE_SLIDE,kneesAt} from './celebrations.js'
 import {looks} from './looks.js'
 import {heads,readDistant} from './head.js'
-import {coast,embrace} from './group.js'
+import {react,around,embrace} from './group.js'
 import {KNEES} from './acts.js'
 import {pose,animate} from './motion.js'
 import {perform,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
@@ -53,11 +52,11 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   }
   if(rubbing){duel=beside(owner,rubbing);duelBack=beside(rubbing,owner)}
  }
- function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera){
+ function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera,scored){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
   if(!show)return
-  const player=track||(afterGoal&&p.slot?coast(p,afterGoal):p)
+  const player=track||(afterGoal&&scored?react(p,afterGoal,scored):p)
   const {ang,x,z,side,id:k,no,tale}=player
   const look=tale||looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:homeShirt
@@ -105,16 +104,12 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const wings=age>=0&&!planned&&style===0&&m.arm
   if(track){embrace(m,track,afterGoal);planned=Math.max(planned,track.join||0)}
   if(p.preview&&!m.gait&&!player.act)planned=1
-  const throwing=player.throwPhase
-  if(throwing!==undefined&&throwing<=1){
-   Object.assign(m,{hip:.911,windup:0,kick:0,impact:0,shift:0,breath:0,lean:0,twist:0,bank:0,gaze:0,headTilt:-.06})
-  }
-  if(throwing!==undefined)planned=1
-  // Celebrations, hugs and throw-ins are drawn by motion.js. All the rest
+  const thrown=player.throwPhase
+  // Celebrations and hugs are drawn by motion.js. All the rest
   // comes from acting.js, and the two are blended where they meet.
-  if(planned){animate(bones,m);if(throwing!==undefined)throwArms(bones,throwing);readBones(bones,posed,m.hip,m.shift||0)}
+  if(planned){animate(bones,m);readBones(bones,posed,m.hip,m.shift||0)}
   const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,other:posed,otherWeight:planned,
-   watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
+   watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,thrown,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
   const c=Math.cos(ang),n=Math.sin(ang),rx=s.root[0]*v.size[0],rz=s.root[2]*v.size[2]
   const px=x+rx*c+rz*n,pz=z-rx*n+rz*c
@@ -127,14 +122,15 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   }
   v.shadow.position.set(px,.012,pz)
  }
- return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges)=>{
+ return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null)=>{
   colours=rival;held=null
   clock+=Math.min(dt,.1)
   contact(team,owner)
+  if(scored&&!group)scored={...scored,spots:around(team,scored)}
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
    const visible=center?track||Math.hypot(p.x-center.x,p.z-center.z)>3.8:!shootout||p===shootout.kicker||p===shootout.keeper
-   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track,camera)
+   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track,camera,scored)
   })
   return held
  }

@@ -3,8 +3,8 @@
 // the replay to draw the same one. It never decides anything in the match.
 // k kind, t seconds since it began, s the leading side (1 left, -1 right),
 // h a number the movement may use: a height, or whether the player stays down.
-export const [SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES]=Array(11).keys()
-export const lasts=[.72,.52,.64,1.16,.8,.88,1.45,1.5,.72,.36,2.2]
+export const [SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET]=Array(12).keys()
+export const lasts=[.72,.52,.64,1.16,.8,.88,1.45,1.5,.72,.36,2.2,1.9]
 // The foot in front at this point of the stride.
 export const sides=p=>Math.cos(p.phase||0)<0?1:-1
 export function begin(p,k,s=sides(p),h=0){p.act={k,t:0,s:s<0?-1:1,h}}

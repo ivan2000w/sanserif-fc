@@ -1,4 +1,6 @@
 import {cadence} from './motion.js'
+import {REGRET} from './acts.js'
+import {habit} from './pause.js'
 import {goalDelay,soloLead,KNEE_SLIDE,kneesAt} from './celebrations.js'
 
 const {sin,cos,atan2,hypot,exp,PI}=Math
@@ -14,6 +16,42 @@ export function coast(p,t){
  return {...p,x:p.x+d*p.vx,z:p.z+d*p.vz,vx:p.vx*drag,vz:p.vz*drag,
   phase:p.phase+d*cadence(hypot(p.vx,p.vz)),kick:Math.max(0,p.kick-t*2.85),
   slide:Math.max(0,p.slide-t),windup:0}
+}
+
+// Places around the scorer for the six nearest team-mates, side by side.
+export function around(people,{side,scorer}){
+ if(scorer?.side!==side)return null
+ const c=coast(scorer,9),far=p=>hypot(p.x-c.x,p.z-c.z)
+ const mates=people.filter(p=>p.side===side&&p.slot&&p!==scorer&&!p.off).sort((a,b)=>far(a)-far(b)).slice(0,6)
+  .map(p=>({p,at:atan2(p.x-c.x,p.z-c.z)})).sort((a,b)=>a.at-b.at)
+ for(let n=0;n<12;n++)for(let i=0;i<mates.length-1;i++){
+  const a=mates[i],b=mates[i+1],miss=.85-(b.at-a.at)
+  if(miss>0){a.at-=miss/2;b.at+=miss/2}
+ }
+ return new Map(mates.map(({p,at},i)=>{const r=1.35+.3*(i%2);return [p,{x:c.x+r*sin(at),z:c.z+r*cos(at),ang:at+PI}]}))
+}
+// Everyone outside the scorer's group: the side that conceded comes to a
+// stop, hands on head or hips, the others run to the scorer, arms up.
+export function react(p,time,{side,spots}){
+ const out=p.slot?coast(p,time):{...p},own=p.side===side,start=.2+.45*((p.phase*7.3%1+1)%1)
+ if(out.act)return out
+ const t=time-start
+ if(t<=0)return out
+ if(!own){
+  if(p.slot%4!==3)out.act={k:REGRET,t:Math.min(t,1.3),s:1,h:p.slot?habit(p):1}
+  return out
+ }
+ const spot=spots?.get(p)
+ if(spot){
+  const from=coast(p,start),dx=spot.x-from.x,dz=spot.z-from.z,d=hypot(dx,dz)
+  if(d>.5){
+   const [metres,v,left]=approach(d,t,Math.min(6.2,d/1.6)),way=turn(p.ang,atan2(dx,dz),smooth(t/.4))
+   Object.assign(out,{x:from.x+dx/d*metres,z:from.z+dz/d*metres,ang:turn(way,spot.ang,smooth(1-left/.5)),phase:from.phase+metres*cadence(5)/5})
+   out.vx=v*dx/d;out.vz=v*dz/d
+  }
+ }
+ out.act={k:REGRET,t:Math.min(t,1.3),s:1,h:p.slot%3?3:4}
+ return out
 }
 
 // Integrate a sprint with short acceleration and a longer braking zone.
