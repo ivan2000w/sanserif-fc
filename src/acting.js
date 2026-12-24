@@ -1,0 +1,353 @@
+// Turns the state of a player into a pose of the 17 bones. Movements come from
+// motion capture and a few hand-posed football moves (see tools/motion). On
+// top, the feet are held to the grass, the body leans into turns, a tackle
+// reaches for the ball and the eyes follow it.
+import * as T from 'three'
+import moves from './moves.sfc'
+import {cadence} from './motion.js'
+import {trick,brace} from './skills.js'
+import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,lasts} from './acts.js'
+
+const {sin,cos,PI,hypot,atan2,sqrt,min,max,abs,exp}=Math
+const clamp=(v,a=0,b=1)=>max(a,min(b,v))
+const ease=t=>{t=clamp(t);return t*t*(3-2*t)}
+const mix=(a,b,k)=>a+(b-a)*k
+const near=(a,b)=>atan2(sin(b-a),cos(b-a))
+const N=17,SWAP=[0,1,2,3,4,11,12,13,14,15,16,5,6,7,8,9,10]
+const PARENT=[-1,0,1,2,3,2,5,6,0,8,9,2,11,12,0,14,15]
+
+export function readMoves(bytes){
+ const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+ if(d.getUint32(0,false)!==0x53464d31)throw Error('Mouvements incomplets')
+ const n=d.getUint32(4,true),clips={}
+ let o=8,k=8+24*n
+ for(let i=0;i<n;i++,o+=24){
+  let name=''
+  for(let j=0;j<12;j++)if(bytes[o+j])name+=String.fromCharCode(bytes[o+j])
+  const count=d.getUint16(o+12,true),q=new Float32Array(count*N*4),root=new Float32Array(count*3),feet=new Uint8Array(count)
+  for(let f=0;f<count;f++){
+   for(let b=0;b<N;b++){
+    let s=0
+    for(let j=0;j<3;j++,k+=2){const v=d.getInt16(k,true)/32767;q[(f*N+b)*4+j]=v;s+=v*v}
+    q[(f*N+b)*4+3]=sqrt(max(0,1-s))
+   }
+   for(let j=0;j<3;j++,k+=2)root[f*3+j]=d.getInt16(k,true)*1e-4
+   feet[f]=d.getUint16(k,true);k+=2
+  }
+  clips[name]={count,q,root,feet,length:d.getFloat32(o+16,true),mark:d.getFloat32(o+20,true)}
+ }
+ return clips
+}
+export const clips=readMoves(moves)
+
+// A pose: rotations relative to the parent bone, the hips, and which feet
+// carry weight (1 right, 2 left).
+const blank=()=>({q:new Float32Array(N*4),root:[0,.9,0],feet:0})
+function sample(c,at,out,flip=false,loop=false){
+ const f=loop?((at%1)+1)%1*c.count:clamp(at/c.length)*(c.count-1),i=min(c.count-1,Math.floor(f)),j=loop?(i+1)%c.count:min(c.count-1,i+1),k=f-i
+ for(let b=0;b<N;b++){
+  const s=(flip?SWAP[b]:b)*4,A=i*N*4+s,B=j*N*4+s,q=c.q
+  const sign=q[A]*q[B]+q[A+1]*q[B+1]+q[A+2]*q[B+2]+q[A+3]*q[B+3]<0?-k:k
+  let x=q[A]*(1-k)+q[B]*sign,y=q[A+1]*(1-k)+q[B+1]*sign,z=q[A+2]*(1-k)+q[B+2]*sign,w=q[A+3]*(1-k)+q[B+3]*sign
+  const l=1/hypot(x,y,z,w)
+  if(flip){y=-y;z=-z}
+  out.q[b*4]=x*l;out.q[b*4+1]=y*l;out.q[b*4+2]=z*l;out.q[b*4+3]=w*l
+ }
+ for(let a=0;a<3;a++)out.root[a]=mix(c.root[i*3+a],c.root[j*3+a],k)*(flip&&!a?-1:1)
+ const feet=c.feet[k<.5?i:j]
+ out.feet=flip?feet>>1|(feet&1)<<1:feet
+ return out
+}
+function blend(out,b,k,from=0,to=N){
+ if(k<=0)return out
+ for(let i=from*4;i<to*4;i+=4){
+  const p=out.q,q=b.q,s=p[i]*q[i]+p[i+1]*q[i+1]+p[i+2]*q[i+2]+p[i+3]*q[i+3]<0?-k:k
+  const x=p[i]*(1-k)+q[i]*s,y=p[i+1]*(1-k)+q[i+1]*s,z=p[i+2]*(1-k)+q[i+2]*s,w=p[i+3]*(1-k)+q[i+3]*s,l=1/hypot(x,y,z,w)
+  p[i]=x*l;p[i+1]=y*l;p[i+2]=z*l;p[i+3]=w*l
+ }
+ if(!from)for(let a=0;a<3;a++)out.root[a]=mix(out.root[a],b.root[a],k)
+ if(k>.5)out.feet=b.feet
+ return out
+}
+const copy=(a,b)=>{a.q.set(b.q);for(let i=0;i<3;i++)a.root[i]=b.root[i];a.feet=b.feet;return a}
+
+// Forward kinematics on the bones of the body mesh.
+const G=Array.from({length:N},()=>new T.Quaternion()),P=Array.from({length:N},()=>new T.Vector3())
+const qa=new T.Quaternion(),qb=new T.Quaternion(),va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3(),vd=new T.Vector3(),eu=new T.Euler()
+let REST=null
+export const setRest=joints=>{REST=joints.map(({parent,position},i)=>parent<0?position.clone():position.clone().sub(joints[parent].position))}
+function solve(s,from=0){
+ for(let i=from;i<N;i++){
+  const p=PARENT[i];qa.fromArray(s.q,i*4)
+  if(p<0){G[i].copy(qa);P[i].fromArray(s.root)}
+  else{G[i].multiplyQuaternions(G[p],qa);P[i].copy(REST[i]).applyQuaternion(G[p]).add(P[p])}
+ }
+}
+const store=(s,i,global)=>{qa.copy(PARENT[i]<0?qb.identity():G[PARENT[i]]).invert().multiply(global).toArray(s.q,i*4)}
+function turn(s,i,x,y,z){qb.setFromEuler(eu.set(x,y,z,'YXZ'));qa.fromArray(s.q,i*4).premultiply(qb).toArray(s.q,i*4)}
+// Bend a limb so its end reaches a point, keeping the way it already bends.
+// Needs solve() first. The last joint keeps its direction in space.
+function limb(s,a,target,fallback){
+ const b=a+1,c=a+2,l1=REST[b].length(),l2=REST[c].length(),end=vd.copy(target).sub(P[a])
+ const d=clamp(end.length(),.12,(l1+l2)*.998);end.normalize()
+ const along=(d*d+l1*l1-l2*l2)/(2*d),h=sqrt(max(0,l1*l1-along*along))
+ vb.copy(P[c]).sub(P[a]).normalize()
+ const pole=va.copy(P[b]).sub(P[a]);pole.addScaledVector(vb,-pole.dot(vb))
+ vc.set(...fallback).applyQuaternion(G[a]).multiplyScalar(.02);pole.add(vc)
+ pole.addScaledVector(end,-pole.dot(end)).normalize()
+ const mid=vc.copy(end).multiplyScalar(along).addScaledVector(pole,h)
+ const last=G[c].clone()
+ va.copy(P[b]).sub(P[a]).normalize();vb.copy(mid).normalize()
+ qa.setFromUnitVectors(va,vb);G[a].premultiply(qa);store(s,a,G[a])
+ va.copy(P[c]).sub(P[b]).normalize()
+ end.multiplyScalar(d).sub(mid).normalize()
+ P[b].copy(mid).add(P[a])
+ qa.setFromUnitVectors(va,end);G[b].premultiply(qa);store(s,b,G[b])
+ P[c].copy(end).multiplyScalar(l2).add(P[b])
+ G[c].copy(last);store(s,c,last)
+}
+
+// The steps between standing still and a sprint. All loops start in the
+// middle of a step on the left foot, like `phase`.
+const gaits=[['walk',1.6],['jog',3],['run',4.6],['sprint',8]].map(([k,speed])=>({clip:clips[k],speed,stride:clips[k].mark*clips[k].length}))
+const S=blank(),A=blank(),B=blank()
+// `pace` picks the gait and follows the real speed with a short delay, as
+// arms and hips do in life.
+function locomotion(p,pace,speed,phase,alert,clock){
+ sample(clips.stand,.1,S);S.feet=3
+ if(alert>0)blend(S,sample(clips.ready,(.5+.5*sin(clock*1.3+(p.id||0)))*.6,A),alert)
+ S.feet=3
+ if(pace<.05)return 0
+ let i=0
+ while(i<gaits.length-1&&pace>gaits[i].speed)i++
+ const g=gaits[i],low=gaits[i-1],k=low?clamp((pace-low.speed)/(g.speed-low.speed)):1
+ sample(g.clip,phase,B,false,true)
+ let stride=g.stride
+ if(low){sample(low.clip,phase,A,false,true);blend(A,B,k);copy(B,A);stride=mix(low.stride,g.stride,k)}
+ blend(S,B,low?1:ease(pace/g.speed))
+ return clamp(2*PI*speed/(cadence(speed)*stride)*(low?1:1/max(.3,ease(pace/g.speed))),.3,1.5)
+}
+
+// Entry, exit and clip of every act. `from` starts a clip part way in.
+const clipOf=[]
+clipOf[SHOT]={c:clips.shot,from:clips.shot.mark-.055,in:.06,out:.24}
+clipOf[PASS]={c:clips.pass,from:clips.pass.mark-.05,in:.06,out:.22}
+clipOf[TACKLE]={c:clips.tackle,from:0,in:.07,out:.14}
+clipOf[SLIDE]={c:clips.slide,from:0,in:.07,out:.16}
+clipOf[HEADER]={c:clips.jump,from:0,in:.08,out:.2}
+clipOf[STUMBLE]={c:clips.stumble,from:0,in:.09,out:.3}
+clipOf[TRIP]={c:clips.trip,from:0,in:.09,out:.18}
+clipOf[DIVE]={c:clips.divelow,from:0,in:.07,out:.2}
+clipOf[ROLL]={c:clips.roll,from:clips.roll.mark-.1,in:.1,out:.2}
+clipOf[TRAP]={c:null,in:.12,out:.16}
+// A fouled player ends up on the ground holding a leg.
+const lying=.5
+function actPose(a,clock,out){
+ const {c,from}=clipOf[a.k],flip=a.s>0
+ if(a.k===DIVE){
+  // The diving clips go to the left.
+  sample(clips.divelow,a.t,out,!flip)
+  blend(out,sample(clips.divehigh,a.t,A,!flip),clamp(a.h))
+  out.root[0]*=.62
+  return out
+ }
+ let t=from+a.t
+ if(a.k===TRIP&&a.h){t=min(t,lying+.03*sin(clock*2.3));sample(c,t,out,flip);out.feet=0;return out}
+ return sample(c,t,out,flip)
+}
+function fade(a,speed){
+ const c=clipOf[a.k],hold=a.k===TRIP&&a.h
+ // On the run, the leg goes straight back into the stride.
+ const lasting=a.k===SHOT||a.k===PASS?lasts[a.k]*(1-.34*clamp((speed-3)/4)):lasts[a.k]
+ return min(ease(a.t/c.in),hold?1:ease((lasting-a.t)/c.out))
+}
+
+const foot=new T.Vector3(),hold=new T.Vector3()
+const fresh=()=>({out:blank(),last:blank(),goal:blank(),was:blank(),mixing:0,steps:[-1,1].map(()=>({on:false,x:0,z:0,ox:0,oz:0,rest:0})),w:0,x:0,z:0,bank:0,push:0,yaw:0,back:false})
+const arm=[-1,1].map(()=>new T.Quaternion())
+// Angles in the manner of motion.js: outwards, forwards, elbow, inwards.
+function setArm(s,side,[spread,swing,bend,inward],k,run=0){
+ const j=side<0?5:11
+ for(const [i,e] of [[j,eu.set(swing,-side*(.04+.13*run),spread,'ZXY')],[j+1,eu.set(bend,0,inward,'XYZ')]]){
+  qb.setFromEuler(e);qa.fromArray(s.q,i*4).slerp(qb,k).toArray(s.q,i*4)
+ }
+}
+/* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
+ is in metres on the pitch and `size` the scale of the body.
+ Returns the pose; its root is relative to the player. */
+export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false}={}){
+ const o=v.acting??=fresh(),jump=hypot(p.x-o.x,p.z-o.z)>1.6||dt>.25||o.who!==p.id
+ o.who=p.id
+ const s=o.out,ang=p.ang,c=cos(ang),n=sin(ang)
+ const vf=p.vx*n+p.vz*c,vl=p.vx*c-p.vz*n,speed=hypot(vf,vl)
+ const k=1-exp(-dt*12)
+ // Lean from the change of heading and of speed.
+ const rate=jump||!dt?0:near(o.ang??ang,ang)/dt,gain=jump||!dt?0:(speed-(o.speed??speed))/dt
+ o.ang=ang;o.speed=speed;o.x=p.x;o.z=p.z
+ o.bank=jump?0:mix(o.bank,clamp(-.55*atan2(speed*rate,9.81),-.34,.34)*clamp(speed/3),1-exp(-dt*9))
+ o.push=jump?0:mix(o.push,clamp(gain/22,-1,1),k)
+ // Side and back steps while the body faces the ball.
+ let way=speed>.4?atan2(vl,vf):0
+ const back=abs(way)>(o.back?1.5:1.9)
+ if(back!==o.back&&!jump)start(o)
+ o.back=back
+ if(o.back)way=near(PI,way)
+ o.yaw=jump?way:o.yaw+clamp(near(o.yaw,way),-dt*9,dt*9)
+ // Upright away from the play, low and ready close to it.
+ const alert=p.preview?0:p.slot?(hasBall?.22:.2+.4*ease((14-hypot(ball.x-p.x,ball.z-p.z))/10)):.9
+ o.pace=jump?speed:o.pace+(speed-o.pace)*(1-exp(-dt*(speed>o.pace?9:13)))
+ const stretch=locomotion(p,o.pace,speed,(o.back?-1:1)*p.phase/(2*PI),alert,clock)
+ copy(s,S)
+ const breath=sin(clock*2.6+(p.id||0)*2.6)*(1-clamp(speed/2))
+ // Skills and shielding move the feet, hips and arms of the stride.
+ const extra={bank:0,twist:0,lean:0,hip:0,windup:0,headTilt:0}
+ if(p.skill)trick(extra,p.skill);else if(p.shield)brace(extra)
+ const extraKey=p.skill?p.skill.kind+1:p.shield?-1:0
+ if(extraKey!==(o.extra||0)&&!jump)start(o)
+ o.extra=extraKey
+ const windup=max(p.windup||0,extra.windup)*(1-.6*clamp(speed/7))
+ // The current act, or the one that just stopped, fading out.
+ const a=p.act
+ if(a){
+  if(!o.act||o.act.k!==a.k||a.t<o.act.t-.05){if(o.w>.08)start(o)}
+  o.act={k:a.k,t:a.t,s:a.s,h:a.h};o.w=max(fade(a,speed),0)
+ }else if(o.act){
+  o.act.t+=dt;o.w-=dt/.16
+  if(o.w<=0||jump){o.w=0;o.act=null}
+ }
+ const w=o.w,free=1-w
+ // Where the stride wants the ankles, before the body leans.
+ solve(s)
+ const target=[-1,1].map(side=>{
+  const j=side<0?10:16,x=P[j].x-side*.105,z=P[j].z+.02,q=stretch||1
+  const X=x*cos(o.yaw)+z*q*sin(o.yaw),Z=-x*sin(o.yaw)+z*q*cos(o.yaw)
+  const u=extra.feet?.(side)
+  return [side*.105+X+(u?side*(u.out||0)*.8:0),P[j].y+(u?.y||0),Z-.02+(u?.x||0)]
+ })
+ const tilt=o.bank+extra.bank*.7,forward=o.push>0?.15*o.push:.3*o.push,h=s.root[1]
+ const side=.5*sin(o.bank)*h,ahead=o.push<0?-.13*o.push:-.05*o.push
+ for(const t of target){t[0]+=side;t[2]+=ahead}
+ s.root[0]-=side;s.root[1]=h*cos(o.bank)+extra.hip*.8+.05*min(0,o.push)
+ turn(s,0,forward*.6+extra.lean*.4,o.yaw*.42,o.bank+tilt*.15)
+ turn(s,1,forward*.5+extra.lean*.4+.012*breath,-o.yaw*.22+extra.twist*.5,-tilt*.25)
+ turn(s,2,extra.lean*.3+.01*breath,-o.yaw*.2+extra.twist*.5,-tilt*.2)
+ turn(s,4,-forward*.7,0,-tilt*.35)
+ solve(s)
+ for(const i of [0,1])limb(s,i?14:8,foot.set(...target[i]),[0,0,1])
+ // Leg drawn back while the player loads a shot.
+ if(windup>.01&&!w)blend(s,sample(clips.shot,mix(.02,.12,windup),B,o.leg>0),windup*.85)
+ else o.leg=cos(p.phase)<0?1:-1
+ if(extra.arm)for(const q of [-1,1])setArm(s,q,extra.arm(q),.75)
+ if(arms)for(const q of [-1,1])setArm(s,q,arms(q),1)
+ if(signal>.01)setArm(s,1,[1.35+.1*sin(wave),-.45,-1.44+.15*sin(wave),-.12],signal)
+ if(w>0){
+  const act=o.act
+  if(act.k===TRAP){
+   // Meet the ball with the inside of a foot and give with it.
+   solve(s);const q=act.s,i=q<0?8:14,m=sin(PI*clamp(act.t/lasts[TRAP]))
+   limb(s,i,foot.copy(P[i+2]).lerp(hold.set(q*.1,.17,.34),w*m),[0,0,1]);turn(s,i+2,-.2*m*w,q*.7*m*w,0)
+   s.root[1]-=.03*w*m
+  }else{
+   actPose(act,clock,B)
+   // A pass is the same swing as a shot with quieter arms.
+   if(act.k===PASS){copy(A,s);blend(s,B,w);blend(s,A,.55,5,8);blend(s,A,.55,11,14)}
+   else blend(s,B,w)
+   if(act.k===HEADER){
+    // Arch the back on the way up, then whip through the ball.
+    const u=act.t-.34,whip=w*(u<0?-.42*ease(1+u/.2):mix(-.42,.62,ease(u/.09))*(1-ease((u-.12)/.25)))
+    turn(s,1,whip*.55,0,0);turn(s,2,whip*.55,0,0);turn(s,4,whip*.45,0,0)
+    for(const q of [-1,1])setArm(s,q,[q*(.75-whip*.3),-.1+whip*.5,-1.0,-q*.15],.8*w)
+   }
+  }
+ }
+ // Reach for the ball with the tackling foot.
+ const [bx,bz]=[ball.x-p.x,ball.z-p.z],lx=(bx*c-bz*n)/size[0],lz=(bx*n+bz*c)/size[2]
+ solve(s)
+ if(w>0&&(o.act.k===TACKLE||o.act.k===SLIDE)){
+  const slide=o.act.k===SLIDE,q=o.act.s,m=clipOf[o.act.k].c.mark,i=q<0?8:14
+  const d=hypot(lx,lz),win=ease((o.act.t-m+.13)/.1)*(1-ease((o.act.t-m-(slide?.3:.12))/.12))
+  const fit=win*w*(ball.y<.6?1:0)*ease((1.75-d)/.4)*ease((lz-.2)/.25)
+  if(fit>.01){
+   const r=clamp(d-.15,.5,slide?.92:1.06)/d
+   limb(s,i,foot.set(lx*r,.1,lz*r).lerp(P[i+2],1-fit),[0,0,1])
+  }
+ }
+ // Eyes on the ball. Not while rolling over the grass.
+ const gaze=p.preview?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE)?0:.25)
+ if(gaze>.02){
+  const yaw=clamp(atan2(lx,lz),-1.15,1.15)*(abs(atan2(lx,lz))>2.5?0:1),far=hypot(lx,lz),pitch=clamp(atan2(1.6-ball.y,max(1.6,far)),-.5,.6)
+  o.look=jump?yaw:mix(o.look??yaw,yaw,1-exp(-dt*7));o.nod=jump?pitch:mix(o.nod??pitch,pitch,1-exp(-dt*7))
+  const rel=clamp(o.look-o.yaw*.1,-1.1,1.1)*gaze*.8
+  turn(s,3,o.nod*.16*gaze,rel*.42,0);turn(s,4,o.nod*.26*gaze+(extra.headTilt||0)*.6,rel*.5,0)
+ }
+ // A goalkeeper's hands.
+ if(!p.slot&&!p.preview){
+  const d=hypot(lx,lz),y=ball.y/size[1],away=w>0&&o.act.k===DIVE&&o.act.t<1.05
+  const want=away?0:p.grip?1:watch?ease((2.6-d)/1.4):0
+  o.hands=jump?want:mix(o.hands||0,want,1-exp(-dt*(away?22:p.grip?9:16)))
+  if(p.grip)o.spot=[0,1.13+.012*sin(clock*3),.36];else if(watch||!o.spot)o.spot=[clamp(lx,-.7,.7),clamp(y,.25,2.05),clamp(lz,.25,.62)]
+  if(o.hands>.01){
+   solve(s)
+   for(const q of [-1,1]){
+    const i=q<0?5:11,[X,Y,Z]=o.spot
+    limb(s,i,foot.copy(P[i+2]).lerp(hold.set(X+q*.115,Y,Z),o.hands),[0,0,-1])
+   }
+  }
+ }
+ if(abs(otherWeight-(o.planned||0))>.4&&!jump)start(o)
+ o.planned=otherWeight
+ if(otherWeight>0)blend(s,other,otherWeight)
+ // Ease over a sudden change of movement.
+ if(jump)o.mixing=0
+ else if(sudden(s,o.goal,dt))start(o)
+ copy(o.goal,s)
+ if(o.mixing>0){o.mixing=max(0,o.mixing-dt/.13);blend(s,o.was,ease(o.mixing))}
+ plant(s,o,p,dt,size,c,n,jump||still)
+ copy(o.last,s)
+ return s
+}
+// No joint of a real body turns this far between two frames.
+function sudden(s,last,dt){
+ const least=cos(min(1.2,max(.62,dt*37))/2)
+ for(let i=0;i<N*4;i+=4){const a=s.q,b=last.q;if(abs(a[i]*b[i]+a[i+1]*b[i+1]+a[i+2]*b[i+2]+a[i+3]*b[i+3])<least)return true}
+ return false
+}
+function start(o){copy(o.was,o.last);o.mixing=1}
+
+// A foot that carries weight stays where it came down. Small errors between
+// the stride and the ground covered go into the leg instead of into a slide.
+function plant(s,o,p,dt,size,c,n,jump){
+ solve(s)
+ for(const i of [0,1]){
+  const side=i?1:-1,j=i?14:8,e=j+2,f=o.steps[i],P2=P[e]
+  const wx=p.x+(P2.x*c*size[0]+P2.z*n*size[2]),wz=p.z+(-P2.x*n*size[0]+P2.z*c*size[2])
+  const down=!!(s.feet&(side<0?1:2))&&P2.y<.2
+  f.rest=max(0,f.rest-dt)
+  if(jump||p.preview){f.on=false;f.ox=f.oz=0;f.rest=0}
+  else if(down&&!f.rest){
+   if(!f.on){f.on=true;f.x=wx+f.ox;f.z=wz+f.oz}
+   f.ox=f.x-wx;f.oz=f.z-wz
+   const d=hypot(f.ox,f.oz)
+   // Out of reach: take a small step to where the foot belongs.
+   if(d>.27){f.on=false;f.rest=.16;f.ox*=.27/d;f.oz*=.27/d}
+  }else f.on=false
+  if(!f.on){const k=exp(-dt*16);f.ox*=k;f.oz*=k}
+  const lx=(f.ox*c-f.oz*n)/size[0],lz=(f.ox*n+f.oz*c)/size[2]
+  foot.copy(P2);foot.x+=lx;foot.z+=lz
+  if(f.rest&&hypot(p.vx,p.vz)<2)foot.y+=.07*sin(PI*f.rest/.16)
+  // Never let a boot sink into the grass.
+  const toe=hold.set(0,-.062,.16).applyQuaternion(G[e]).y+foot.y,heel=hold.set(0,-.066,-.06).applyQuaternion(G[e]).y+foot.y
+  foot.y+=max(0,-toe,-heel)
+  if(foot.distanceToSquared(P2)>1e-6)limb(s,j,foot,[0,0,1])
+ }
+}
+// Middle of the two palms, for the ball in a goalkeeper's hands. Uses the
+// joints of the last solve(), so call it straight after perform().
+export function palms(s,out){
+ solve(s);out.set(0,0,0)
+ for(const i of [7,13])out.addScaledVector(hold.set(0,-.085,.02).applyQuaternion(G[i]).add(P[i]),.5)
+ return out
+}
+export function readBones(bones,out,hip,shift){bones.forEach((b,i)=>b.quaternion.toArray(out.q,i*4));out.root[0]=shift;out.root[1]=hip;out.root[2]=0;out.feet=0;return out}
+export function writeBones(bones,s){for(let i=0;i<N;i++)bones[i].quaternion.fromArray(s.q,i*4)}
+export const emptyPose=blank

@@ -1,6 +1,7 @@
 import {receive} from './multiplayer.js'
 import {cadence} from './motion.js'
 import {skills} from './skills.js'
+import {tick} from './acts.js'
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 const moving=m=>!m.wait&&!m.delay&&!m.interval&&!m.over
@@ -92,6 +93,7 @@ export class GuestMotion{
    p.vx=q.vx;p.vz=q.vz
    if(p.skill)p.skill.t=Math.min(1,p.skill.t+drift/skills[p.skill.kind].time)
    p.ang+=angle(p.ang,q.ang)*(local?1:blend)
+   tick(p,drift)
    const rate=cadence(Math.hypot(q.vx,q.vz))
    p.phase+=rate*drift
    p.phase+=angle(p.phase,q.phase+rate*t)*k

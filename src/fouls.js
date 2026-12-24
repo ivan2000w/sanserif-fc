@@ -2,6 +2,7 @@
 // the whistle goes at the end of that tick, and the restart is set up here.
 import {trait} from './character.js'
 import {crossTarget} from './moves.js'
+import {begin,doing,TRIP,DIVE} from './acts.js'
 const {hypot,abs,sign,min,max,sin,cos,atan2,PI}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
 const far=(a,b)=>hypot(a.x-b.x,a.z-b.z)
@@ -14,7 +15,8 @@ export const inBox=(end,x,z)=>x*end>36&&abs(z)<20.16
 // The tackler comes through the player instead of reaching the ball.
 export function behind(m,p,o){
  const d=far(p,o)||1,facing=((o.x-p.x)*sin(o.ang)+(o.z-p.z)*cos(o.ang))/d
- return facing>.45&&far(p,m.b)>d+.2
+ // A ball just received is still on its way to the foot in front.
+ return facing>.45&&(!!m.settle||far(p,m.b)>d+.2)
 }
 // Odds of a whistle: from the front or side, then from behind.
 const contact={slide:[.09,.85],lunge:[.05,.4],tackle:[.2,.55],poke:[.07,.3]}
@@ -51,6 +53,7 @@ export function whistle(m){
  if(card===2)p.leaving=true
  delete o.skill
  m.owner=null;m.travel=null;m.last=o;m.fallen=o
+ begin(o,TRIP,undefined,1)
  m.b.vx=m.b.vz=m.b.vy=0
  m.stop((penalty?'Penalty !':'Faute de '+p.name)+(card?'<em class="card '+(card===2?'red':'')+'"><i></i>'+(card===2?'Carton rouge':'Carton jaune')+' · '+p.name+'</em>':''),side,x,z,'foul',card+(penalty?3:0))
  m.restart.penalty=penalty
@@ -161,5 +164,6 @@ export function guess(m,k,dt){
  m.move(k,0,t.guess*2.35-k.z,t.guess?5.4:0,dt)
  k.x=dir*-51.9;k.ang=dir*PI/2
  k.dive=t.guess?dir*t.guess*min(1,t.age*3.4):0
+ if(t.guess&&!doing(k,DIVE))begin(k,DIVE,-dir*t.guess,clamp((m.b.y+m.b.vy*.25-.6)/1.2,0,1))
  return true
 }
