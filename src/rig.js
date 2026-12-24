@@ -102,22 +102,23 @@ export function createBody(rig,map,far){
   return position
  }
  // Fists are only worth it close up, and only once somebody makes one.
- let fists=null
- const fistPosition=()=>widened(rig.fists.position||near.geometry.attributes.position,near.surface)
+ const hands={}
+ const handPosition=kind=>widened(rig.hands[kind].position,near.surface)
  function neck(girth=1){
   neckGirth=girth
   for(const {g,geometry,surface} of new Set([near,distant]))g.setAttribute('position',widened(geometry.attributes.position,surface))
-  fists?.setAttribute('position',fistPosition())
+  for(const kind in hands)hands[kind].setAttribute('position',handPosition(kind))
  }
  const detail=(wide,fist)=>{
-  if(fist&&!wide&&!fists){
-   rig.fists??=clenched(rig)
-   fists=new T.BufferGeometry()
-   for(const key in g.attributes)fists.setAttribute(key,rig.fists[key]||g.attributes[key])
-   fists.setAttribute('position',fistPosition())
-   fists.setIndex(g.index)
+  // Open hands, two fists, or a heart made of both.
+  const kind=fist==='heart'?fist:'fist'
+  if(fist&&!wide&&!hands[kind]){
+   const points=(rig.hands??={})[kind]??=clenched(rig,kind),own=hands[kind]=new T.BufferGeometry()
+   for(const key in g.attributes)own.setAttribute(key,points[key]||g.attributes[key])
+   own.setAttribute('position',handPosition(kind))
+   own.setIndex(g.index)
   }
-  body.geometry=wide?distant.g:fist?fists:near.g
+  body.geometry=wide?distant.g:fist?hands[kind]:near.g
  }
  return {body,bones,paint,neck,detail,fine:on=>{flesh.value=+!!on}}
 }

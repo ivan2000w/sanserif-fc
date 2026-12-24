@@ -1,3 +1,4 @@
+import {heart as HEART} from './fist.js'
 import {FLIP,ROBOT,BOWLING,FISHING,TRAIN,ROWING,CRADLE,SELFIE,LENS,SHIRT,FRIEND,BENCH,CLAP,claps,hugged,release,rolling,pins,hooked,landed} from './parties.js'
 
 // The poses of the bigger goal celebrations. `by` lends the limbs of acting.js:
@@ -195,12 +196,12 @@ function lens(by,s,t,k,role,clock){
  by.square(s,k)
  by.crouch(s,.03*grab,.1*grab,(.2+shout*2)*grab+.08*point+.04*heart)
  by.hands(s,q=>q<0||grab>.5||heart>.02||end>.02
-  ?[q*(.3*grab+.12*point+.055*heart+.34*end),.2*grab+(.2+jab*.3)*point+.17*heart+.58*end,.47*grab+(.38+jab)*point+.31*heart+.1*end]
-  :[.22,-.3,.12],q=>[q,-.75*(1-heart)-.2,-.15],max(grab,point,heart,end))
- if(heart>.1)for(const q of [-1,1])by.wrist(s,q,[0,0,1],q*.9*heart)
+  ?[q*(.3*grab+.12*point+(HEART.middle-.05)*heart+.34*end),.2*grab+(.2+jab*.3)*point+.2*heart+.58*end,.47*grab+(.38+jab)*point+.33*heart+.1*end]
+  :[.22,-.3,.12],q=>[q,-.75-.35*heart,-.15],max(grab,point,heart,end))
  by.face(s,.1*sin(t*2.7)*(1-point),-.04+shout*2-.06*end,.12*sin(t*3.3)*(heart+.5*grab),k)
+ by.upright(s,HEART.lean,heart)
  s.feet=3
- return end>.5||point>.5
+ return heart>.35?'heart':end>.5||point>.5
 }
 // The shirt itself is drawn in eleven.js, where the hands are.
 export const holding=t=>ease((t+.12)/.4)
