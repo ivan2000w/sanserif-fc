@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
+import {packet,receive as receivePacket} from '../src/multiplayer.js'
 import {alongside} from '../src/shoulder.js'
 const squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url))),dt=1/90,{hypot,abs}=Math
 let seed=21;Math.random=()=>(seed=seed*16807%2147483647)/2147483647
@@ -49,4 +50,10 @@ import {shoulders} from '../src/shoulder.js'
  Object.assign(q,{x:-d*1,z:.1,vx:d*7,vz:0});assert.equal(alongside(m,q),null,'from behind it is a tackle')
  Object.assign(q,{x:0,z:.7,vx:-d*7});assert.equal(alongside(m,q),null,'from the front too')
  q.vx=d*7;assert(alongside(m,q));o.shield=true;assert.equal(alongside(m,q),null)}
+// Guests see the same duel, and nothing but a duel
+{const host=make(),guest=make();for(const m of [host,guest])m.humans=[{side:0,p:m.p[9],move:[0,0]}]
+ host.teams[0][4].lean={side:-1,k:.62};const data=JSON.parse(JSON.stringify(packet(host)))
+ assert(receivePacket(guest,data,0)!==false);assert.deepEqual(guest.teams[0][4].lean,{side:-1,k:.62})
+ receivePacket(guest,{...data,le:[[4,3,.5]]},0);assert.equal(guest.teams[0][4].lean.side,-1,'a wrong one is refused')
+ delete host.teams[0][4].lean;receivePacket(guest,JSON.parse(JSON.stringify(packet(host))),0);assert.equal(guest.teams[0][4].lean,undefined)}
 console.log('control ok')
