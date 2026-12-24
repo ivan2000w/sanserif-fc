@@ -194,7 +194,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(o.back)way=near(PI,way)
  o.yaw=jump?way:o.yaw+clamp(near(o.yaw,way),-dt*9,dt*9)
  // Upright away from the play, low and ready close to it.
- const alert=p.preview?0:p.slot?(hasBall?.22:.2+.4*ease((14-hypot(ball.x-p.x,ball.z-p.z))/10)):.9
+ const alert=p.preview?0:p.slot?(hasBall?.22:.2+.4*ease((14-hypot(ball.x-p.x,ball.z-p.z))/10)):o.ready=mix(o.ready??.9,hasBall?.1:.9,1-exp(-dt*6))
  o.pace=jump?speed:o.pace+(speed-o.pace)*(1-exp(-dt*(speed>o.pace?9:13)))
  const stretch=locomotion(p,o.pace,speed,(o.back?-1:1)*p.phase/(2*PI),alert,clock)
  copy(s,S)
@@ -300,8 +300,9 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  // Ease over a sudden change of movement.
  if(jump)o.mixing=0
  else if(sudden(s,o.goal,dt))start(o)
- copy(o.goal,s)
- if(o.mixing>0){o.mixing=max(0,o.mixing-dt/.13);blend(s,o.was,ease(o.mixing))}
+ same(s.q,o.goal.q);copy(o.goal,s)
+ if(o.fresh){same(o.was.q,s.q);o.fresh=false}
+ if(o.mixing>0){o.mixing=max(0,o.mixing-dt/.13);settle(s,o.was,ease(o.mixing))}
  plant(s,o,p,dt,size,c,n,jump||still)
  copy(o.last,s)
  return s
@@ -312,7 +313,21 @@ function sudden(s,last,dt){
  for(let i=0;i<N*4;i+=4){const a=s.q,b=last.q;if(abs(a[i]*b[i]+a[i+1]*b[i+1]+a[i+2]*b[i+2]+a[i+3]*b[i+3])<least)return true}
  return false
 }
-function start(o){copy(o.was,o.last);o.mixing=1}
+// Like blend(), but a joint half a turn away keeps going round the way it
+// began, because the signs of both poses stay the same meanwhile.
+function same(a,b){
+ for(let i=0;i<N*4;i+=4)if(a[i]*b[i]+a[i+1]*b[i+1]+a[i+2]*b[i+2]+a[i+3]*b[i+3]<0)for(let j=i;j<i+4;j++)a[j]=-a[j]
+}
+function settle(s,was,k){
+ for(let i=0;i<N*4;i+=4){
+  let l=0
+  for(let j=i;j<i+4;j++){s.q[j]+=(was.q[j]-s.q[j])*k;l+=s.q[j]**2}
+  l=sqrt(l)||1;for(let j=i;j<i+4;j++)s.q[j]/=l
+ }
+ for(let a=0;a<3;a++)s.root[a]=mix(s.root[a],was.root[a],k)
+ if(k>.5)s.feet=was.feet
+}
+function start(o){copy(o.was,o.last);o.mixing=1;o.fresh=true}
 
 // A foot that carries weight stays where it came down. Small errors between
 // the stride and the ground covered go into the leg instead of into a slide.
