@@ -1,7 +1,7 @@
 // The host receives a bounded fraction, never a client-provided ball velocity.
 export const level=ms=>Math.max(0,Math.min(1,ms/850))
 export const strength=q=>Number.isFinite(q)?Math.max(0,Math.min(1,q)):.55
-export const shotSpeed=q=>17+19*strength(q)
+export const shotSpeed=q=>20+16*strength(q)
 export const passSpeed=(speed,q)=>speed*(.68+.63*strength(q))
 export function gauge(element){
  let action=null,hideAt=0

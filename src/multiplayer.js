@@ -4,6 +4,7 @@ import {validMod} from './moves.js'
 import {skills,SHIELD,shieldStep,contain} from './skills.js'
 import {formations} from './formations.js'
 import {firstTime} from './rebound.js'
+import {gait,heading,queue,reliefs,receive as collect} from './feel.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
@@ -77,15 +78,22 @@ export class SharedMatch extends Match{
   if(target&&from&&!this.own(target))from.p=target
   this.assign()
  }
+ relief(h=this.humans.find(h=>h.p===this.active)){
+  return h&&reliefs(this,h.side,q=>!!this.own(q)||q===h.passed&&h.manual>1.1)[0]
+ }
  control(index,k,m,power,mod,aim){
   if(this.delay||this.interval||this.over)return
+  m=heading(m)
   let h=this.humans[index],p=this.owner,a=h.p
   if(this.throwIn){if(a===p)beginThrow(this,k,m,power);return}
   if(a===p){
    this.play(p,k,m,power,mod,aim)
   }else if(k==='Space'){
-   const q=this.candidates(h)[0]
-   if(q&&a!==this.travel?.target){h.p=q;h.manual=2}
+   if(queue(this,a,k,m,mod))return
+   const q=this.relief(h)
+   if(q&&a!==this.travel?.target){h.passed=a;h.p=q;h.manual=2}
+  }else if((k==='KeyC'||k==='KeyV')&&queue(this,a,k,m,mod)){
+   // Played first time as well.
   }else if(!this.wait&&k==='KeyX'&&firstTime(this,a,m)){
    // The strike happens when the ball arrives.
   }else if(!this.wait&&p?.side!==h.side&&a.block<=0&&(k==='KeyX'||k==='KeyV')){
@@ -100,12 +108,11 @@ export class SharedMatch extends Match{
   if(!p.slot){if(this.time>3)this.fire('pass',this.passTarget(p,[0,0]));return}
   if(this.receiveRun(p,dt))return
   let t=this.travel
-  if(t?.target===p&&(t.land||t.age<1.5&&dist(p,this.b)<8))
-   this.walk(p,t.land?.x??this.b.x+this.b.vx*.12,t.land?.z??this.b.z+this.b.vz*.12,8.6,dt)
+  if(t?.target===p&&(t.land||t.age<1.5&&dist(p,this.b)<14))collect(this,p,8.6,dt)
   else if(h.press===2&&this.owner===p)shieldStep(this,p,h.move,dt)
   else if(h.press===2&&this.owner&&this.owner.side!==p.side)contain(this,p,h.move,dt)
   else if(h.press&&this.owner?.side!==p.side)this.walk(p,this.b.x,this.b.z,8.65,dt)
-  else this.move(p,...h.move,h.run?9.25:7.22,dt)
+  else this.move(p,...h.move,gait(h.move,h.run),dt)
  }
  onlineUpdate(dt){
   if(this.throwIn){super.update(dt,[0,0],false,false);this.active=this.local;return}
