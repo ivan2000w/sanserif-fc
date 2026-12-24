@@ -13,6 +13,8 @@ import {startSkill,startFeint,endSkill,skillStep,skillBall,shieldStep,contain,pr
 import {cadence} from './motion.js'
 import {setCorner,holdCorner,cornerTarget} from './corner.js'
 import {rebound,parry,firstTime,finish} from './rebound.js'
+import {takeOn,carried,age,sharp} from './touch.js'
+import {shoulders,letGo} from './shoulder.js'
 import {breathe,spent,rest} from './wind.js'
 import {contest,duel,jumpFor,jumps,landing} from './aerial.js'
 import {linger,missed,missDelay} from './pause.js'
@@ -54,7 +56,7 @@ export class Match{
  this.support=null;this.corner=null;this.free=null;this.called=null;this.fallen=null;this.setup=null
  resetPress(this)
  this.throwIn=null;this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
- for(let p of this.p){for(const k of ['throwPhase','up','volley','next','skill','skillAt','trickAt','boost','go','shield','contain','act','grip'])delete p[k];p.fall=0;let {x,z}=p.post,dir=this.dir(p.side)
+ for(let p of this.p){for(const k of ['throwPhase','out','lean','up','volley','next','skill','skillAt','trickAt','boost','go','shield','contain','act','grip'])delete p[k];p.fall=0;let {x,z}=p.post,dir=this.dir(p.side)
  Object.assign(p,{x:dir*(!p.slot?-50.5:p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
  if(p.side===side&&p.slot===formations[this.shapes[side]].second){p.x=-5*dir;p.z=(z<0?-3:3)*dir}
  // Leave the centre circle open in front of the kick-off.
@@ -105,9 +107,9 @@ export class Match{
   return
  }
  const rate=p.kick?0:Math.min(1,length(p.vx,p.vz)/7)
- const touch=Math.sin(p.phase+.87),lead=Math.max(.55+rate*(.12+.136*Math.sin(p.phase*2-.58))+(p.kick?0:push(p,length(p.vx,p.vz))),reaching(p))
+ const touch=Math.sin(p.phase+.87),lead=Math.max(.55+rate*(.12+.136*Math.sin(p.phase*2-.58))+(p.kick?0:push(p,length(p.vx,p.vz))),reaching(p)),run=carried(p)
  const lateral=.114*touch*rate
- Object.assign(this.b,{x:p.x+lead*Math.sin(p.ang)+lateral*Math.cos(p.ang),z:p.z+lead*Math.cos(p.ang)-lateral*Math.sin(p.ang),y:.193+rate*.034*touch*touch,vx:0,vz:0,vy:0})
+ Object.assign(this.b,{x:p.x+lead*Math.sin(p.ang)+lateral*Math.cos(p.ang)+(run&&run*p.out.x),z:p.z+lead*Math.cos(p.ang)-lateral*Math.sin(p.ang)+(run&&run*p.out.z),y:.193+rate*.034*touch*touch,vx:0,vz:0,vy:0})
  if(this.settle){
   const k=this.time/.17,{x,y,z}=this.settle
   if(k<1){const e=k*k*(3-2*k),b=this.b;b.x=x+(b.x-x)*e;b.y=y+(b.y-y)*e;b.z=z+(b.z-z)*e}else this.settle=null
@@ -296,7 +298,7 @@ export class Match{
  p.dive=Math.sign(p.dive||0)*Math.max(0,Math.abs(p.dive||0)-dt*2.4)
  speed=spent(p,speed)*(p.block>0?.13:doing(p,SLIDE)&&p.act.t<1?.5:p.boost>this.elapsed?1.13:1)
  // Whoever is steered by hand answers a little quicker than the rest.
- drive(p,dx,dz,speed,dt,!this.humans&&p===this.active&&!p.side?1.25:1)
+ drive(p,dx,dz,speed,dt,!this.humans&&p===this.active&&!p.side?Math.max(1.25,sharp(p)):sharp(p))
  p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
  let vel=length(p.vx,p.vz)
  if(vel>.6||p!==this.owner){
@@ -304,7 +306,7 @@ export class Match{
   let a=(look??(vel>.6?facing(p,dx,dz,speed):Math.atan2(this.b.x-p.x,this.b.z-p.z)))-p.ang
   p.ang+=range(Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*16),-dt*11,dt*11)
  }
- breathe(p,dt);p.phase+=dt*cadence(vel);if(p.heavy)p.heavy=p.heavy<.02?0:p.heavy*Math.exp(-dt*4.2);p.kick=Math.max(0,p.kick-dt*2.85);p.block=Math.max(0,p.block-dt)
+ breathe(p,dt);age(p,dt);p.phase+=dt*cadence(vel);if(p.heavy)p.heavy=p.heavy<.02?0:p.heavy*Math.exp(-dt*4.2);p.kick=Math.max(0,p.kick-dt*2.85);p.block=Math.max(0,p.block-dt)
  }
  steered(p){return this.humans?!!this.own(p):p===this.active}
  walk(p,x,z,speed,dt){x=hold(this,p,x);this.move(p,x-p.x,z-p.z,Math.min(speed*pace(this,p),arrive(length(p.x-x,p.z-z))),dt)}
@@ -408,7 +410,7 @@ export class Match{
  rest(this.p,.25)
  resetPress(this)
  let {side,x,z,type,penalty}=this.restart;this.restart=null;this.called=null
- dismiss(this)
+ dismiss(this);letGo(this)
  if(type==='goal'){this.start(side);return}
  if(type==='foul'){setFree(this,side,x,z,penalty);park(this);return}
  let t=this.teams[side],p=type==='clear'?t[0]:nearest(t,{x,z})
@@ -461,8 +463,8 @@ export class Match{
  this.mark(best,'saves');missed(t.p)
  if(parry(this,best))return
  best.dive=0;this.fx('save','Arrêt du gardien')}
- const pace=length(b.vx,b.vz);firstTouch(this,best,pace,height)
- this.claim(best);this.follow();finish(this,best,height);playQueued(this,best);return}
+ const pace=length(b.vx,b.vz),came=[b.vx,b.vz];firstTouch(this,best,pace,height)
+ this.claim(best);this.follow();finish(this,best,height);playQueued(this,best);takeOn(this,best,came,height);return}
  }}
  if(t.kind==='throw'&&!t.entered){
   if(Math.abs(b.z)>34&&t.age<.3)return
@@ -507,7 +509,7 @@ export class Match{
  // Where the person controlling `p` is pointing right now.
  stick(p){return this.humans?this.own(p)?.move:p===this.active?this.aimed:null}
  update(dt,m,run,press){
- this.aimed=m
+ this.aimed=m;this.sprints=run;this.presses=press
  if(this.interval||this.over)return
  for(const p of this.p)tick(p,dt)
  if(this.delay){tumble(this,dt);makeRoom(this,dt);linger(this,dt);this.delay-=dt;if(this.delay<=0){this.delay=0;this.resumePlay()}return}
@@ -539,7 +541,7 @@ export class Match{
  else this.move(p,...m,gait(m,run)*pace(this,p),dt)
  }else this.bot(p,dt,hunters[p.side])
  }
- jostle(this,dt);makeRoom(this,dt)
+ shoulders(this,dt);jostle(this,dt);makeRoom(this,dt)
  this.ball(dt)
  whistle(this);flag(this)
  if(timeUp(this)){
