@@ -1,0 +1,3 @@
+Grass, jersey cloth and skies (decor/)
+Made from ambientCG materials and skies by Lennart Demes, CC0 1.0 Universal
+https://ambientcg.com/ : Grass005, Fabric070, DaySkyHDRI037B, EveningSkyHDRI022B, EveningSkyHDRI028B

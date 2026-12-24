@@ -6,6 +6,7 @@ import {deadBall} from './deadball.js'
 import {touchline} from './bench.js'
 import {officials} from './officials.js'
 import {perform,writeBones} from './acting.js'
+import {reflections} from './reflections.js'
 import {backdrop} from './backdrop.js'
 import * as T from 'three'
 const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
@@ -37,21 +38,21 @@ export function view(root,people,roster){
  const grass=tex(small?1792:3584,small?1184:2368,(c,w,h)=>{
  const unit=w/112
  c.fillStyle='#56803c';c.fillRect(0,0,w,h)
- for(let j=-2;j<19;j++){c.fillStyle=j%2?'#448340':'#529145';c.fillRect((3.5+j*6.5625)*unit,0,6.6*unit,h)}
+ for(let j=-2;j<19;j++){c.fillStyle=j%2?'#47793a':'#578c43';c.fillRect((3.5+j*6.5625)*unit,0,6.6*unit,h)}
  for(let i=0;i<4;i++){
  let k=2**(i+3),q=document.createElement('canvas');q.width=k*2;q.height=k;let t=q.getContext('2d')
  for(let x=0;x<k*2;x++)for(let y=0;y<k;y++){t.fillStyle=rand()<.53?'#1c4624':'#bce397';t.fillRect(x,y,1,1)}
  c.globalAlpha=.045;c.drawImage(q,0,0,w,h);c.globalAlpha=1}
- for(let n=0;n<(small?15000:60000);n++){let x=rand()*w,y=rand()*h;c.fillStyle=rand()<.5?'#274f2024':'#e4e99e19';c.fillRect(x,y,rand()*2,rand()*7)}
+ for(let n=0;n<(small?5000:20000);n++){let x=rand()*w,y=rand()*h;c.fillStyle=rand()<.5?'#274f2024':'#e4e99e19';c.fillRect(x,y,rand()*2,rand()*7)}
  let a=c.getImageData(0,0,w,h)
- for(let i=0;i<a.data.length;i+=4){let k=(rand()-.5)*52;for(let q=0;q<3;q++)a.data[i+q]+=k}
+ for(let i=0;i<a.data.length;i+=4){let k=(rand()-.5)*16;for(let q=0;q<3;q++)a.data[i+q]+=k}
  c.putImageData(a,0,0);c.translate(w/2,h/2);c.scale(unit,unit);c.strokeStyle='#efffe5';c.fillStyle='#f4ffe9';c.lineWidth=.145
  function line(x,z,X,Z){c.beginPath();c.moveTo(x,z);c.lineTo(X,Z);c.stroke()}
  function arc(x,z,r,start=0,end=PI*2,fill=false){c.beginPath();c.arc(x,z,r,start,end);fill?c.fill():c.stroke()}
  c.strokeRect(-52.5,-34,105,68);line(0,-34,0,34);arc(0,0,9.15);arc(0,0,.21,0,PI*2,true)
  for(let i=0;i<2;i++){c.rotate(PI);c.strokeRect(-52.5,-20.16,16.5,40.32);c.strokeRect(-52.5,-9.16,5.5,18.32);arc(-41.5,0,.19,0,PI*2,true);arc(-41.5,0,9.15,-.926,.926);arc(-52.5,34,1,-PI/2,0);arc(-52.5,-34,1,0,PI/2)}
  })
- const lighting=stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
+ const lighting=stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun,small,reflect:small?null:reflections(ren,scene)})
  const white=lit(0xf9ffff),nets=[]
  const nettex=tex(128,128,(c,w,h)=>{c.strokeStyle='#ffffffd4';c.lineWidth=7;c.strokeRect(0,0,w,h)})
  nettex.wrapS=nettex.wrapT=T.RepeatWrapping;nettex.repeat.set(52,17)
@@ -63,8 +64,8 @@ export function view(root,people,roster){
  for(let k of [-34,34]){box(x,.7,k,.055,1.4,.055,white);box(x+side*.22,1.28,k,.44,.29,.045,basic(0xffdf52))}}
  const circle=tex(64,64,(c,w,h)=>{let a=c.createRadialGradient(32,32,5,32,32,32);a.addColorStop(0,'#01182aaf');a.addColorStop(1,'#05112500');c.fillStyle=a;c.fillRect(0,0,w,h)})
  const dark=basic(0x061120,circle);dark.transparent=true;dark.depthWrite=false
- let orb=make(new T.IcosahedronGeometry(.15,3),lit(0xffffff),0,.2,0)
- const spot=lit(0x09142e)
+ let orb=make(new T.IcosahedronGeometry(.15,5),new T.MeshStandardMaterial({color:0xffffff,roughness:.42}),0,.2,0)
+ const spot=new T.MeshStandardMaterial({color:0x09142e,roughness:.7})
  let pt=new T.Vector3(),geo=new T.IcosahedronGeometry(1,0),seen=new Set()
  for(let j=0;j<geo.attributes.position.count;j++){pt.fromBufferAttribute(geo.attributes.position,j);let s=pt.toArray().join();if(!seen.has(s)){seen.add(s);let n=make(new T.CircleGeometry(.057,5),spot,0,0,0,orb);n.position.copy(pt).multiplyScalar(.151);n.lookAt(pt.clone().multiplyScalar(2))}}
  orb.castShadow=true;let shadow=flat(.75,.54,.019,dark)
@@ -181,7 +182,7 @@ export function view(root,people,roster){
  bench(people,m,b,dt,goal?time:-1,cam)
  referees(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
- lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing,b,goal)
+ lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing,b,goal,quality>.8)
  if(m.film?.set>=0)present(ren,cam,m.film.set,m.rival,players,dt)
  else ren.render(scene,cam)
  render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot||!!m.film;render.free=!!m.free
