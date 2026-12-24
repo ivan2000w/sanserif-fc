@@ -94,16 +94,23 @@ function sit(b,v,ht,clock,yaw,mood){
  else arms[['thighs','knees','folded'][style]](b)
 }
 
-// Straight black trousers: fill the legs out from the hem of the shorts to
-// the ankle, on a copy of the shared body.
+// Straight black trousers on a copy of the shared body: from the hip down the
+// shorts, thighs and socks are brought onto one tapering tube round each leg,
+// so no hem or sock top shows. Rows: height, middle of the leg (x, z), radius.
+const leg=[[-.16,.089,.02,.094],[-.3,.089,.016,.088],[-.4,.093,-.002,.082],[-.5,.106,-.026,.076],[-.65,.106,-.018,.07],[-.9,.104,-.006,.066]]
+function tube(y){
+ const i=max(1,leg.findIndex(r=>r[0]<=y)),a=leg[i-1],b=leg[i],t=(a[0]-y)/(a[0]-b[0])
+ return [1,2,3].map(k=>a[k]+(b[k]-a[k])*t)
+}
 export function trousers(rig){
  const geometry=rig.geometry.clone(),at=geometry.attributes.position
  rig.surface.forEach((slot,i)=>{
   const y=at.getY(i)
   if(![1,3,4,5].includes(slot)||y>-.16||y<-.9||abs(at.getX(i))>.24)return
-  const cx=Math.sign(at.getX(i))*.096,cz=-.012,x=at.getX(i)-cx,z=at.getZ(i)-cz,r=hypot(x,z)||1
-  const leg=.098-.026*smooth((-.2-y)/.55),k=(slot===3?r+(leg-r)*smooth((-.16-y)/.1):max(r,leg))/r
-  at.setX(i,cx+x*k);at.setZ(i,cz+z*k)
+  const [mx,mz,wide]=tube(y),cx=Math.sign(at.getX(i))*mx,x=at.getX(i)-cx,z=at.getZ(i)-mz,r=hypot(x,z)||1
+  // What lies under the shorts stays under them.
+  const to=slot===3?r+(wide-r)*smooth((-.16-y)/.1):wide-.008*smooth((y+.36)/.04),k=to/r
+  at.setX(i,cx+x*k);at.setZ(i,mz+z*k)
  })
  geometry.computeVertexNormals()
  return {...rig,geometry}
