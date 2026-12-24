@@ -3,6 +3,7 @@ import {goalDelay,soloLead} from './celebrations.js'
 import {stadium} from './arena.js'
 import {buildTeam,rig,farRig,newHead,detailed,boots} from './eleven.js'
 import {touchline} from './bench.js'
+import {perform,writeBones} from './acting.js'
 import * as T from 'three'
 const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 export function view(root,people,roster){
@@ -69,7 +70,7 @@ export function view(root,people,roster){
  }
 
  const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
- const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detailed,boots,small})
+ const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detailed,boots,small,perform,writeBones})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
  let netActive=false,near=0
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null

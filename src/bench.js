@@ -6,7 +6,6 @@ import {createBody} from './rig.js'
 import {looks} from './looks.js'
 import {printKit} from './kit.js'
 import {pose,animate,cadence} from './motion.js'
-import {perform,writeBones} from './acting.js'
 import {smooth} from './group.js'
 
 export const COACH=21
@@ -132,7 +131,7 @@ function withIndex(geometry,index){
  return g
 }
 
-export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detailed,boots,small}){
+export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detailed,boots,small,perform,writeBones}){
  const crest=document.querySelector('img.crest')
  const map=()=>tex(small?512:1024,small?256:512,()=>{})
  const kits={player:{map:map(),shirt:0x142442},keeper:{map:map(),shirt:0x037e76},coach:{map:map(),shirt:0x16171a}}
