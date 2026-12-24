@@ -4,6 +4,7 @@ import {Match} from '../src/match.js'
 import {SharedMatch,packet,receive,sides} from '../src/multiplayer.js'
 import {judge,whistle,clear,setPiece,foulDelay} from '../src/fouls.js'
 import {clockText} from '../src/clock.js'
+import {deadBall,runUp} from '../src/deadball.js'
 import {WALL,HEADER} from '../src/acts.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
 const random=Math.random
@@ -125,5 +126,24 @@ for(const side of [0,1]){
   m.fire(kind,kind==='pass'?m.teams[0][7]:null,[1,0])
   assert(wall.every(p=>kind==='shot'?p.act.k===HEADER:!p.act))
  }
+}
+{
+ // Who takes a dead ball stands off it and runs up as the kick is loaded.
+ for(const [type,x,z,kind,back] of [['foul',30,6,'free',1.35],['restart',51.7,-33.2,'corner',1.05],['clear',-47,3,'goal',1.25]]){
+  const m=new Match(squad,{seconds:90,skill:1},()=>{})
+  m.stop('Balle',0,m.dir(0)*x,z,type);m.delay=0;m.resumePlay()
+  const d=deadBall(m),p=m.owner,v={}
+  assert.equal(d.kind,kind);assert(d.p===p&&!d.bot)
+  const gap=q=>Math.hypot(q.x-p.x,q.z-p.z)
+  for(let i=0;i<60;i++)assert(gap(runUp(v,p,d,dt))>back)
+  p.windup=.3;let last=9
+  for(let i=0;i<60;i++){const g=gap(runUp(v,p,d,dt));assert(g<=last&&last-g<.06||last===9);last=g}
+  assert(last<.1)
+  m.fire('shot',null,[0,0]);assert(!deadBall(m))
+  for(let i=0;i<60;i++)runUp(v,p,null,dt)
+  assert.equal(runUp(v,p,null,dt),p)
+ }
+ const m=new Match(squad,{seconds:90,skill:1},()=>{});m.wait=false
+ assert(!deadBall(m),'nobody runs up in open play')
 }
 console.log('Verified fouls, cards, walls, free kicks, penalties and what online guests see.')

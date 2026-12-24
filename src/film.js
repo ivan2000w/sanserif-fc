@@ -60,7 +60,9 @@ export class Film{
    // Two loose groups on their way to the tunnel, talking it over.
    const sides=[0,0]
    this.cast.forEach((q,i)=>{
-    const p=m.p[i],k=sides[p.side]++,row=k>>1
+    const p=m.p[i]
+    if(p.off)return
+    const k=sides[p.side]++,row=k>>1
     Object.assign(q,quiet,{x:(p.side?4.6:-1.2)+(k%2?1.15:-.5)+sin(i*7)*.5,z:-8+row*2.3+cos(i*5)*.6,vx:0,vz:-walk*(1+sin(i*3)*.06),ang:PI})
    })
    return
@@ -88,7 +90,7 @@ export class Film{
   const t=this.clock,fresh=this.fresh
   this.clock+=dt;this.fresh=false
   let film=null,view
-  const teams=m.teams.map(order)
+  const teams=m.teams.map(order),cast=this.cast.filter((q,i)=>!m.p[i].off)
   if(shot){
    teams.forEach((team,side)=>team.forEach((p,i)=>{
     const q=this.cast[m.p.indexOf(p)],phase=q.phase
@@ -98,12 +100,12 @@ export class Film{
    film=shot.camera(t,smooth(t/shot.time),aspect)
    view={active:m.teams[0][0],last:m.last,restart:null,delay:0}
   }else if(this.kind==='half'){
-   for(const q of this.cast){q.z+=q.vz*dt;q.phase+=cadence(walk)*dt}
+   for(const q of cast){q.z+=q.vz*dt;q.phase+=cadence(walk)*dt}
    const k=smooth(t/length)
    film={at:[mix(-6.5,-4.6,k),mix(1.7,2.5,k),mix(-15,-15.8,k)],to:[mix(-.4,.6,k),1.25,mix(-8.5,-12,k)],fov:wide(aspect)?58:42}
    view={active:m.teams[0][0],last:m.last,restart:null,delay:0}
   }else{
-   for(const q of this.cast){
+   for(const q of cast){
     const slow=Math.exp(-dt*1.1);q.vx*=slow;q.vz*=slow
     q.x=clamp(q.x+q.vx*dt,-52,52);q.z=clamp(q.z+q.vz*dt,-33.5,33.5);q.phase+=cadence(hypot(q.vx,q.vz))*dt
     tick(q,dt)

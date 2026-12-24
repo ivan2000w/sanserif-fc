@@ -12,6 +12,7 @@ const watch=(film,m,aspect=1.7,each=()=>{})=>{
   if(fresh)names.push(film.name)
   assert(active&&!active.off,'someone to look at')
   assert([ball.x,ball.z,...m.p.flatMap(p=>[p.x,p.z,p.ang,p.phase])].every(Number.isFinite))
+  for(const p of m.p)if(p.off)assert(Math.abs(p.x)>99,'sent off means gone')
   if(scene.film)assert([...scene.film.at,...scene.film.to,scene.film.fov].every(Number.isFinite))
   each(scene)
  })){time+=1/30;assert(time<20,'every scene ends');assert.equal(picture(m),before,'the match is untouched')}
