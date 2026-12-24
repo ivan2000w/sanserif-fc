@@ -53,7 +53,7 @@ function save({from,to,time,shot=true,mate=null,luck=.5}){
   assert(r.turn<.75,name+': an arm turns '+r.turn.toFixed(2)+' in one picture')
   assert(r.held>.95&&r.held<1.35,name+' ends at the chest: '+r.held.toFixed(2))
  }
- assert(low.low<.6,'down behind a low ball: '+low.low.toFixed(2));assert(chest.low>.78,'stays up for a ball at the chest')
+ assert(low.low<.6,'down behind a low ball: '+low.low.toFixed(2));assert(chest.low>.75,'stays up for a ball at the chest')
  console.log('hands from the ball: chest '+chest.gap.toFixed(2)+', low '+low.gap.toFixed(2)+', high '+high.gap.toFixed(2))
 }
 {

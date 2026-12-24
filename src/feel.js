@@ -33,7 +33,20 @@ export function drive(p,dx,dz,speed,dt,keen=1){
 export function facing(p,dx,dz,speed){
  const d=hypot(dx,dz)
  if(!d||speed<.6)return Math.atan2(p.vx,p.vz)
- return Math.atan2(p.vx+dx/d*speed*.5,p.vz+dz/d*speed*.5)
+ // Turning back, the body brakes first and comes round late.
+ const k=speed/d*(dx*p.vx+dz*p.vz<0?.3:.5)
+ return Math.atan2(p.vx+dx*k,p.vz+dz*k)
+}
+// The body comes round like something with weight: it takes a moment to start
+// turning, and stops turning without a jerk.
+const quick=30,fastest=11
+export function comeRound(p,to,dt){
+ // Whoever was placed or turned by something else starts afresh.
+ if(p.faced!==p.ang)p.veer=0
+ const x=Math.atan2(Math.sin(p.ang-to),Math.cos(p.ang-to)),j=p.veer+x*quick,e=Math.exp(-quick*dt)
+ const by=e*(x+j*dt)-x,most=fastest*dt
+ p.veer=Math.abs(by)>most?Math.sign(by)*fastest:e*(p.veer-j*quick*dt)
+ p.faced=p.ang+=clamp(by,-most,most)
 }
 // Without the ball nobody turns their back on it for a few metres. Up to a jog
 // the body stays open to the play and steps sideways or back; a longer run
