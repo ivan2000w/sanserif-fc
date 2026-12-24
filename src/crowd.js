@@ -10,24 +10,33 @@ const HOME=[0,1,2,3,4,5,6,7,8,9,10,12,13,22],OTHERS=[14,15,16,17],AWAY=[18,19,20
 const sheet=typeof Image==='undefined'?null:Object.assign(new Image(),{src:'crowd.webp'})
 const sun=new T.Vector3(39,57,23).normalize()
 
-export function supporters({rand,time,cheer,dusk}){
+export function supporters({rand,time,mood,dusk}){
  const map=new T.Texture()
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  const material=new T.MeshBasicMaterial({map,alphaTest:.3,alphaToCoverage:true,side:T.DoubleSide})
  material.visible=false
  sheet.decode().then(()=>{map.image=sheet;map.needsUpdate=true;material.visible=true}).catch(()=>console.warn('Public indisponible'))
  material.onBeforeCompile=s=>{
-  s.uniforms.seconds=time;s.uniforms.cheer=cheer;s.uniforms.dusk=dusk
-  s.vertexShader=`uniform float seconds,cheer,dusk;
+  s.uniforms.seconds=time;for(const k in mood)s.uniforms[k]=mood[k];s.uniforms.dusk=dusk
+  s.vertexShader=`uniform float seconds,focus,dusk;uniform vec2 joys,ups,clapping,lows;
 attribute vec4 seat;attribute vec4 fan;attribute vec2 lit;varying float vLit;varying float vHigh;
 `+s.vertexShader.replace('#include <uv_vertex>',`
-  // fan: person, mirrored, own rhythm, how readily they stand
+  // fan: person, mirrored, own rhythm, how readily they stand (2 more for a visitor)
+  bool visits=fan.w>1.5;
+  vec2 side=visits?vec2(0.,1.):vec2(1.,0.);
+  float cheer=dot(joys,side),low=dot(lows,side);
   float beat=seconds*(1.7+fan.z*.9)+fan.z*37.;
   float mood=sin(seconds*.21+seat.x*.05+seat.z*.04)*.5+.5;
   bool joy=cheer>.12+fan.z*.55;
-  bool stands=fan.w>.8;
+  // Those nearest to the play get up first, in their own time.
+  float off=abs((modelMatrix*vec4(seat.xyz,1.)).x-focus);
+  float rise=dot(ups,side)*mix(1.15,.6,smoothstep(8.,75.,off));
+  float slow=fract(fan.z*5.7);
+  bool singer=fan.w-(visits?2.:0.)>.8;
+  bool risen=rise>.1+slow*.85;
+  bool stands=(singer&&low<.35+slow*.5)||risen;
   float flick=step(.5,fract(beat));
-  float claps=step(.82,fract(fan.z*7.3+mood*.35+seconds*.017));
+  float claps=low>.3?0.:max(step(.82,fract(fan.z*7.3+mood*.35+seconds*.017)),step(slow*.9+.1,dot(clapping,side)));
   float poseId=joy?4.+flick:stands?(claps>.5?2.+flick:3.):claps*flick;
   float cell=fan.x*6.+poseId;
   vec2 corner=vec2(fan.y>.5?1.-uv.x:uv.x,uv.y);
@@ -53,7 +62,7 @@ attribute vec4 seat;attribute vec4 fan;attribute vec2 lit;varying float vLit;var
    const visitors=r===3&&u>half,kop=r===1&&!tier
    const list=visitors?(rand()<.86?AWAY:OTHERS):rand()<(kop?.98:.86)?HOME:OTHERS
    seat.push(x+(rand()-.5)*.09,y,z,turn)
-   fan.push(list[Math.floor(rand()*list.length)],Math.round(rand()),rand(),rand()<(kop||visitors?.93:.07)?.9:.1)
+   fan.push(list[Math.floor(rand()*list.length)],Math.round(rand()),rand(),(rand()<(kop||visitors?.93:.07)?.9:.1)+(visitors?2:0))
    place(p.set(x,y+1,z))
    const k=(25-p.y)/sun.y,open=Math.min(1,Math.max(0,.5-outside(p.x+sun.x*k,p.z+sun.z*k)/2.4))
    const deep=Math.min(1,Math.max(0,outside(p.x,p.z,0)/32)),own=.9+rand()*.2

@@ -113,6 +113,7 @@ const arc=(n,from,to,fn)=>Array.from({length:n},(_,i)=>fn(from+(to-from)*i/(n-1)
 const jaw=(top,bottom,level,rise=0)=>(x,y,z)=>y<level+rise*x*x*.01&&z>-3?bottom:top
 
 const sculpt={
+ dwarf,witch,
  bear(s){
   const fur=0x7b4422,tan=0xd7a262,size=[13.6,13.2,12.4]
   s.ball([0,0,0],size,fur)
@@ -381,6 +382,57 @@ const sculpt={
  }
 }
 
+// The opponents' reserves: one dwarf in several colours.
+function dwarf(s,{skin,hat,beard,nose=1}){
+ const size=[11.6,11.8,11.2]
+ s.ball([0,0,0],size,skin)
+ const face=s.surface([0,0,0],size)
+ both(d=>{
+  face.eye(d*4,1.6,2.3,2.8,0x5b7f9a)
+  face.patch(d*6.9,-2.6,[2.5,1.7,.9],BLUSH)
+  s.ball([d*4.2,5.6,10.6],[3,1.1,1.2],beard,[0,d*.3,d*-.2])
+  s.ball([d*11.6,-.6,-.4],[1.7,3,2.2],skin)
+ })
+ // A broad beard in locks, under a moustache.
+ s.ball([0,-9,3],[11,8.4,8.6],beard)
+ const locks=[]
+ both(d=>locks.push(...arc(6,.05,1.45,t=>[d*11*cos(t),-6-11*sin(t),4+4*sin(t)]),[d*11,-2.4,3.4]))
+ s.wool(locks,2.5,beard)
+ s.surface([0,-9,3],[11,8.4,8.6]).laugh(0,-7.4,3,1.6)
+ both(d=>s.ball([d*3.6,-4.4,12],[4.2,1.7,1.8],beard,[0,d*.35,d*-.28]))
+ s.ball([0,-1.2,12.6],[2.7*nose,2.4*nose,2.5*nose],BLUSH)
+ // A tall felt cap that falls back at the tip.
+ s.ball([0,8.4,-.8],[12.1,6.6,11.6],hat)
+ s.lathe([[11.4,0],[8.6,6],[5.6,11.5],[2.8,16],[.2,18.5]],[0,10,-1.4],hat,[-.2,0,.1])
+ s.ring([0,6.6,-.6],11.7,1.35,hat,[PI/2-.08,0,0])
+ return s.finish(5)
+}
+
+// Their coach.
+function witch(s){
+ const skin=0xa9b98a,grey=0xa7a3ad,black=0x241a33,size=[10.6,12.8,10.8]
+ s.ball([0,0,0],size,skin)
+ s.ball([0,-6.8,3.6],[6.6,6.6,6.6],skin)
+ const face=s.surface([0,0,0],size)
+ both(d=>{
+  face.eye(d*3.9,2.2,2.3,2.5,0x8f4fb0,{roll:d*.12})
+  s.ball([d*4.1,6.1,9.6],[3,.8,1],0x5a5562,[0,d*.35,d*.34])
+  face.patch(d*6.3,-2.8,[2,1.2,.8],0xd98a86)
+  // Long hair on both sides of the face.
+  for(const [x,z,w] of [[10,1.5,2.4],[10.6,-2.5,2.8],[8.4,-6.5,3]])s.ball([d*x,-5,z],[w,12,2.8],grey,[0,0,d*.07])
+ })
+ s.ball([0,-3.5,-6],[9.6,12.5,5.4],grey)
+ s.ball([0,-1,13],[1.8,3,3.4],skin,[.5,0,0]);s.ball([0,-3,15.4],[1.4,1.5,1.7],skin)
+ s.ball([1.3,-1.6,15.2],[.55,.55,.55],0x6d5a3c)
+ s.surface([0,-5.4,3.6],[7,7,7.4]).laugh(0,-7,2.8,1.4)
+ // Wide brim, purple band and a bent point.
+ s.lathe([[19.5,.2],[19.8,.8],[11,2.2],[10.8,0],[19.5,.2]],[0,8,-.8],black,[-.1,0,0])
+ s.lathe([[11.2,0],[10.6,3.4]],[0,9.3,-1],0x9a4fc0,[-.1,0,0])
+ s.lathe([[10.8,0],[8,7],[5,13],[3.2,18]],[0,12,-1.4],black,[-.14,0,0])
+ s.ball([1.2,30.5,-5],[3.2,3.4,3.2],black);s.ball([4.4,32.4,-5.6],[3.6,1.9,2],black,[0,0,-.2])
+ return s.finish(4.4)
+}
+
 function owl(s,brown,pale,iris){
  const size=[12.4,12.2,11.4]
  s.ball([0,0,0],size,(x,y,z)=>z<4&&sin(x*1.9)*cos(y*1.7)>.45?pale:brown)
@@ -399,10 +451,10 @@ function owl(s,brown,pale,iris){
  for(let i=0;i<7;i++){const a=(i/6-.5)*2.3;s.ball([9.2*sin(a),-9,8.2*cos(a)],[2.9,3.4,2],i%2?brown:pale,[0,a,0])}
  return s.finish(4.6)
 }
-export const taleGeometry=(tale,wide=false)=>sculpt[tale.key](sculptor(wide))
+export const taleGeometry=(tale,wide=false)=>sculpt[tale.key](sculptor(wide),tale)
 const cache=new Map(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,side:T.DoubleSide})
 export function taleHead(tale,wide=false){
- const key=tale.key+(wide?'-wide':'')
+ const key=(tale.cut||tale.key)+(wide?'-wide':'')
  if(!cache.has(key)){
   const head=new T.Mesh(taleGeometry(tale,wide),material)
   head.castShadow=true

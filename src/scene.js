@@ -180,7 +180,7 @@ export function view(root,people,roster){
  bench(people,m,b,dt,goal?time:-1,cam)
  referees(people,m,b,dt,goal?time:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
- lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing)
+ lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing,b,goal)
  if(m.film?.set>=0)present(ren,cam,m.film.set,m.rival,players,dt)
  else ren.render(scene,cam)
  render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot||!!m.film;render.free=!!m.free

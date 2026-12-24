@@ -1,5 +1,6 @@
 // Adonis coaches from the touchline and every Sanserif player who is not in
-// the eleven sits in the dugouts. Everything here follows the match state and
+// the eleven sits in the dugouts on the left. The fairy-tale side has its own
+// dugout on the right, with seven dwarfs and a witch in charge. Everything here follows the match state and
 // never changes it, so guests in an online match see it too.
 import * as T from 'three'
 import {createBody} from './rig.js'
@@ -7,13 +8,25 @@ import {looks} from './looks.js'
 import {printKit,homeShirt,badge} from './kit.js'
 import {pose,animate,cadence} from './motion.js'
 import {smooth} from './group.js'
+import {taleHead} from './taleHeads.js'
+
+const {sin,cos,PI,abs,exp,hypot,atan2,acos,sqrt,max,min}=Math
 
 export const COACH=21
 // World positions. The dugouts stand in front of the far stand.
 export const SEAT={top:.69,floor:.16,z:-38.2,edge:-36.8}
-export const seats=[-1,1].flatMap(k=>Array.from({length:11},(_,n)=>({x:k*11+(n-5)*.82,i:n-5})))
-// From the halfway line outwards, one bench and then the other.
-const order=[...seats].sort((a,b)=>Math.abs(a.x)-Math.abs(b.x)||a.x-b.x)
+// Sanserif needs two shelters side by side, the opponents one.
+export const shelters=[{x:-21.2,side:0},{x:-11.2,side:0},{x:11.2,side:1}]
+export const seats=shelters.flatMap(({x,side})=>Array.from({length:11},(_,n)=>({x:x+(n-5)*.82,i:n-5,side})))
+// Each bench fills from the halfway line outwards.
+const order=[0,1].map(side=>seats.filter(s=>s.side===side).sort((a,b)=>abs(a.x)-abs(b.x)))
+// The fairy-tale staff: ids clear of the club's own.
+const RIVAL=100
+const witch={key:'witch',skin:0x9fb07a,height:1.02,width:.94}
+const dwarfs=[
+ {hat:0x3f7f4a,beard:0xf4f1ea},{hat:0x8a4fa0,beard:0xb8672a,nose:1.2},{hat:0x2f62a8,beard:0xd8d3c8},
+ {hat:0xd09a2a,beard:0x5a3a25},{hat:0x2c8f8d,beard:0xe3b04b,nose:.85},{hat:0x7a5236,beard:0xc7c4be,nose:1.15},{hat:0xb8475f,beard:0x2f2a2a}
+].map((d,i)=>({...d,key:'dwarf',cut:'dwarf'+i,skin:[0xe9ab88,0xd9936d,0xf0bd9d][i%3],height:.8+.02*(i*3%4),width:1.1}))
 
 // A coach picked for the eleven plays, and leaves the touchline.
 export function staff(playing,roster){
@@ -21,7 +34,6 @@ export function staff(playing,roster){
  return {coach:!on.has(COACH),bench:roster.map(p=>p.id).filter(id=>id!==COACH&&!on.has(id))}
 }
 
-const {sin,cos,PI,abs,exp,hypot,atan2,acos,sqrt,max,min}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
 const near=(a,b)=>atan2(sin(b-a),cos(b-a))
 const noise=n=>{const v=sin(n*127.1+3.7)*43758.5453;return v-Math.floor(v)}
@@ -141,49 +153,61 @@ function withIndex(geometry,index){
 export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small,perform,writeBones}){
  const crest=document.querySelector('img.crest')
  const map=()=>tex(small?512:1024,small?256:512,()=>{})
- const kits={player:{map:map(),shirt:homeShirt},keeper:{map:map(),shirt:0x037e76},coach:{map:map(),shirt:0x16171a}}
- let printed=null
+ const kits={player:{map:map(),shirt:homeShirt},keeper:{map:map(),shirt:0x037e76},coach:{map:map(),shirt:0x16171a},
+  rival:{map:map()},witch:{map:map(),shirt:0x2a1c3a}}
+ let printed='',rival=null
  // One print for the bench: names and numbers face the seat backs.
- function print(){
-  const ready=!!crest?.naturalWidth
-  if(printed===ready)return
-  printed=ready
-  for(const {map,shirt} of Object.values(kits)){
-   const c=map.image.getContext('2d')
+ function print(next){
+  const key=next.name+!!crest?.naturalWidth
+  if(printed===key)return
+  printed=key
+  const changed=rival!==next
+  rival=next;kits.rival.shirt=rival.shirt
+  for(const kit of Object.values(kits)){
+   const {map,shirt}=kit,c=map.image.getContext('2d'),ours=kit===kits.coach
    c.setTransform(small?.5:1,0,0,small?.5:1,0,0)
-   if(shirt===kits.coach.shirt){
-    c.fillStyle='#16171a';c.fillRect(0,0,1024,512)
+   if(ours||kit===kits.witch){
+    c.fillStyle='#'+shirt.toString(16).padStart(6,'0');c.fillRect(0,0,1024,512)
     // Ribbed knit, with the club crest on the chest.
     for(let x=0;x<1024;x+=6){c.fillStyle='#ffffff0b';c.fillRect(x,0,2,512)}
     c.fillStyle='#ffffff';c.fillRect(0,0,18,16)
-    badge(c,crest)
+    if(ours)badge(c,crest)
     c.textAlign='center';c.font='bold 74px Arial';c.fillStyle='#f4f4f0'
     c.fillText('COACH',768,190,290)
-   }else printKit(c,shirt,{id:0,name:'',full:''},'',crest)
+   }else if(kit===kits.rival)printKit(c,shirt,null,'',crest,rival)
+   else printKit(c,shirt,{id:0,name:'',full:''},'',crest)
    map.needsUpdate=true
   }
+  // The same dwarfs change shirts when another team visits.
+  if(changed)for(const v of figures.values())v.tint?.()
  }
+ let suit=null
  const figures=new Map(),sparse=thin(farRig.geometry,.045,farRig.surface)
  function figure(id){
   if(figures.has(id))return figures.get(id)
-  const coach=id===COACH,look=looks[id],kit=coach?kits.coach:roster[id].role==='GB'?kits.keeper:kits.player
-  const model=coach?createBody(trousers(rig),kit.map,trousers(farRig)):createBody(rig,kit.map,farRig),{body,bones}=model
+  const guest=id>=RIVAL,coach=id===COACH||id===RIVAL,look=id===RIVAL?witch:guest?dwarfs[id-RIVAL-1]:looks[id]
+  const kit=coach?guest?kits.witch:kits.coach:guest?kits.rival:roster[id].role==='GB'?kits.keeper:kits.player
+  if(coach)suit??=[trousers(rig),trousers(farRig)]
+  const model=coach?createBody(suit[0],kit.map,suit[1]):createBody(rig,kit.map,farRig),{body,bones}=model
   const build=.96+(look.width-1)*.8,trim=0xf2f4f8,skin=look.skin
   body.scale.set(build,look.height,.986+.61*(look.width-1))
   body.castShadow=coach
   if(coach){
    // Black jumper and trousers, and the orange armband on the left forearm.
    const spread=rig.spread,black=kit.shirt
-   model.paint([0xffffff,skin,black,0x1b1c20,0x1b1c20,black,0x24262b,0xe9e9e6,0xf0532d,skin,0xe9e9e6],.56,(slot,x,y)=>{
+   model.paint([0xffffff,skin,black,0x1b1c20,0x1b1c20,black,0x24262b,0xe9e9e6,guest?black:0xf0532d,skin,0xe9e9e6],.56,(slot,x,y)=>{
+    // Everything on the legs is trousers.
+    if(slot<6&&y<-.2&&abs(x)<.24)return 3
     if(slot===1&&!(abs(x)<.125&&y>.47)){
      const along=(abs(x)-.197)*sin(spread)-(y-.481)*cos(spread)
      return x>.2&&along>.4&&along<.5?8:2
     }
-    return slot===5&&y<-.4?3:slot
+    return slot
    })
   }else{
-   const throat=neckline(id)
-   model.paint([0xffffff,skin,kit.shirt,kit.shirt,kit.shirt,trim,boots[id%6],0x171b25,0xdebd75,kit===kits.keeper?trim:skin,id%6===1?0x263545:trim],throat.shade)
+   const throat=neckline(id,guest&&look)
+   model.tint=()=>model.paint([0xffffff,skin,kit.shirt,guest?rival.shorts:kit.shirt,guest?rival.socks:kit.shirt,trim,boots[id%6],0x171b25,0xdebd75,kit===kits.keeper?trim:skin,id%6===1?0x263545:trim],throat.shade)
+   model.tint()
    model.neck(throat.girth)
   }
   const v={...model,id,look,seed:noise(id),style:0,shadow:flat(.85,.59,.012,dark),stored:bones.map(b=>b.quaternion.clone())}
@@ -193,7 +217,7 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
    if(v.wide===wide&&v.far===far)return
    v.wide=wide;v.far=far;v.detail(wide)
    if(v.head)bones[4].remove(v.head)
-   v.head=newHead(look,wide)
+   v.head=guest?taleHead(look,wide):newHead(look,wide)
    if(far){
     light??=[withIndex(body.geometry,sparse),withIndex(v.head.geometry,thin(v.head.geometry,.034))]
     body.geometry=light[0];v.head.geometry=light[1]
@@ -228,20 +252,21 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
   return show
  }
 
- const boss={x:0,z:-35.5,ang:0,vx:0,vz:0,phase:0,id:COACH,slot:1,side:0,kick:0,slide:0,dive:0,going:false}
+ // Each coach keeps to the area in front of his or her own bench.
+ const bosses=[COACH,RIVAL].map((id,side)=>({x:side?6:-6,home:side?6:-6,z:-35.5,ang:0,vx:0,vz:0,phase:0,id,slot:1,side,kick:0,slide:0,dive:0,going:false}))
  let clock=0,mode='',crew
- // What the coach does with his hands, from what is happening on the pitch.
- function gesture(m,b){
-  const ours=(m.owner||m.last)?.side===0,depth=b.x*m.dir(0),turn=Math.floor(clock/3.4),r=noise(turn)
+ // What a coach does with the hands, from what is happening on the pitch.
+ function gesture(m,b,side){
+  const ours=(m.owner||m.last)?.side===side,depth=b.x*m.dir(side),turn=Math.floor(clock/3.4+side*.5),r=noise(turn+side*57)
   if(m.wait||m.throwIn)return r<.5?'point':'shout'
   if(ours)return depth>24?(r<.6?'press':'shout'):r<.35?'point':r<.6?'clap':r<.8?'folded':'hips'
   return depth<-20?(r<.6?'shout':'point'):r<.4?'folded':r<.7?'hips':'press'
  }
- function coach(v,people,m,b,dt,goal,scored,cam,k){
+ function coach(v,boss,people,m,b,dt,goal,scored,cam,k){
   let speed=0,z=-35.5,want=boss.x
-  if(goal>=0){boss.going=false;if(scored&&goal>1.9)want=clamp(b.x*.05,-3,3)}
+  if(goal>=0){boss.going=false;if(scored&&goal>1.9)want=boss.home+clamp(b.x*.05,-3,3)}
   else{
-   want=clamp(b.x*.2,-5,5)+.5*sin(clock*.23)
+   want=boss.home+clamp(b.x*.12,-4,4)+.5*sin(clock*.23+boss.side*2)
    // Room for a throw-in or a winger on the line.
    if(people.some(p=>abs(p.x-boss.x)<2.2&&p.z<-32.4))z=-36.3
    if(abs(want-boss.x)>1.7)boss.going=true
@@ -268,7 +293,7 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
   // Knees give on the way up and down.
   if(lift)for(const j of [8,14]){v.bones[j].rotateX(-1.1*lift);v.bones[j+1].rotateX(2*lift);v.bones[j+2].rotateX(.9*lift)}
   v.bones[1].rotateX(p.lean*.55);v.bones[2].rotateX(p.lean*.45);v.bones[4].rotateX(p.headTilt)
-  const act=goal>=0?(scored?(goal<1.9?'roar':goal<4.6?'raised':'clap'):goal<2.3?'head':'hips'):walking?'':gesture(m,b)
+  const act=goal>=0?(scored?(goal<1.9?'roar':goal<4.6?'raised':'clap'):goal<2.3?'head':'hips'):walking?'':gesture(m,b,boss.side)
   if(act)arms[act](v.bones,clock)
   v.walking=true
   settle(v,v.fresh?1:k===1?1:1-exp(-dt*(goal>=0?13:7)))
@@ -297,7 +322,7 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
    const drop=clamp((z-SEAT.edge+.25)/.5)
    y+=(p.hip*ht+SEAT.floor*(1-drop)-y)*up+jump
   }else{
-   const depth=b.x*m.dir(0),ours=(m.owner||m.last)?.side===0
+   const depth=b.x*m.dir(seat.side),ours=(m.owner||m.last)?.side===seat.side
    const mood=goal>=0?(goal>.25+seed*.5?'low':''):m.travel?.kind==='shot'||ours&&depth>30?'tense':ours&&noise(v.id+Math.floor(clock/4+seed))>.88?'clap':''
    sit(v.bones,v,ht,clock,yaw,mood)
   }
@@ -308,7 +333,7 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
  }
  let last=''
  return (people,m,b,dt,goal,cam)=>{
-  print()
+  print(m.rival)
   const playing=people.filter(p=>!p.side).map(p=>p.id),key=playing.join()
   if(key!==last){
    last=key
@@ -318,10 +343,13 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
   const step=min(dt,.1),scored=goal>=0&&m.attackingSide(b.x)===0
   const now=goal<0?'':scored?'joy':'pain'
   // Start afresh when the picture cuts: kick-off, replay, a long gap.
-  const k=dt>.25||dt===0||mode==='joy'&&now!=='joy'?1:0
+  const k=dt>.25||dt===0||mode&&now!==mode?1:0
   mode=now;clock+=step
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-  if(crew.coach)coach(figure(COACH),people,m,b,step,goal,scored,cam,k)
-  crew.bench.forEach((id,i)=>substitute(figure(id),order[i],m,b,step,goal,scored,cam,k))
+  const lost=goal>=0&&!scored
+  if(crew.coach)coach(figure(COACH),bosses[0],people,m,b,step,goal,scored,cam,k)
+  coach(figure(RIVAL),bosses[1],people,m,b,step,goal,lost,cam,k)
+  crew.bench.forEach((id,i)=>substitute(figure(id),order[0][i],m,b,step,goal,scored,cam,k))
+  for(let i=0;i<(small?5:7);i++)substitute(figure(RIVAL+1+i),order[1][i],m,b,step,goal,lost,cam,k)
  }
 }
