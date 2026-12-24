@@ -1,0 +1,147 @@
+// Short scenes around the match: the teams walk out before kick-off, and the
+// players after the final whistle. Like a replay, a scene is drawn on the
+// existing players and the live state is put back, so the match never notices.
+import {cadence} from './motion.js'
+import {goalDelay,soloLead} from './celebrations.js'
+import {begin,tick,REGRET} from './acts.js'
+import {habit} from './pause.js'
+
+const {sin,cos,atan2,hypot,min,max,PI,sign}=Math
+const clamp=(v,a,b)=>max(a,min(b,v)),mix=(a,b,k)=>a+(b-a)*k
+const smooth=t=>{const k=clamp(t,0,1);return k*k*(3-2*k)}
+const fields=['x','z','ang','phase','vx','vz','kick','slide','dive']
+const quiet={kick:0,slide:0,dive:0}
+
+// Two lines come out between the benches and stop facing the main stand.
+const walk=1.5,gapX=1.05,gapZ=1.55,front=-27.5,lineZ=-18
+const order=team=>team.filter(p=>!p.off)
+function marching(p,i,side,t){
+ const z=front-i*gapZ+walk*t
+ return {...quiet,x:(side?1:-1)*gapX,z,ang:0,vx:0,vz:walk}
+}
+const spot=(i,side)=>(side?1:-1)*(1.3+i*1.02)
+function standing(p,i,side){
+ return {...quiet,x:spot(i,side),z:lineZ,ang:0,vx:0,vz:0}
+}
+const wide=cam=>cam<1
+// Each shot: seconds, where everyone is, and the camera: position, target, angle.
+const shots={
+ stadium:{time:3.2,
+  place:(p,i,side)=>marching(p,i,side,-2),
+  camera:(t,k,a)=>({at:[mix(-42,-24,k),mix(21,12,k),mix(33,31,k)],to:[mix(6,0,k),mix(5,2,k),mix(-16,-24,k)],fov:wide(a)?66:46})},
+ tunnel:{time:4.4,place:marching,
+  camera:(t,k,a)=>{const z=front+walk*t;return {at:[mix(-3.4,-2.1,k),1.5,z+mix(6.6,5,k)],to:[.2,1.15,z-2.5],fov:wide(a)?56:36}}},
+ line:{time:5,place:standing,
+  camera:(t,k,a)=>{const x=mix(-11.2,-2.2,k);return {at:[x+1.5,1.62,lineZ+(wide(a)?4.3:3.5)],to:[x-.7,1.42,lineZ],fov:wide(a)?52:36}}}
+}
+export const walkOut=(full=true)=>full?['stadium','tunnel','line']:['stadium']
+
+export class Film{
+ constructor(){this.clear()}
+ clear(){this.list=null;this.at=0;this.clock=0;this.kind='';this.name=''}
+ get playing(){return !!this.list}
+ // Before the match.
+ open(m,full=true){
+  this.clear();this.kind='open';this.list=walkOut(full);this.stage(m)
+ }
+ // After it: the winners celebrate around `hero`, or the players take it in.
+ close(m,won,hero){
+  this.clear();this.kind=won?'won':'lost';this.hero=hero;this.list=[this.kind];this.stage(m)
+ }
+ // Half-time: everyone heads for the dressing rooms.
+ rest(m){this.clear();this.kind='half';this.list=['half'];this.stage(m)}
+ stop(){this.clear()}
+ stage(m){
+  const name=this.name=this.list[this.at]
+  this.clock=0;this.fresh=true
+  this.cast=m.p.map(p=>({phase:p.phase,...Object.fromEntries(fields.map(k=>[k,p[k]]))}))
+  if(shots[name])return
+  if(name==='half'){
+   // Two loose groups on their way to the tunnel, talking it over.
+   const sides=[0,0]
+   this.cast.forEach((q,i)=>{
+    const p=m.p[i],k=sides[p.side]++,row=k>>1
+    Object.assign(q,quiet,{x:(p.side?4.6:-1.2)+(k%2?1.15:-.5)+sin(i*7)*.5,z:-8+row*2.3+cos(i*5)*.6,vx:0,vz:-walk*(1+sin(i*3)*.06),ang:PI})
+   })
+   return
+  }
+  this.cast.forEach((q,i)=>{
+   const p=m.p[i]
+   Object.assign(q,quiet)
+   const v=hypot(q.vx,q.vz),limit=min(1,1.3/(v||1));q.vx*=limit;q.vz*=limit
+   if(name==='lost'&&p.slot&&!p.off&&!p.side){const act={};begin(act,REGRET,1,habit(p));q.act=act.act}
+  })
+  if(name==='won'){
+   // Room around the scene, away from the goals and the touchlines.
+   const q=this.cast[m.p.indexOf(this.hero)]
+   q.x=clamp(q.x,-34,34);q.z=clamp(q.z,-20,20);q.vx=q.vz=0;q.ang=0
+  }
+ }
+ // Draws one picture. Returns false once the scene is over.
+ step(m,dt,aspect,draw){
+  if(!this.list)return false
+  const shot=shots[this.name],length=shot?shot.time:this.kind==='won'?5.2:this.kind==='half'?3.4:4.2
+  if(this.clock>=length){
+   if(++this.at>=this.list.length){this.clear();return false}
+   this.stage(m);return this.step(m,0,aspect,draw)
+  }
+  const t=this.clock,fresh=this.fresh
+  this.clock+=dt;this.fresh=false
+  let film=null,view
+  const teams=m.teams.map(order)
+  if(shot){
+   teams.forEach((team,side)=>team.forEach((p,i)=>{
+    const q=this.cast[m.p.indexOf(p)],phase=q.phase
+    Object.assign(q,shot.place(p,i,side,t));q.act=null
+    q.phase=phase+cadence(hypot(q.vx,q.vz))*dt
+   }))
+   film=shot.camera(t,smooth(t/shot.time),aspect)
+   view={active:m.teams[0][0],last:m.last,restart:null,delay:0}
+  }else if(this.kind==='half'){
+   for(const q of this.cast){q.z+=q.vz*dt;q.phase+=cadence(walk)*dt}
+   const k=smooth(t/length)
+   film={at:[mix(-6.5,-4.6,k),mix(1.7,2.5,k),mix(-15,-15.8,k)],to:[mix(-.4,.6,k),1.25,mix(-8.5,-12,k)],fov:wide(aspect)?58:42}
+   view={active:m.teams[0][0],last:m.last,restart:null,delay:0}
+  }else{
+   for(const q of this.cast){
+    const slow=Math.exp(-dt*1.1);q.vx*=slow;q.vz*=slow
+    q.x=clamp(q.x+q.vx*dt,-52,52);q.z=clamp(q.z+q.vz*dt,-33.5,33.5);q.phase+=cadence(hypot(q.vx,q.vz))*dt
+    tick(q,dt)
+   }
+   if(this.kind==='won')view={active:this.hero,last:this.hero,restart:{type:'goal'},delay:goalDelay-soloLead-t}
+   else{
+    // One of ours in the foreground, the pitch emptying behind.
+    const p=this.hero,q=this.cast[m.p.indexOf(p)],a=mix(-.7,.35,smooth(t/length)),r=wide(aspect)?6.4:5
+    film={at:[q.x+sin(a)*r,1.45,q.z+cos(a)*r],to:[q.x,1.3,q.z],fov:wide(aspect)?50:34}
+    q.ang+=atan2(sin(-.2-q.ang),cos(-.2-q.ang))*min(1,dt*2)
+    view={active:p,last:m.last,restart:null,delay:0}
+   }
+  }
+  const end=this.kind==='won'?m.dir(0):1
+  const scene=Object.create(m,Object.fromEntries(Object.entries({
+   owner:null,throwIn:null,throwAim:null,travel:null,free:null,corner:null,wait:false,shot:null,film,closing:this.kind==='won',
+   elapsed:fresh?0:1,...view
+  }).map(([k,value])=>[k,{value,writable:true}])))
+  // Out of the way: on the centre spot, in a net, or where everyone is looking.
+  const ball=this.kind==='won'?{x:end*49,y:.205,z:0,vx:0,vy:0,vz:0}:{x:this.kind==='lost'?-49:0,y:.205,z:this.name==='line'?24:this.kind==='half'?-41:0,vx:0,vy:0,vz:0}
+  const live=m.p.map(p=>[fields.map(k=>p[k]),p.act,p.skill,p.throwPhase])
+  try{
+   m.p.forEach((p,i)=>{
+    const q=this.cast[i]
+    for(const k of fields)p[k]=q[k]
+    if(q.act)p.act=q.act;else delete p.act
+    delete p.skill;delete p.throwPhase
+   })
+   draw(scene,ball,view.active,fresh)
+  }finally{
+   m.p.forEach((p,i)=>{
+    const [values,act,skill,phase]=live[i]
+    fields.forEach((k,j)=>p[k]=values[j])
+    if(act)p.act=act;else delete p.act
+    if(skill)p.skill=skill
+    if(phase!==undefined)p.throwPhase=phase
+   })
+  }
+  return true
+ }
+}
