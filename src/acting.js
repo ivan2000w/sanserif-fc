@@ -366,7 +366,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   const j=side<0?10:16,x=P[j].x-side*.105,z=P[j].z+.02,q=stretch||1
   const X=x*cos(o.yaw)+z*q*sin(o.yaw),Z=-x*sin(o.yaw)+z*q*cos(o.yaw)
   const u=extra.feet?.(side)
-  return [side*.105+X+(u?side*(u.out||0)*.8:0),P[j].y+(u?.y||0),Z-.02+(u?.x||0)]
+  return [side*(.105+.025*clamp(speed))+X+(u?side*(u.out||0)*.8:0),P[j].y+(u?.y||0),Z-.02+(u?.x||0)]
  })
  const tilt=o.bank+extra.bank*.7,forward=o.push>0?.15*o.push:.3*o.push,h=s.root[1]
  const side=.5*sin(o.bank)*h,ahead=o.push<0?-.13*o.push:-.05*o.push
@@ -514,6 +514,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  // Over by the time a boot has to be at the ball.
  if(o.mixing>0){o.mixing=max(0,o.mixing-(strike&&strike.t<0?max(dt/.13,o.mixing*dt/max(dt,-strike.t)):dt/.13));settle(s,o.was,ease(o.mixing))}
  plant(s,o,p,dt,size,c,n,jump||still)
+ knees(s,rest*(joy?0:1))
  copy(o.last,s)
  return s
 }
@@ -587,6 +588,48 @@ function plant(s,o,p,dt,size,c,n,jump){
   const toe=hold.set(0,-.062,.16).applyQuaternion(G[e]).y+foot.y,heel=hold.set(0,-.066,-.06).applyQuaternion(G[e]).y+foot.y
   foot.y+=max(0,-toe,-heel)
   if(foot.distanceToSquared(P2)>1e-6)limb(s,j,foot,[0,0,1])
+ }
+}
+// A knee is a hinge. It bends over its own foot and may fall outwards, but
+// never towards the other knee. The recorded people had other hip and knee axes
+// than our bodies, which left thighs turned inwards.
+const hinge=new T.Vector3(),shaft=new T.Vector3(),bends=new T.Vector3(),fore=new T.Vector3(),basis=new T.Matrix4()
+const toesOut=.05,inside=.02
+function bone(s,i,from,to){
+ // The bone hangs along -y, its front is z.
+ vb.copy(from).sub(to).normalize();va.copy(hinge).addScaledVector(vb,-hinge.dot(vb)).normalize()
+ store(s,i,G[i].setFromRotationMatrix(basis.makeBasis(va,vb,vc.crossVectors(va,vb))))
+}
+function knees(s,rest){
+ solve(s)
+ for(const q of [-1,1]){
+  const a=q<0?8:14,H=P[a],K=P[a+1],F=P[a+2]
+  shaft.copy(F).sub(H);const length=shaft.length();shaft.divideScalar(length)
+  // Halfway between the hips and the foot, a little to the outside.
+  hinge.set(1,0,0).applyQuaternion(G[a+2]);va.set(1,0,0).applyQuaternion(G[0])
+  const with_=clamp(hinge.dot(va)*1.5-.2)
+  hinge.multiplyScalar(with_).add(va).addScaledVector(vb.set(0,0,1).applyQuaternion(G[0]),-q*toesOut*2)
+  hinge.addScaledVector(shaft,-hinge.dot(shaft))
+  const firm=hinge.length()
+  if(firm<.25)continue
+  hinge.divideScalar(firm);fore.crossVectors(shaft,hinge)
+  // Where the knee is now, as an angle around the leg. Positive is outwards.
+  bends.copy(K).sub(H);const along=bends.dot(shaft);bends.addScaledVector(shaft,-along)
+  const out=bends.length(),at=out>.004?atan2(bends.dot(hinge)*q,bends.dot(fore)):0
+  const straight=ease((.09-out)/.07),right=mix(max(at,-inside),0,straight)
+  K.copy(H).addScaledVector(shaft,along).addScaledVector(fore,out*cos(right)).addScaledVector(hinge,out*sin(right)*q)
+  // Thigh, kneecap and shin face the way the knee bends.
+  hinge.multiplyScalar(cos(right)).addScaledVector(fore,-q*sin(right))
+  qb.copy(G[a+2])
+  const keep=foot.set(qb.x,qb.y,qb.z),w=qb.w
+  bone(s,a,H,K);bone(s,a+1,K,F)
+  G[a+2].set(keep.x,keep.y,keep.z,w)
+  // Whoever stands has the whole sole on the grass.
+  if(rest>0&&s.feet&(q<0?1:2)&&F.y<.13){
+   va.set(1,0,0).applyQuaternion(G[a+2]).setY(0).normalize();vb.set(0,1,0)
+   G[a+2].slerp(qb.setFromRotationMatrix(basis.makeBasis(va,vb,vc.crossVectors(va,vb))),rest)
+  }
+  store(s,a+2,G[a+2])
  }
 }
 // Middle of the two palms, for the ball in a goalkeeper's hands. Uses the

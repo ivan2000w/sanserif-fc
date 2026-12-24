@@ -108,3 +108,25 @@ console.log('Verified slides, kicks, falls, what guests see and smooth poses.')
  try{for(let i=0;i<20&&m.owner;i++)m.update(dt,[0,0])}finally{Math.random=random}
  assert(!m.owner&&m.travel.kind==='loose'&&doing(o,TRIP)&&doing(a,SLIDE))
 }
+{
+ // Seen from the front, a knee is never inside the line from hip to foot, and the kneecap never faces the other leg.
+ const turn=[],off=[]
+ for(const v of [0,1.7,3.6,7.2,9.2])for(const id of [3,8]){
+  const p={id,slot:5,side:0,x:0,z:0,ang:0,vx:0,vz:v,phase:id,kick:0,slide:0,dive:0},view={}
+  for(let i=0;i<150;i++){
+   p.z+=v*dt;p.phase+=dt*Math.min(v*4.9,5.6+v*.93)
+   const s=perform({...p},view,dt,i*dt,{x:p.x,y:.2,z:p.z+12},false,[1,1,1],{})
+   if(i<30)continue
+   const hips=new T.Quaternion(...s.q.slice(0,4))
+   for(const [b,q] of [[8,-1],[14,1]]){
+    const thigh=new T.Quaternion(...s.q.slice(b*4,b*4+4)),shin=thigh.clone().multiply(new T.Quaternion(...s.q.slice(b*4+4,b*4+8)))
+    const cap=new T.Vector3(1,0,0).applyQuaternion(thigh),knee=new T.Vector3(0,-1,0).applyQuaternion(thigh),foot=new T.Vector3(0,-1,0).applyQuaternion(shin).add(knee)
+    const line=foot.clone().normalize(),side=knee.sub(line.multiplyScalar(knee.dot(line)))
+    turn.push(Math.atan2(-cap.z,cap.x)*q*180/PI);off.push(side.x*q*.43)
+   }
+  }
+ }
+ assert(Math.min(...turn)>-12,'a thigh turned inwards: '+Math.min(...turn).toFixed(0));assert(Math.min(...off)>-.02,'a knee inside: '+Math.min(...off).toFixed(3))
+ assert(turn.reduce((a,b)=>a+b)/turn.length>0)
+ console.log('Knees bend over the feet, thighs turned inwards by at most '+Math.max(0,-Math.min(...turn)).toFixed(0)+' degrees.')
+}
