@@ -145,7 +145,7 @@ export function view(root,people,roster){
  if(narrow){cam.position.set(cx*.8,28*k,cz*.9+34*k);cam.lookAt(cx,.8,cz+3.4)}
  else{cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-1.25)}}
  }
- const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival)
+ const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last}:null)
  if(held){orb.position.set(held.x,held.y,held.z);shadow.position.set(held.x,.019,held.z)}
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
  bench(people,m,b,dt,goal?time:-1,cam)

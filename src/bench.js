@@ -6,6 +6,7 @@ import {createBody} from './rig.js'
 import {looks} from './looks.js'
 import {printKit} from './kit.js'
 import {pose,animate,cadence} from './motion.js'
+import {perform,writeBones} from './acting.js'
 import {smooth} from './group.js'
 
 export const COACH=21
@@ -245,19 +246,24 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,detaile
   const face=walking?Math.sign(boss.vx)*1.25:clamp(atan2(b.x-boss.x,b.z-boss.z),-1.1,1.1)
   boss.ang+=near(boss.ang,face)*(k===1?1:1-exp(-dt*5))
   if(!seen(v,boss.x,boss.z,cam,12))return
-  const p=pose(boss,v,dt,clock,b,false)
+  // The same steps and foot work as the players.
+  const p={lean:0,headTilt:0},size=[v.body.scale.x,v.body.scale.y,v.body.scale.z],s=perform(boss,v,dt,clock,b,true,size,{calm:true})
+  writeBones(v.bones,s)
   let lift=0
   if(goal>=0&&scored){
    const roar=goal<1.9
-   p.lean=roar?-.13+.03*sin(goal*25):.02;p.headTilt=roar?-.2:-.12;p.hip-=roar?.05:0
+   p.lean=roar?-.13+.03*sin(goal*25):.02;p.headTilt=roar?-.2:-.12
    if(!roar&&goal<4.6)lift=.3*abs(sin(goal*6.3))
   }else if(goal>=0){p.lean=.12+.1*smooth(goal);p.headTilt=.14*smooth(goal-.6)}
-  animate(v.bones,p)
+  // Knees give on the way up and down.
+  if(lift)for(const j of [8,14]){v.bones[j].rotateX(-1.1*lift);v.bones[j+1].rotateX(2*lift);v.bones[j+2].rotateX(.9*lift)}
+  v.bones[1].rotateX(p.lean*.55);v.bones[2].rotateX(p.lean*.45);v.bones[4].rotateX(p.headTilt)
   const act=goal>=0?(scored?(goal<1.9?'roar':goal<4.6?'raised':'clap'):goal<2.3?'head':'hips'):walking?'':gesture(m,b)
   if(act)arms[act](v.bones,clock)
-  v.walking=walking
+  v.walking=true
   settle(v,v.fresh?1:k===1?1:1-exp(-dt*(goal>=0?13:7)))
-  place(v,boss.x,p.hip*v.look.height+lift,boss.z,boss.ang,0)
+  const c=cos(boss.ang),n=sin(boss.ang),rx=s.root[0]*size[0],rz=s.root[2]*size[2]
+  place(v,boss.x+rx*c+rz*n,s.root[1]*size[1]+lift,boss.z-rx*n+rz*c,boss.ang,0)
  }
  function substitute(v,seat,m,b,dt,goal,scored,cam,k){
   const {look,seed}=v,ht=look.height

@@ -5,7 +5,8 @@ import {skills} from './skills.js'
 import {tick} from './acts.js'
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-const moving=m=>!m.wait&&!m.delay&&!m.interval&&!m.over
+// Players walk on while the ball is out of play, but not after a goal.
+const moving=m=>!m.wait&&!(m.delay&&m.restart)&&!m.interval&&!m.over
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 function copyPose(out,p){
@@ -55,7 +56,7 @@ export class GuestMotion{
    m.b.x=oldBall.x;m.b.y=oldBall.y;m.b.z=oldBall.z
   }
   const target=this.positions[data.a[seat]]
-  if(!continuous||active!==m.active||!m.active.slot||m.active.slide||m.active.dive||m.active.skill||data.auto?.[seat])return true
+  if(!continuous||m.delay||active!==m.active||!m.active.slot||m.active.slide||m.active.dive||m.active.skill||data.auto?.[seat])return true
   const ack=data.ack?.[seat]
   if(!Array.isArray(ack)||!Number.isFinite(ack[1]))return true
   const history=this.history,index=history.findIndex(q=>q.seq===ack[0])
@@ -99,7 +100,7 @@ export class GuestMotion{
    p.phase+=rate*drift
    p.phase+=angle(p.phase,q.phase+rate*t)*k
   }
-  if(m.owner){m.follow();return}
+  if(m.owner&&!m.delay){m.follow();return}
   for(const key of ['x','y','z']){
    const velocity=this.ball['v'+key]
    const x=m.b[key]+velocity*(age>95?0:dt)
