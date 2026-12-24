@@ -1,5 +1,6 @@
 import {strength} from './power.js'
-import {begin,tick,SHOT,DIVE} from './acts.js'
+import {begin,tick,SHOT,DIVE,REGRET} from './acts.js'
+import {habit} from './pause.js'
 // Five rounds, followed by paired sudden death attempts.
 export function setupPK(m){
  // A shoot-out after a draw keeps the score of the match itself.
@@ -14,7 +15,7 @@ const order=(team,n)=>{const list=[...team].reverse().filter(p=>!p.off);return l
 function place(m){
  let d=m.pk,side=d.turn%2
  for(const p of m.p){delete p.skill;delete p.act}
- d.stage='aim';d.net=0;d.time=0;d.kicker=order(m.teams[side],Math.floor(d.turn/2));d.keeper=m.teams[1-side][0]
+ d.stage='aim';d.felt=false;d.net=0;d.time=0;d.kicker=order(m.teams[side],Math.floor(d.turn/2));d.keeper=m.teams[1-side][0]
  m.active=side?d.keeper:d.kicker;m.owner=null;m.last=d.kicker;m.wait=false
  Object.assign(d.kicker,{x:38.9,z:-.79,ang:1.30,vx:0,vz:0,kick:0,dive:0})
  Object.assign(d.keeper,{x:52.1,z:0,ang:-Math.PI/2,vx:0,vz:0,lift:0,dive:0,kick:0})
@@ -53,6 +54,7 @@ export function advancePK(m,dt){
  }else{
  let u=d.time-d.flight
  if(d.win)d.net=u
+ if(u>.35&&!d.felt){d.felt=true;begin(s,REGRET,1,d.win?3:habit(s))}
  b.x=52.5+(d.win?1.72:-3.5)*Math.min(1,u*6);b.y=Math.max(.2,d.height-4.91*u*u)
  if(u>1.7){
  d.turn++
