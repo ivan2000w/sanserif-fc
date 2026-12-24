@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {clenched} from './fist.js'
 
 // Body and kit from tools/body. The bare anatomy is the MakeHuman base mesh
 // (CC0); the shirt and shorts were settled on it with a cloth simulation.
@@ -86,20 +87,35 @@ export function createBody(rig,map,far){
   }
  }
  // Widen the bare neck above the collar. The shared meshes are left untouched.
- function neck(girth=1){
-  for(const {g,geometry,surface} of new Set([near,distant])){
-   const base=geometry.attributes.position
-   if(girth===1){g.setAttribute('position',base);continue}
-   const position=base.clone()
-   surface.forEach((slot,i)=>{
-    const y=base.getY(i)
-    if(slot!==1||y<.5||Math.abs(base.getX(i))>.1)return
-    const k=1+(girth-1)*T.MathUtils.smoothstep(y,.5,.57)
-    position.setX(i,base.getX(i)*k);position.setZ(i,base.getZ(i)*k)
-   })
-   g.setAttribute('position',position)
-  }
+ let neckGirth=1
+ const widened=(base,surface)=>{
+  if(neckGirth===1)return base
+  const position=base.clone()
+  surface.forEach((slot,i)=>{
+   const y=base.getY(i)
+   if(slot!==1||y<.5||Math.abs(base.getX(i))>.1)return
+   const k=1+(neckGirth-1)*T.MathUtils.smoothstep(y,.5,.57)
+   position.setX(i,base.getX(i)*k);position.setZ(i,base.getZ(i)*k)
+  })
+  return position
  }
- const detail=wide=>{body.geometry=wide?distant.g:near.g}
+ // Fists are only worth it close up, and only once somebody makes one.
+ let fists=null
+ const fistPosition=()=>widened(rig.fists.position||near.geometry.attributes.position,near.surface)
+ function neck(girth=1){
+  neckGirth=girth
+  for(const {g,geometry,surface} of new Set([near,distant]))g.setAttribute('position',widened(geometry.attributes.position,surface))
+  fists?.setAttribute('position',fistPosition())
+ }
+ const detail=(wide,fist)=>{
+  if(fist&&!wide&&!fists){
+   rig.fists??=clenched(rig)
+   fists=new T.BufferGeometry()
+   for(const key in g.attributes)fists.setAttribute(key,rig.fists[key]||g.attributes[key])
+   fists.setAttribute('position',fistPosition())
+   fists.setIndex(g.index)
+  }
+  body.geometry=wide?distant.g:fist?fists:near.g
+ }
  return {body,bones,paint,neck,detail}
 }

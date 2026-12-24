@@ -2,10 +2,12 @@ import {scoreboards,flags} from './stands.js'
 import {supporters} from './crowd.js'
 import {bowl,FRONT,CORNER} from './bowl.js'
 import {seats,SEAT} from './bench.js'
+import {skies,splashes,wetTurf} from './weather.js'
 import * as T from 'three'
 export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun}){
  const night=[],shade=[],stands=[]
- const turf=new T.MeshLambertMaterial({map:grass})
+ const turf=new T.MeshLambertMaterial({map:grass}),wet={value:0}
+ const sky=skies({scene,tex,rand}),splash=splashes({scene,tex,rand})
  // A repeating detail layer keeps the turf sharp up close. Mipmaps filter it in TV view.
  const blades=tex(512,512,c=>{
   c.fillStyle='#c5c5c5';c.fillRect(0,0,512,512)
@@ -17,8 +19,8 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  })
  blades.wrapS=blades.wrapT=T.RepeatWrapping
  turf.onBeforeCompile=shader=>{
-  shader.uniforms.blades={value:blades}
-  shader.fragmentShader='uniform sampler2D blades;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+  shader.uniforms.blades={value:blades};shader.uniforms.wet=wet
+  shader.fragmentShader='uniform sampler2D blades;\n'+wetTurf(shader.fragmentShader).replace('#include <map_fragment>',
    '#include <map_fragment>\ndiffuseColor.rgb*=0.75+0.5*texture2D(blades,vMapUv*vec2(33.,22.)).r;')
  }
  const pitch=flat(112,74,0,turf);pitch.receiveShadow=true
@@ -106,11 +108,14 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun})
  current=weather;night.forEach(glow=>glow.visible=!!weather);rain.visible=weather===2
  shade.forEach(m=>m.visible=!weather)
  scene.background.set(weather?0x081426:0x9ec3e0);fog.color.copy(scene.background);fog.density=weather?.005:.0038
- hemi.color.set(weather?0xe0eeff:0xfffffc);hemi.intensity=weather?1.54:1.84
- sun.color.set(weather?0xe0ecff:0xfff7dc);sun.intensity=weather?1.92:2.31
- turf.color.set(weather===2?0x93c7d1:weather?0xaddad5:0xffffff)
+ hemi.color.set(weather?0xeaf0fa:0xfffffc);hemi.intensity=weather?1.54:1.84
+ sun.color.set(weather?0xf3f3fb:0xfff7dc);sun.intensity=weather?1.92:2.31
+ turf.color.set(weather===2?0xb9cdb6:weather?0xdde6c8:0xffffff)
+  wet.value=weather===2?1:0;splash.show(weather===2);sky.show(weather)
  }
+ sky.follow(cam)
  if(rain.visible){
+ splash.tick(dt,cam)
  let delta=17*Math.min(.1,dt)
  for(let j=1;j<droplets.length;j+=6){droplets[j]-=delta;if(droplets[j]<0)droplets[j]+=35;droplets[j+3]=droplets[j]+.38}
  lines.attributes.position.needsUpdate=true

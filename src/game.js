@@ -19,19 +19,22 @@ import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance,matchFact
 import {clockText} from './clock.js'
 import {Replay} from './replay.js'
 import {Coach,keyName} from './coach.js'
+import {Film} from './film.js'
 import {Contacts,contactSound,shaker} from './contact.js'
 import {best} from './report.js'
 import {COACH} from './bench.js'
 import {tales} from './tales.js'
 import {atmosphere} from './atmosphere.js'
-const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:.7,zoom:1,weather:0,sound:1,voice:1,replay:1,shake:1}
+const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:.7,zoom:1,weather:0,sound:1,voice:1,replay:1,shake:1,walk:1}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
 // Two sides can be set up: the club squad, and the fairy-tale eleven for
 // whoever captains it online.
 const tactic={formation:standard}
 let reds=readTactic()
 const storageId='sfc-online-1',cupId='sfc-cup-1'
-const replay=new Replay()
+const replay=new Replay(),film=new Film()
+// The whole walk-out once per visit, then only a look at the stadium.
+let walked=false,closed=null,rested=null
 const coachId='sfc-coach-1'
 const coach=new Coach({
  read(){try{const list=JSON.parse(localStorage.getItem(coachId));return Array.isArray(list)?list:[]}catch{return []}},
@@ -101,7 +104,7 @@ function feelContacts(){
  let osc=sound.createOscillator(),g=sound.createGain(),s=sound.currentTime;osc.frequency.value=f;osc.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.value=gain;g.gain.exponentialRampToValueAtTime(.0001,s+t);osc.connect(g);g.connect(sound.destination);osc.start(s);osc.stop(s+t)}
 function fx(type,msg,cue=type==='goal'?goalCue(match):0){
  online.effect(type,cue)
- if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'">'+msg+'<em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'">'+msg;ttl=goal?(match.delay||goalDelay):1.65}
+ if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'"><b>'+msg+'</b><em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'"><b>'+msg+'</b>';ttl=goal?(match.delay||goalDelay):1.65}
  stadium.effect(type)
  if(type==='goal'||type==='post')shake(type)
  if(!opts.sound)return
@@ -140,14 +143,14 @@ function welcome(){
  lead.classList.add('go');other.classList.remove('go')
  if(lead.nextElementSibling!==other)lead.parentElement.prepend(lead,other)
 }
-function home(){document.body.classList.remove('celebrate','replay');replay.clear();$("netRole").hidden=true;anthem.stop();stadium.leave();state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;welcome();summary()}
+function home(){film.stop();captions();document.body.classList.remove('celebrate','replay');replay.clear();$("netRole").hidden=true;anthem.stop();stadium.leave();state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;welcome();summary()}
 function close(){if(before==='home')home();else pause()}
 function guide(){
  modal(guideHTML,'guide');bind('back',close)
  bind('lessons',()=>{coach.restart();$('lessons').textContent='Les conseils reviendront dans ton prochain match solo.';$('lessons').disabled=true})
 }
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
- for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['sound','Son du match',{1:'Activé',0:'Coupé'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
+ for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['walk','Entrée des équipes',{1:'Activée',0:'Coupée'}],['sound','Son du match',{1:'Activé',0:'Coupé'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
  html+='<label class="line">'+name+'<select id="'+id+'">'+Object.entries(choices).map(([v,l])=>'<option value="'+v+'" '+(+v===opts[id]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'}
  modal(html+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div><small class="credit">Tête d’Ivan Weiss d’après un modèle créé avec Meshy, CC BY 4.0</small>','setup')
  bind('chooseSong',()=>$('songFile').click())
@@ -390,6 +393,7 @@ function showCup(){
 }
 function pause(){if(online.playing){online.halt();return}hush()
  if(!match)return
+ if(film.playing&&film.kind!=='open'){film.stop();captions()}
  sel=-1;before='pause'
  if(match.over)return fullTime()
  const [a,b]=match.stats
@@ -436,7 +440,43 @@ function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
  draw.players?.(match.p)
  $('home').hidden=true;$('hud').hidden=false;before='pause';ttl=0;goal=false;resume()
  stadium.begin(match,{round:inCup?cup.round:null})
+ if(opts.walk&&!teams&&pk!==true&&!matchMedia('(prefers-reduced-motion:reduce)').matches){film.open(match,!walked||inCup);walked=true;captions();return}
  paint(2);beep(1990,1640,.35,.035)
+}
+// Words over the scenes before and after the match.
+function captions(){
+ const el=$('film'),name=film.playing?film.name:''
+ if(el.dataset.shot===name)return
+ el.dataset.shot=name;el.hidden=!name
+ document.body.classList.toggle('film',!!name)
+ if(!name)return
+ const skip='<em>'+(navigator.maxTouchPoints?'Touche l’écran':'Appuie sur une touche')+' pour passer</em>'
+ const title=cupMatch?'Coupe &nbsp; / &nbsp; '+rounds[cup.round].name:'Match amical &nbsp; / &nbsp; Saison 26–27'
+ const [a,b]=match.stats,eleven=match.teams[0]
+ el.innerHTML=(name==='stadium'?'<div class="title"><small>'+title+'</small><strong>Sanserif FC</strong><i>contre</i><strong>'+match.rival.name+'</strong></div>'
+  :name==='tunnel'?'<div class="title low"><small>'+title+'</small><strong>L’entrée des équipes</strong></div>'
+  :name==='line'?'<div class="sheet"><small>Sanserif FC &nbsp; · &nbsp; '+match.shapes[0]+'</small><ol>'+eleven.map(p=>'<li><b>'+p.no+'</b>'+p.name+'<span>'+p.post.pos+'</span></li>').join('')+'</ol></div>'
+  :'<div class="title low"><small>'+(name==='half'?'Mi-temps':'Coup de sifflet final')+'</small><strong>Sanserif FC &nbsp;'+a.goals+' − '+b.goals+'&nbsp; '+match.rival.name+'</strong></div>')+skip
+}
+function skipFilm(){if(!film.playing)return false;film.stop();endFilm();return true}
+function endFilm(){
+ captions()
+ if(match.over||match.interval)return pause()
+ resetKeys();paint(2);beep(1990,1640,.35,.035)
+}
+function breather(){rested=match;film.rest(match);captions()}
+// The last picture of a match. Without a winner of ours it stays sober.
+function finale(){
+ closed=match
+ const [a,b]=match.stats,star=best(match),field=match.teams[0].filter(p=>p.slot&&!p.off)
+ const hero=field.find(p=>p.id===star?.id)||field.at(-1)
+ film.close(match,a.goals>b.goals,hero);captions()
+}
+function playFilm(dt){
+ $('pointer').hidden=$('receiver').hidden=$('coach').hidden=true
+ const going=film.step(match,dt,innerWidth/innerHeight,(scene,ball,active,fresh)=>draw(ball,active,fresh?2:dt,1,labels,scene))
+ document.body.classList.toggle('celebrate',going&&!!draw.celebration)
+ if(going)captions();else endFilm()
 }
 const meter=gauge($('power'))
 function resetKeys(){meter.cancel();keys.clear();letGo();touch.clear();ball=null}
@@ -465,7 +505,7 @@ let axes=[0,0],was=[],flicked=false,controller=false,playstation=false
  for(let [i,key] of [[0,'Space'],[1,'KeyX'],[2,'KeyV'],[3,'KeyC'],[7,'ShiftRight'],[9,'Escape'],[8,'KeyF'],[4,'KeyE'],[5,'KeyR'],[6,'KeyG'],[11,'Skill']]){
  if(on(i)&&!was[i]){
  if(key==='Escape'){if(state==='netpause'&&online.host)online.continueGame();else if(state==='game')pause();else if(state==='pause'&&!match.over&&!match.interval)resume()}
- else if(state==='game')hit(key)
+ else if(state==='game'){if(!skipFilm())hit(key)}
  else if(i===0&&state==='home')$('play').click()
  else if(i===0&&state==='netpause'&&online.host)online.continueGame()
  else if(i===0&&state==='online'&&$('startNet')&&!$('startNet').disabled)$('startNet').click()
@@ -554,7 +594,7 @@ function release(key){
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
  if(e.code==='Escape'){if(state==='studio')return $('back').click();if(state==='online')return online.leave();if(state==='netpause'){if(online.host)online.continueGame();return}if(state==='profile'){return backFromCard()}if(state==='roster'&&prep)return prep.back();if(state==='game'){if(replay.playing)replay.stop();else pause()}else if(state==='pause'&&!match.interval&&!match.over)resume();else if(state!=='pause'&&state!=='home'){match?.lineup();close()}return}
- if(state==='game'){e.preventDefault();hit(e.code)}
+ if(state==='game'){e.preventDefault();if(skipFilm()&&!/^(Arrow|Key[WASDZQ]$)/.test(e.code))return;hit(e.code)}
 })
 window.addEventListener('keyup',e=>release(e.code))
 window.addEventListener('blur',()=>{resetKeys();if(state==='game'){if(online.playing)online.send(null,[0,0],false,false);else pause()}})
@@ -599,7 +639,7 @@ if(document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches){
  $('full').hidden=false
  $('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'});p?.catch?.(()=>{})}
 }
-bind('play',()=>{before='home';beforeMatch()});bind('cup',showCup);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';prep=null;base=null;sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
+bind('play',()=>{before='home';beforeMatch()});bind('cup',showCup);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop();skipFilm()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';prep=null;base=null;sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
 function flatView(){
  let cv=document.createElement('canvas'),c=cv.getContext('2d');$('field').replaceChildren(cv)
  function render(b,a,dt,zoom){
@@ -745,6 +785,7 @@ else if(location.hash==='#joueurs'||/^#visage-\d+$/.test(location.hash)){
 else if(location.hash==='#corps'){fromCard='home';before='home';showStudio(10);document.querySelector('[data-pose="4"]').click()}
 function tick(t){
  pollPad()
+ if(state==='game'&&film.playing){const dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;stadium.tick(dt);playFilm(dt);requestAnimationFrame(tick);return}
  if(state==='game'){meter.update(match);if(meter.key&&!match.pk&&!match.throwIn){const mod=chosen(meter.key);meter.rename(mod===4?'Feinte de frappe':moveLabel(match,match.active,meter.key,mod))}let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
  if(!online.playing&&!match.pk){
   if(opts.replay&&replay.ready(match)){replay.start(match);if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
@@ -763,7 +804,7 @@ function tick(t){
  else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else match.update(dt/n,move(),sprinting(),pressing())
  if(opts.replay&&!online.playing&&!match.pk)replay.record(match)
  if(!match.pk)feelContacts()
- stadium.tick(dt);paint(dt);teach(dt);if(!online.playing&&(match.interval||match.over))pause()}
+ stadium.tick(dt);paint(dt);teach(dt);if(!online.playing&&(match.interval||match.over)){if(match.over&&!match.pk&&opts.walk&&closed!==match)finale();else if(match.interval&&opts.walk&&rested!==match)breather();else pause()}}
  requestAnimationFrame(tick)}
 requestAnimationFrame(tick)
 
