@@ -1,8 +1,10 @@
 # Every surname shouted by 24 invented supporters. stand.py turns them into a crowd.
-# usage: supporters.py takes [id ...] (needs the VoiceDesign model in ./design)
+# usage: supporters.py takes [id ...]   surnames, or: supporters.py takes chants
+# (needs the VoiceDesign model in ./design)
 import torch,soundfile as sf,os,sys,time,json,pathlib
 from qwen_tts import Qwen3TTSModel
 out=sys.argv[1];names=json.load(open(pathlib.Path(__file__).parent/'surnames.json'))
+if sys.argv[2:]==['chants']:names={'sans':'Sans-Sérif','allez':'Allez ! Allez ! Allez','nous':'On est chez nous','allezsans':'Allez Sans-Sérif'}
 torch.set_num_threads(4);torch.manual_seed(77)
 m=Qwen3TTSModel.from_pretrained('design',device_map='cpu',dtype=torch.bfloat16,attn_implementation='sdpa')
 who=["Homme de 20 ans, voix claire et nasale",
@@ -32,10 +34,10 @@ who=["Homme de 20 ans, voix claire et nasale",
 style=["il hurle un nom à pleins poumons dans un stade de football, en allongeant la voyelle, fou de joie.","il crie de toutes ses forces, voix saturée, cri long et rauque de supporter."]
 seen={}
 for id,text in names.items():
- if text in seen or sys.argv[2:] and id not in sys.argv[2:]:continue
+ if text in seen or sys.argv[2:] and sys.argv[2]!='chants' and id not in sys.argv[2:]:continue
  seen[text]=1;d=f'{out}/{id}';os.makedirs(d,exist_ok=True);a=time.time()
  for i in range(0,24,12):
   if os.path.exists(f'{d}/{i+11:02d}.wav'):continue
-  w,sr=m.generate_voice_design(text=[text+' !']*12,language=['French']*12,instruct=[who[k]+', '+style[k%2] for k in range(i,i+12)],max_new_tokens=30)
+  w,sr=m.generate_voice_design(text=[text+' !']*12,language=['French']*12,instruct=[who[k]+', '+style[k%2] for k in range(i,i+12)],max_new_tokens=36)
   for k,x in enumerate(w):sf.write(f'{d}/{i+k:02d}.wav',x,sr)
  print(id,text,round(time.time()-a),flush=True)

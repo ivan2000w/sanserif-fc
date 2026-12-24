@@ -13,11 +13,11 @@ export function readPack(buffer){
 const loops=18
 const cues={
  roar:{clip:'roar',gain:.95,max:1},cheer:{clip:'cheer',gain:.6},ooh:{clip:'ooh',gain:.7},groan:{clip:'groan',gain:.6},
- applause:{clip:'cheer',gain:.55},clap:{clip:'clap',gain:.5},chant:{clip:'chant',gain:.55,gap:20},swell:{clip:'swell',gain:.5,gap:3}
+ applause:{clip:'cheer',gain:.55},clap:{clip:'clap',gain:.5},chant:{clip:'chant',gain:.6,gap:18},swell:{clip:'swell',gain:.5,gap:3}
 }
 // ctx() gives the page's audio context, or nothing before the first tap.
 export function atmosphere(ctx,settings,url=name=>name+'.bin'){
- let bus=null,out,tape=null,crowdBus,voiceBus,bed,packs={},live=false,playing=[],speech=null,pulse=0,beat=0,mood=.2,last={}
+ let bus=null,out,tape=null,crowdBus,voiceBus,bed,packs={},live=false,playing=[],speech=null,pulse=0,beat=0,mood=.2,last={},heard={}
  const decoded=new Map()
  function setup(){
   const c=ctx()
@@ -69,14 +69,14 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
    const buffer=await clip('foule','bed')
    const old=bed.source
    // The file starts and ends with the same audio, so MP3 padding cannot click.
-   bed.source=loop(buffer,bed,.2,.2+loops);old.stop();bed.scale=1.6
+   bed.source=loop(buffer,bed,.2,.2+loops);old.stop();bed.scale=1.9
    decoded.delete('foulebed')
    level()
   }catch{bed.recorded=false}
  }
  const on=()=>settings.sound&&live&&ctx()?.state==='running'
  function level(){
-  if(bed)bed.gain.setTargetAtTime(settings.sound&&live?bed.scale*(.3+.7*mood):0,ctx().currentTime,.35)
+  if(bed)bed.gain.setTargetAtTime(settings.sound&&live?bed.scale*(.4+.6*mood):0,ctx().currentTime,.35)
  }
  const crowd={
   mood(value){if(Math.abs(value-mood)>.03){mood=value;level()}},
@@ -86,17 +86,21 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
    if(!on()||!pack('foule'))return
    const now=c.currentTime
    if(now-(last[file]??-99)<(gap??1.5))return
-   last[file]=now
-   // A roar covers whatever the crowd was doing.
+   // A roar covers whatever the crowd was doing, and nobody sings on through a chance.
    if(max)fade(playing,.25)
-   const options=pack('foule').names.filter(n=>n.replace(/\d+$/,'')===file)
+   else if(['ooh','groan','swell','cheer'].includes(file))fade(playing.filter(p=>p.file==='chant'),.7)
+   if(name==='chant'&&(chanting||playing.length))return
+   last[file]=now
+   // Never the same recording twice in a row.
+   const all=pack('foule').names.filter(n=>n.replace(/\d+$/,'')===file),fresh=all.filter(n=>n!==heard[file]),options=fresh.length?fresh:all
+   heard[file]=options[Math.floor(Math.random()*options.length)]
    try{
-    const buffer=await clip('foule',options[Math.floor(Math.random()*options.length)])
+    const buffer=await clip('foule',heard[file])
     if(!on()||c.currentTime-now>.7)return
     const source=c.createBufferSource(),out=c.createGain()
     source.buffer=buffer;source.playbackRate.value=.97+Math.random()*.06;out.gain.value=gain
     source.connect(out);out.connect(crowdBus);source.start()
-    const item={source,out}
+    const item={source,out,file}
     playing.push(item)
     source.onended=()=>{out.disconnect();playing=playing.filter(p=>p!==item)}
    }catch{}
@@ -115,7 +119,10 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
    for(let i=0;i<times&&chanting===mine&&on();i++){
     const buffer=buffers[i%2]
     const c=ctx(),source=c.createBufferSource(),out=c.createGain()
-    source.buffer=buffer;source.playbackRate.value=1+i*.015;out.gain.value=1.2+i*.15
+    // The first scream has died down by now, so the rest of the ground cheers on underneath.
+    if(i===1)crowd.cue('cheer')
+    // Each answer is louder than the one before.
+    source.buffer=buffer;source.playbackRate.value=1+i*.015;out.gain.value=.95+i*.2
     source.connect(out);out.connect(crowdBus);mine.item={source,out}
     // The tail of one shout runs under the next call.
     const ended=new Promise(done=>{source.onended=()=>{out.disconnect();done()}})
@@ -123,7 +130,7 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
     await Promise.race([ended,new Promise(done=>setTimeout(done,(buffer.duration-.45)*1000))])
    }
   }catch{}
-  if(chanting===mine)chanting=null
+  if(chanting===mine){chanting=null;if(times>1&&on())crowd.cue('cheer')}
  }
  function fade(list,time){
   const now=ctx()?.currentTime

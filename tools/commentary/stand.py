@@ -3,7 +3,7 @@
 # usage: stand.py takes speakerdir recordings out report.json [id ...]
 #   takes/<ID>/*.wav from supporters.py, speakerdir/<First><n>.wav from namevoice.py,
 #   report.json: check.py on both ({"<First><n>": [score, ...], "<ID>/<file>": [score, ...]})
-import sys,os,glob,json,pathlib,subprocess,concurrent.futures as cf,numpy as np,librosa,soundfile as sf
+import sys,os,glob,functools,json,pathlib,subprocess,concurrent.futures as cf,numpy as np,librosa,soundfile as sf
 from scipy.signal import butter,sosfiltfilt,fftconvolve,stft,istft
 from scipy.ndimage import gaussian_filter1d as smooth
 SR=44100;HOP=512;here=pathlib.Path(__file__).parent
@@ -25,11 +25,11 @@ def follow(y,where,n):
  return z[:n]
 # The 1e-3 keeps silent frames from being all zero, which has no direction to compare.
 def mel(y):return librosa.util.normalize(librosa.feature.mfcc(y=y,sr=SR,n_mfcc=13,hop_length=HOP)[1:]+1e-3,axis=0)
-def takes(folder,score):
+def takes(folder,score,shortest=.75,longest=1.15):
  t={}
  for f in sorted(glob.glob(folder+'/*.wav')):
   y=load(f)
-  if .4<len(y)/SR<1.7:t[f]=y
+  if .4<len(y)/SR<max(1.7,longest*2.05):t[f]=y
  names=list(t);M=[mel(t[f]) for f in names];cost=np.zeros((len(M),)*2)
  for i in range(len(M)):
   for j in range(i):
@@ -38,7 +38,7 @@ def takes(folder,score):
  agree=np.median(cost,1);id=os.path.basename(folder)
  read=np.array([score.get(f'{id}/{os.path.basename(f)[:-4]}',[0])[0] for f in names])
  lead=int(np.argmin(agree/agree.mean()-.6*read));keep=[i for i in np.argsort(cost[lead]-.05*read) if i!=lead][:int(len(names)*.75)]
- y=t[names[lead]];target=np.clip(len(y)/SR,.75,1.15);r=len(y)/SR/target
+ y=t[names[lead]];target=np.clip(len(y)/SR,shortest,longest);r=len(y)/SR/target
  base=follow(y,lambda at:at*r,int(target*SR));B=mel(base);T=[base]
  for i in keep:
   y=t[names[i]];_,p=librosa.sequence.dtw(B,mel(y),metric='cosine');p=p[::-1]
@@ -74,6 +74,26 @@ def stand(T,rng,n,people=170,near=18,far=60,sync=.01):
 def roar(name,at,n):
  y=np.atleast_2d(librosa.load(f'{recordings}/{name}.wav',sr=SR,mono=False,offset=at,duration=n/SR+1)[0]);y=np.stack([y[0],y[-1]],1).astype(float)
  return filt(np.pad(y,((0,max(0,n-len(y))),(0,0)),mode='wrap')[:n],'highpass',150)
+# Moments in which real people shout together, by Freesound id.
+shouted=[('400589',9.3,11.3),('237675',3.75,4.9),('237682',6.2,7.3),('237683',4.5,6),('101309',1.2,3.7),('240760',2,13)]
+@functools.cache
+def voices(recordings):
+ pool=[]
+ for f,a,b in shouted:
+  y=librosa.load(f'{recordings}/{f}.wav',sr=SR,offset=a,duration=b-a)[0].astype(float);y=filt(y,'highpass',180);level=smooth(y**2,.15*SR);pool.append(y/np.sqrt(level+level.max()*.02))
+ return pool
+def throats(rng,n,layers=7):
+ # Those moments cut in short grains and laid over each other: a crowd that shouts without a word.
+ z=np.zeros((n+SR,2));pool=voices(recordings)
+ step=int(.3*SR/layers)
+ for at in range(0,n,step):
+  y=pool[rng.integers(len(pool))];w=int(rng.uniform(.22,.38)*SR);i=int(rng.integers(max(1,len(y)-int(w*1.15))))
+  g=speed(y[i:i+int(w*1.15)],float(np.exp(rng.normal(0,.05))));g=g*np.hanning(len(g));p=rng.uniform(.1,.9);g=g[:len(z)-at]
+  z[at:at+len(g),0]+=g*np.cos(p*np.pi/2);z[at:at+len(g),1]+=g*np.sin(p*np.pi/2)
+ return z[:n]
+def carrier(rng,n,at=0):
+ # Mostly throats, with a wide roar behind them.
+ return rms(throats(rng,n),-18)+sum(rms(roar(f,a+at,n),-26) for f,a in(('113698',0),('369419',4),('397434',2)))
 def morph(voice,crowd):
  # A real crowd that says the name: it keeps its own grain, the name shapes tone and loudness.
  N,H=1024,256;out=[];_,_,V=stft(voice.mean(1),SR,nperseg=N,noverlap=N-H);env=smooth(smooth(np.abs(V)**2,2,axis=0),.6,axis=1)
@@ -88,17 +108,20 @@ def player(p):
  pa=filt(np.tanh(rms(filt(load(f'{speaker}/{first}{call}.wav'),'bandpass',[300,3600]),-13)*1.5),'bandpass',[280,3800],1)
  for v,tag in enumerate(('nom','nomb')):
   rng=np.random.default_rng(id*2+v);n=int((len(T[0])/SR+1.35)*SR);h=bowl(rng,2.2,2.2,[(.03,.35,.03),(.36,.35,.1)])
-  s=stand(T,rng,n);crowd=sum(rms(roar(f,at+v*1.7,n),-20) for f,at in(('113698',0),('369419',4),('397434',2)))
-  c=rms(echo(rms(morph(s,crowd),-20)+rms(s,-20),h,.28,n),-14)
+  s=stand(T,rng,n);crowd=carrier(rng,n,v*1.7)
+  c=rms(echo(rms(morph(s,crowd),-20)+rms(s,-19.5),h,.3,n),-14)
   at=len(pa)-int(.12*SR);z=np.zeros((at+n,2));q=echo(pa,bowl(rng,2.2,2.2,[(.19,.5,.02),(.38,.35,.05)]),.5,at+n)
   z+=q*(10**(-19/20)/np.sqrt((pa**2).mean()));z[at:]+=c;z=filt(filt(z,'highpass',180),'lowpass',7500,1)
   z=np.tanh(z*1.15);o=int(.6*SR);z[-o:]*=np.linspace(1,0,o)[:,None]**1.5
   sf.write(f'{out}/{tag}{id}.wav',z*.89/np.abs(z).max(),SR)
   if not v:sf.write(f'{out}/only{id}.wav',c*.5/np.abs(c).max(),SR)
  return f"{id} {p['full']}: {len(T)} takes, lead {os.path.basename(lead)} {read}, {len(z)/SR:.1f} s"
-shouts,speaker,recordings,out,report=sys.argv[1:6];os.makedirs(out,exist_ok=True);score=json.load(open(report))
+def setup(*given):
+ global shouts,speaker,recordings,out,score
+ shouts,speaker,recordings,out,report=given;os.makedirs(out,exist_ok=True);score=json.load(open(report))
 last=json.load(open(here/'surnames.json'));same={int(k):int(next(j for j in last if last[j]==t)) for k,t in last.items()}
 if __name__=='__main__':
+ setup(*sys.argv[1:6])
  want=set(map(int,sys.argv[6:]));ps=[p for p in json.load(open(here/'../../src/roster.json')) if not want or p['id'] in want]
  with cf.ProcessPoolExecutor(int(os.environ.get('J','4'))) as e:
   for r in e.map(player,ps):print(r,flush=True)
