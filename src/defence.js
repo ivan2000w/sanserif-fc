@@ -2,6 +2,7 @@ import {trait,missed,wild} from './character.js'
 import {judge,enabled} from './fouls.js'
 import {protectedFrom} from './skills.js'
 import {begin,SLIDE,TACKLE} from './acts.js'
+import {smother} from './keeper.js'
 import {ease} from './feel.js'
 // Distances are in metres. Only the match host assigns defensive runs.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -135,7 +136,7 @@ export function defend(m,p,dt){
 export function challenge(m,p){
  const o=m.owner,b=m.b,{shield}=trait(m,o)
  if(protectedFrom(m,p))return false
- if(!p.slot)return distance(o,p)<1.69
+ if(!p.slot)return smother(m,p,o)
  if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+trait(m,p).tackle-shield
  const d=distance(o,p),ball=distance(b,p)
  const level=pace(m,p.side),reach=trait(m,p).tackle-shield

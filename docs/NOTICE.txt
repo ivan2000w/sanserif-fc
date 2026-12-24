@@ -199,3 +199,7 @@ Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/):
 "20100711.worldcup.01.oh!", "20100711.worldcup.02.oh!" and "20070516.goal.00" by dobroide (freesound.org/s/101309, 101310, 35034)
 "CrowdShout" and "CrowdShout_1" by edwar64896 (freesound.org/s/250936, 250935)
 Details: https://github.com/ivan2000w/sanserif-fc/tree/main/tools/commentary
+
+
+Goalkeeper behaviour (src/keeper.js)
+Idea from Gameplay Football by Bastiaan Konings Schuiling, public domain. No code was copied.
