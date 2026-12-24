@@ -74,7 +74,7 @@ export function receive(m,p,speed,dt){
 }
 // How much the visitors hold back: 0 from Standard up, 1 on Détente, close
 // to 2 on Découverte. They never do against friends who play that side.
-export const ease=m=>m.humans?.some(h=>h.side)?0:clamp((1-(m.opts.skill??1))/.16,0,2)
+export const ease=m=>m.humans?.some(h=>h.side)?0:clamp((1-(m.opts.skill??1))/.16,0,2)**1.4*.36
 // A shot without a chosen side goes towards the open part of the goal.
 export function shotAim(m,p,[x,z]){
  if(Math.abs(z)>.15||m.free)return [x,z]
@@ -155,3 +155,11 @@ export function canRelease(m,k,wait){
 }
 // Nobody blocks the throw or kick right in front of the goalkeeper.
 export const tooClose=(t,p)=>t.kind==='pass'&&!t.p.slot&&t.p.side!==p.side&&t.age<.4&&hypot(p.x-t.p.x,p.z-t.p.z)<4
+
+// The ball leaves the boot faster than the player who presses can react, so a
+// pass is not stopped right at the foot. Returns the part of a normal reach.
+// Computer opponents get a little more of it on the harder levels.
+export function reaction(m,t,p){
+ if(t.kind!=='pass'||!p.slot||p.side===t.p.side||t.age>.24)return 1
+ return p.side&&!m.humans?.some(h=>h.side)?.78-.2*min(1,ease(m)*2):.6
+}

@@ -7,7 +7,7 @@ import moves from './moves.sfc'
 import {cadence} from './motion.js'
 import {trick,brace} from './skills.js'
 import {grip} from './throwin.js'
-import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,lasts} from './acts.js'
+import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,lasts} from './acts.js'
 
 const {sin,cos,PI,hypot,atan2,sqrt,min,max,abs,exp}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
@@ -147,6 +147,7 @@ clipOf[ROLL]={c:clips.roll,from:clips.roll.mark-.1,in:.1,out:.2}
 clipOf[KNEES]={c:clips.knees,from:0,in:.12,out:.25}
 clipOf[TRAP]={c:null,in:.12,out:.16}
 clipOf[REGRET]={c:null,in:.34,out:.45}
+clipOf[WALL]={c:null,in:.3,out:.2}
 // A fouled player ends up on the ground holding a leg.
 const lying=.5
 function actPose(a,clock,out){
@@ -163,7 +164,7 @@ function actPose(a,clock,out){
  return sample(c,t,out,flip)
 }
 function fade(a,speed){
- const c=clipOf[a.k],hold=a.k===TRIP&&a.h
+ const c=clipOf[a.k],hold=a.k===WALL||a.k===TRIP&&a.h
  // On the run, the leg goes straight back into the stride.
  const lasting=a.k===SHOT||a.k===PASS?lasts[a.k]*(1-.34*clamp((speed-3)/4)):lasts[a.k]
  return min(ease(a.t/c.in),hold?1:ease((lasting-a.t)/c.out))
@@ -205,13 +206,15 @@ function hands(s,point,out,k,joint=2,sides=[-1,1]){
 }
 // Move the hips and the trunk while the feet stay where they are.
 const ankles=[new T.Vector3(),new T.Vector3()]
-function crouch(s,drop,ahead,bend){
+function crouch(s,drop,ahead,bend,over=0){
  solve(s);ankles[0].copy(P[10]);ankles[1].copy(P[16])
- s.root[1]-=drop;s.root[2]+=ahead
- turn(s,0,bend*.35,0,0);turn(s,1,bend*.4,0,0);turn(s,2,bend*.25,0,0)
+ s.root[0]+=over;s.root[1]-=drop;s.root[2]+=ahead
+ turn(s,0,bend*.35,0,-over*1.3);turn(s,1,bend*.4,0,over*1.6);turn(s,2,bend*.25,0,0)
  solve(s)
  for(const i of [0,1])limb(s,i?14:8,ankles[i],[0,0,1])
 }
+// In the wall: hands low in front, chin down.
+const guarded=(s,k)=>hands(s,q=>[q*.05,-.03,.15],q=>[q,-.2,-.15],k,0)
 // A throw-in: one foot back, behind the line, the back arched, the ball from behind the head, and
 // the whole trunk behind it. The ball follows grip() in the match as well.
 function throwing(s,t){
@@ -255,7 +258,7 @@ function feelings(s,{t,h},k,clock){
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
  is in metres on the pitch and `size` the scale of the body.
  Returns the pose; its root is relative to the player. */
-export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false,rub=0,thrown,calm=false}={}){
+export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false,rub=0,thrown,calm=false,meets=0}={}){
  const o=v.acting??=fresh(),jump=hypot(p.x-o.x,p.z-o.z)>1.6||dt>.25||o.who!==p.id
  o.who=p.id
  const s=o.out,ang=p.ang,c=cos(ang),n=sin(ang)
@@ -315,6 +318,9 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  turn(s,4,-forward*.7,0,-tilt*.35)
  solve(s)
  for(const i of [0,1])limb(s,i?14:8,foot.set(...target[i]),[0,0,1])
+ // Nobody stands like a post: the weight goes from one leg to the other.
+ const id=p.id||0,rest=p.preview||thrown!==undefined||extraKey||windup>.01?0:clamp(1-o.pace/.8)*free
+ if(rest>.02)crouch(s,(.014+.01*sin(clock*1.7+id))*rest,0,.03*rest*sin(clock*.6+id*2.1),(.034*sin(clock*.83+id*1.7)+.012*sin(clock*1.9+id))*rest)
  // Leg drawn back while the player loads a shot.
  if(windup>.01&&!w)blend(s,sample(clips.shot,mix(.02,.12,windup),B,o.leg>0),windup*.85)
  else o.leg=cos(p.phase)<0?1:-1
@@ -328,6 +334,25 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  }
  if(thrown!==undefined)throwing(s,thrown)
  if(signal>.01)setArm(s,1,[1.35+.1*sin(wave),-.45,-1.44+.15*sin(wave),-.12],signal)
+ // On the ball without moving: a sole on top of it, eyes on the game.
+ const gx=((ball.x-p.x)*c-(ball.z-p.z)*n)/size[0],gz=((ball.x-p.x)*n+(ball.z-p.z)*c)/size[2]
+ o.held=hasBall&&p.slot&&rest>.9&&!p.act&&gz>.2&&hypot(gx,gz)<.68&&ball.y<.3?(o.held||0)+dt:0
+ o.sole=jump?0:clamp((o.sole||0)+(o.held>.45?dt/.3:-dt/.14))
+ if(o.sole>0){
+  const q=o.soleOf=o.sole<=dt/.3+1e-6||!o.soleOf?(gx>=0?1:-1):o.soleOf,k=ease(o.sole),i=q<0?8:14
+  solve(s);limb(s,i,foot.copy(P[i+2]).lerp(hold.set(gx,.31+.05*sin(PI*k),gz-.09),k),[0,0,1]);turn(s,i+2,.16*k,0,0)
+  o.lifted=k>.1?q:0
+ }else o.lifted=0
+ // A foot comes up to meet the ball just before it arrives.
+ o.meets=jump?0:mix(o.meets||0,ease(meets*1.6)*clamp((5-speed)/2.5),1-exp(-dt*(meets?22:9)))
+ if(meets&&o.meets<.3)o.meetFoot=(ball.x-p.x)*c-(ball.z-p.z)*n>0?1:-1
+ if(o.meets>.01&&!windup&&(!w||o.act.k===TRAP)){
+  const q=w?o.act.s:o.meetFoot||1,k=o.meets*(1-w*.5)
+  solve(s)
+  limb(s,q<0?8:14,foot.copy(P[q<0?10:16]).lerp(hold.set(q*.1,clamp(ball.y,.17,.7),.36),k),[0,0,1]);turn(s,q<0?10:16,-.2*k,q*.7*k,0)
+  turn(s,1,.05*k,0,q*.05*k)
+  for(const e of [-1,1])setArm(s,e,[e*(e===q?.45:.75),e===q?-.25:.2,-.6,0],.6*k)
+ }
  if(w>0){
   const act=o.act
   if(act.k===TRAP){
@@ -335,6 +360,8 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    solve(s);const q=act.s,i=q<0?8:14,m=sin(PI*clamp(act.t/lasts[TRAP]))
    limb(s,i,foot.copy(P[i+2]).lerp(hold.set(q*.1,.17,.34),w*m),[0,0,1]);turn(s,i+2,-.2*m*w,q*.7*m*w,0)
    s.root[1]-=.03*w*m
+  }else if(act.k===WALL){
+   crouch(s,.03*w,0,.14*w);turn(s,4,.12*w,0,0);guarded(s,w)
   }else if(act.k===REGRET){
    // Legs keep walking underneath. Whoever sprints has other worries.
    feelings(s,act,w*(act.h>2?1:clamp((5-speed)/2)),clock)
@@ -343,9 +370,10 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    // A pass is the same swing as a shot with quieter arms.
    if(act.k===PASS){copy(A,s);blend(s,B,w);blend(s,A,.55,5,8);blend(s,A,.55,11,14)}
    else blend(s,B,w)
-   if(act.k===HEADER){
+   if(act.k===HEADER&&act.h)guarded(s,w)
+   else if(act.k===HEADER){
     // Arch the back on the way up, then whip through the ball.
-    const u=act.t-.34,whip=w*(u<0?-.42*ease(1+u/.2):mix(-.42,.62,ease(u/.09))*(1-ease((u-.12)/.25)))
+    const u=act.t-.34,whip=(p.slot?w:.25*w)*(u<0?-.42*ease(1+u/.2):mix(-.42,.62,ease(u/.09))*(1-ease((u-.12)/.25)))
     turn(s,1,whip*.55,0,0);turn(s,2,whip*.55,0,0);turn(s,4,whip*.45,0,0)
     for(const q of [-1,1])setArm(s,q,[q*(.75-whip*.3),-.1+whip*.5,-1.0,-q*.15],.8*w)
    }
@@ -366,17 +394,17 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  // Eyes on the ball. Not while rolling over the grass.
  const gaze=p.preview?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:o.act?.k===REGRET?.12:.25)
  if(gaze>.02){
-  const own=p.grip||thrown!==undefined&&thrown<1,yaw=own?0:clamp(atan2(lx,lz),-1.15,1.15)*(abs(atan2(lx,lz))>2.5?0:1),far=hypot(lx,lz),pitch=own?.08:clamp(atan2(1.6-ball.y,max(1.6,far)),-.5,.6)
+  const aware=ease((o.sole||0))*(hasBall?1:0),own=p.grip||thrown!==undefined&&thrown<1,yaw=own?0:aware>.5?.75*sin(clock*1.15+id):clamp(atan2(lx,lz),-1.15,1.15)*(abs(atan2(lx,lz))>2.5?0:1),far=hypot(lx,lz),pitch=own||aware>.5?.08:clamp(atan2(1.6-ball.y,max(1.6,far)),-.5,.6)
   o.look=jump?yaw:mix(o.look??yaw,yaw,1-exp(-dt*7));o.nod=jump?pitch:mix(o.nod??pitch,pitch,1-exp(-dt*7))
   const rel=clamp(o.look-o.yaw*.1,-1.1,1.1)*gaze*.8
   turn(s,3,o.nod*.16*gaze,rel*.42,0);turn(s,4,o.nod*.26*gaze+(extra.headTilt||0)*.6,rel*.5,0)
  }
  // A goalkeeper's hands.
  if(!p.slot&&!p.preview){
-  const d=hypot(lx,lz),y=ball.y/size[1],away=w>0&&o.act.k===DIVE&&o.act.t<1.05
+  const d=hypot(lx,lz),y=ball.y/size[1]-(w>0&&o.act.k===HEADER?.25:0),away=w>0&&o.act.k===DIVE&&o.act.t<1.05
   const want=away?0:p.grip?1:watch?ease((2.6-d)/1.4):0
   o.hands=jump?want:mix(o.hands||0,want,1-exp(-dt*(away?22:p.grip?9:16)))
-  const at=p.grip?[0,1.13+.012*sin(clock*3),.36]:watch||!o.spot?[clamp(lx,-.7,.7),clamp(y,.16,2.05),clamp(lz,.25,.62)]:o.spot
+  const at=p.grip?[0,1.13+.012*sin(clock*3),.36]:watch||!o.spot?[clamp(lx,-.7,.7),clamp(y,.16,2.6),clamp(lz,.25,.62)]:o.spot
   // The ball is gathered in, it doesn't jump to the chest.
   const pull=p.grip&&o.spot&&!jump?1-exp(-dt*9):1
   o.spot=at.map((v,i)=>mix(o.spot?.[i]??v,v,pull))
@@ -433,7 +461,7 @@ function plant(s,o,p,dt,size,c,n,jump){
  for(const i of [0,1]){
   const side=i?1:-1,j=i?14:8,e=j+2,f=o.steps[i],P2=P[e]
   const wx=p.x+(P2.x*c*size[0]+P2.z*n*size[2]),wz=p.z+(-P2.x*n*size[0]+P2.z*c*size[2])
-  const down=!!(s.feet&(side<0?1:2))&&P2.y<.2
+  const down=o.lifted!==side&&!!(s.feet&(side<0?1:2))&&P2.y<.2
   f.rest=max(0,f.rest-dt)
   if(jump||p.preview){f.on=false;f.ox=f.oz=0;f.rest=0}
   else if(down&&!f.rest){

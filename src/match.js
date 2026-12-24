@@ -13,10 +13,10 @@ import {rivals} from './cup.js'
 import {tales} from './tales.js'
 import {trait,wild,pace,fallen,express,longClear} from './character.js'
 import {formations,readTactic} from './formations.js'
-import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFree,guess,foulDelay} from './fouls.js'
+import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFree,release,guess,foulDelay} from './fouls.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP} from './acts.js'
-import {gait,meet,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose} from './feel.js'
+import {gait,meet,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -59,6 +59,7 @@ export class Match{
  row[key]++;this.marks.set(id,row)
  }
  claim(p){let q=this.owner
+ if(this.free)release(this)
  this.corner=null;this.free=null
  clearCalls(this)
  const previous=(q||this.travel?.p)
@@ -107,6 +108,8 @@ export class Match{
  passTarget(p,move,through=false){
  let best=-1e8,out,dir=this.dir(p.side),[ux,uz]=move,aim=!!(ux||uz)
  const human=this.humans?!!this.own(p):p===this.active&&!p.side
+ // Easier levels read the direction more freely, towards a mate who is free.
+ const help=human&&p.slot&&!through?ease(this):0
  if(this.corner?.p===p&&through===2)return cornerTarget(this,move)
  if(!aim){
   const runner=through&&this.teams[p.side].find(t=>t!==p&&t.go>this.elapsed)
@@ -115,7 +118,7 @@ export class Match{
  }
  for(let t of this.teams[p.side])if(t!==p&&!t.off){
  let dx=t.x-p.x,dz=t.z-p.z,d=length(dx,dz)||1,dot=aim?(dx*ux+dz*uz)/d:dir*dx/d
- let score=dot*(aim?45:13)-Math.abs(d-(through?22:13))*.6+(t.slot===0?-12:0)
+ let score=dot*(aim?45-9*help:13)-Math.abs(d-(through?22:13))*.6+(t.slot===0?-12:0)
  if(aim&&dot>.88&&t.call===(through?2:1))score+=3
  if(!aim||!p.slot)score+=Math.min(10,D(nearest(this.teams[1-p.side],t),t))*(p.slot?.8:1.9)
  if(!p.slot||p.side){for(let foe of this.teams[1-p.side]){
@@ -123,7 +126,8 @@ export class Match{
  if(v>.03&&v<1&&length(p.x+v*dx-foe.x,p.z+v*dz-foe.z)<1.9)score-=p.slot?13:80
  }}
  // Among mates in the same direction, prefer the one the ball can reach.
- if(human&&!through&&p.slot&&blocked(this,p,t))score-=8
+ if(human&&!through&&p.slot&&blocked(this,p,t))score-=12+7*help
+ if(help&&aim)score+=help*Math.min(6,D(nearest(this.teams[1-p.side],t),t))
  if(score>best){best=score;out=t}
  }return out
  }
@@ -184,7 +188,7 @@ export class Match{
  const lead=through===true&&target?.call===2?{x,z}:null
  clearCalls(this)
  if(this.corner)this.corner.taken=true
- const penalty=!!this.free?.penalty;this.free=null
+ const penalty=!!this.free?.penalty;if(this.free)release(this,kind==='shot');this.free=null
  this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null,style,curl:shot?.curl||0,flight:shot?.flight||0,pace:shot?.speed||0,penalty}
  if(style==='onetwo')p.go=this.elapsed+2.4
  if(!p.side&&kind==='pass')this.active=target
@@ -346,14 +350,29 @@ export class Match{
  const X=dir*range(tx,-48,47),Z=range(z*dir+b.z*.24,-30,30)
  this.walk(p,X,Z,stroll(length(p.x-X,p.z-Z),6.6*g),dt)
  }
- // Jump in time for a ball that arrives at head height.
- leapFor(){
+ // Get ready for a ball in the air: jump in time when it arrives at head
+ // height, draw the leg back and open up to the goal for a volley.
+ prepare(dt){
  const t=this.travel,b=this.b
- if(!t||t.kind==='shot')return
  for(const p of this.p){
-  if(p.act||!p.slot||p.off||p.block>0||p!==t.target&&!(p.volley?.until>this.elapsed))continue
-  const away=Math.max(0,D(p,b)-.45)/Math.max(4,length(b.vx,b.vz)),y=b.y+b.vy*away-4.905*away*away
-  if(away<.36&&away>.1&&y>1.45&&y<2.5&&(p.x-b.x)*b.vx+(p.z-b.z)*b.vz>0){begin(p,HEADER,1);p.act.t=.36-away}
+  const volley=p.volley?.until>this.elapsed,comes=t&&t.kind!=='shot'&&!p.act&&p.slot&&!p.off&&p.block<=0&&(p===t.target||volley)
+  let cocked=0
+  if(comes&&(p.x-b.x)*b.vx+(p.z-b.z)*b.vz>0){
+   const away=Math.max(0,D(p,b)-.45)/Math.max(4,length(b.vx,b.vz)),y=b.y+b.vy*away-4.905*away*away
+   if(away<.36&&away>.1&&y>1.45&&y<2.5){begin(p,HEADER,1);p.act.t=.36-away}
+   else if(volley&&y<=1.45&&away<.36){
+    cocked=Math.min(1,(.36-away)/.26)
+    const goal=Math.atan2(this.dir(p.side)*52.5-p.x,-p.z)-p.ang
+    p.ang+=Math.atan2(Math.sin(goal),Math.cos(goal))*Math.min(1,dt*20*cocked)
+   }
+  }
+  // A keeper goes up for a ball over the head, even one out of reach.
+  if(!p.slot&&!p.act&&b.vx&&(p.x-b.x)*b.vx>0){
+   const away=(p.x-b.x)/b.vx,y=b.y+b.vy*away-4.905*away*away
+   if(away<.34&&away>.08&&y>1.95&&y<3.3&&Math.abs(b.z+b.vz*away-p.z)<1.5){begin(p,HEADER,1);p.act.t=.36-away}
+  }
+  if(cocked||p.cocked)p.windup=cocked
+  p.cocked=cocked>0
  }
  }
  // The dive that goes with p.dive. Arrives with the ball, at its height.
@@ -412,6 +431,7 @@ export class Match{
  if(t.kind==='pass'&&t.target&&t.target!==p&&p!==t.p&&t.p.side===p.side&&t.age<.22)continue
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
  let radius=p.slot?(t.target===p?1.6:t.kind==='shot'?.62:.88):this.reach(t)
+ radius*=reaction(this,t,p)
  if(D(p,b)<radius&&D(p,b)<d&&b.y<(p.slot?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):2.08)){best=p;d=D(p,b)}
  }
  if(best){const height=b.y
@@ -479,7 +499,7 @@ export class Match{
  if(!this.humans&&this.travel?.kind==='loose'&&!this.owner&&this.manual<=0&&this.relieve(this.active,hunters[0],dt))this.active=hunters[0]
  if(!this.humans&&this.manual<=0&&this.owner?.side===1&&this.relieve(this.active,hunters[0],dt))this.active=hunters[0]
  if(!this.humans&&!this.owner&&this.travel?.age>(this.travel?.land?2.36:1.65)&&this.manual<=0)this.active=hunters[0]
- park(this);keepAway(this);if(!this.owner)this.leapFor()
+ park(this);keepAway(this);if(!this.owner)this.prepare(dt)
  organise(this,dt)
  organiseSupport(this)
  for(let p of this.p){

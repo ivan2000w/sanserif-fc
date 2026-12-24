@@ -58,4 +58,23 @@ const leave=(m,kind,b)=>{
  assert(Math.abs(g.active.z-z)<.1,'the stick is dead')
  assert(g.b.z>34.5&&Math.abs(g.b.z-h.b.z)<.6,'ball rolls on for guests')
 }
+{
+ // The leg goes back before a volley, and comes down if the ball never comes.
+ for(const lost of [false,true]){
+  const m=solo(),p=m.teams[0][9],end=m.dir(0);m.bot=()=>{}
+  for(const q of m.p)if(q!==p){q.x=-end*40;q.z=q.slot*2}
+  Object.assign(p,{x:end*38,z:0,vx:0,vz:0});m.active=m.teams[0][3]
+  m.owner=null;m.last=m.teams[0][7];m.travel={kind:'pass',p:m.last,target:p,age:.5}
+  Object.assign(m.b,{x:p.x,z:10,y:.8,vx:0,vz:-13,vy:3});p.volley={until:m.elapsed+2,move:[0,0]}
+  let most=0
+  for(let i=0;i<60&&!m.owner&&m.travel.kind==='pass';i++){
+   m.update(dt,[0,0]);most=Math.max(most,p.windup||0)
+   if(lost&&most>.5){m.b.vz=13;break}
+  }
+  assert(most>.5)
+  if(!lost)assert.equal(m.travel.kind,'shot')
+  for(let i=0;i<4;i++)m.update(dt,[0,0])
+  assert(!p.windup)
+ }
+}
 console.log('Players walk on, shooters react and the ball rolls out while play is stopped, for guests too.')
