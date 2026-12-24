@@ -97,7 +97,8 @@ export function defend(m,p,dt){
    const lead=clamp(d*.042,.035,.44)
    m.walk(p,clamp(b.x+b.vx*lead,-52,52),clamp(b.z+b.vz*lead,-33.8,33.8),8.49+.46*level+burst,dt)
   }else{
-   const lead=clamp(d*(.052+.016*level),.045,.69+.19*level)
+   // Getting up to speed takes time, so run to where the carrier will be.
+   const lead=clamp(d*(.052+.016*level)+Math.max(0,.06-(p.side?.45*ease(m):0)),.06,.78+.19*level)
    const speed=8.23+.7*level+burst-(p.side?.35*ease(m):0)
    // Come round a stationary player shielding the ball.
    if(d<2.6&&d>distance(p,o)+.18&&Math.hypot(o.vx,o.vz)<2.5){
@@ -111,8 +112,8 @@ export function defend(m,p,dt){
   const beaten=first&&(b.x-first.x)*dir>1.1&&o.vx*dir>2
   const trap=beaten||counter||Math.abs(b.z)>26
   const gap=trap?2.5:5.6-level*.72
-  const x=b.x+dir*gap+o.vx*.37
-  const z=b.z-clamp(b.z*.2,-gap*.78,gap*.78)+o.vz*.38
+  const x=b.x+dir*gap+o.vx*.5
+  const z=b.z-clamp(b.z*.2,-gap*.78,gap*.78)+o.vz*.5
   m.walk(p,clamp(x,-50,50),clamp(z,-32,32),7.83+level*.69+burst,dt)
   return true
  }
