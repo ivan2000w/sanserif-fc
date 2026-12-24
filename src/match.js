@@ -1,3 +1,4 @@
+import {judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
 import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
 import {resetPress,organise,defend,challenge} from './defence.js'
@@ -66,7 +67,7 @@ export class Match{
  const previous=(q||this.travel?.p)
  endSkill(q);delete p.go;p.held=0
  const turnover=previous&&previous.side!==p.side
- this.touched(p,q)
+ this.touched(p,q);touched(this,p)
  if(turnover)this.counterTime=2.65
  for(const player of this.p)delete player.challengeAt
  this.pressPlan=null
@@ -115,9 +116,9 @@ export class Match{
  if(!aim){
   const runner=through&&this.teams[p.side].find(t=>t!==p&&t.go>this.elapsed)
   const call=runner||this.teams[p.side].find(t=>t.call===(through?2:1))
-  if(call&&(!human||!blocked(this,p,call)))return call
+  if(call&&!(human?beyond(this,call,1.3):spotted(this,call))&&(!human||!blocked(this,p,call)))return call
  }
- for(let t of this.teams[p.side])if(t!==p&&!t.off){
+ for(let t of this.teams[p.side])if(t!==p&&!t.off&&!(human?beyond(this,t,1.3):spotted(this,t))){
  let dx=t.x-p.x,dz=t.z-p.z,d=length(dx,dz)||1,dot=aim?(dx*ux+dz*uz)/d:dir*dx/d
  let score=dot*(aim?45-9*help:13)-Math.abs(d-(through?22:13))*.6+(t.slot===0?-12:0)
  if(aim&&dot>.88&&t.call===(through?2:1))score+=3
@@ -138,7 +139,7 @@ export class Match{
  let best=-Infinity,target
  for(const t of this.teams[p.side]){
   const dx=t.x-p.x,dz=t.z-p.z,d=length(dx,dz)
-  if(!t.slot||t.block>0||d<4||d>34)continue
+  if(!t.slot||t.block>0||d<4||d>34||spotted(this,t))continue
   const space=Math.min(7,D(nearest(opponents,t),t))
   let score=.62*dir*dx+5*dir*dx/d-.38*Math.abs(d-15)+1.35*space
   for(const foe of opponents){
@@ -192,6 +193,7 @@ export class Match{
  const lead=through===true&&target?.call===2?{x,z}:null
  clearCalls(this)
  if(this.corner)this.corner.taken=true
+ judgePass(this,p,!!this.corner||kind==='throw'||!p.slot&&this.restartName==='Relance du gardien'&&this.time<3)
  const penalty=!!this.free?.penalty;if(this.free)release(this,kind==='shot');this.free=null
  this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null,style,curl:shot?.curl||0,flight:shot?.flight||0,pace:shot?.speed||0,near:!!shot&&dir*x-dir*b.x<17,penalty}
  if(style==='onetwo')p.go=this.elapsed+2.4
@@ -293,7 +295,7 @@ export class Match{
  }
  p.phase+=dt*cadence(vel);if(p.heavy)p.heavy=p.heavy<.02?0:p.heavy*Math.exp(-dt*4.2);p.kick=Math.max(0,p.kick-dt*2.85);p.block=Math.max(0,p.block-dt)
  }
- walk(p,x,z,speed,dt){this.move(p,x-p.x,z-p.z,Math.min(speed*pace(this,p),length(p.x-x,p.z-z)*3.2),dt)}
+ walk(p,x,z,speed,dt){x=hold(this,p,x);this.move(p,x-p.x,z-p.z,Math.min(speed*pace(this,p),length(p.x-x,p.z-z)*3.2),dt)}
  bot(p,dt,hunter){
  let b=this.b,o=this.owner,dir=this.dir(p.side),g=p.side?this.opts.skill:1,attack=(o||this.last).side===p.side
  if(p!==o&&fallen(this,p,dt))return
@@ -392,7 +394,7 @@ export class Match{
  stoppage(this,type)
  clearCalls(this)
  const group=type==='goal'&&this.last.side!==side&&(!this.last.side||this.last.cheers)
- this.delay=type==='goal'?(group?goalDelay:3.25):type==='foul'?foulDelay:1.04;this.restart={side,x,z,type};this.fx(type,msg,cue)
+ this.delay=type==='goal'?(group?goalDelay:3.25):type==='foul'?foulDelay:1.04;this.restart={side,x,z,type};this.verdict={kind:type==='restart'?'corner':type,side,card:0};this.fx(type,msg,cue)
  }
  resumePlay(){
  this.support=null
@@ -529,7 +531,7 @@ export class Match{
  let a=this.p[i],b=this.p[j],d=D(a,b)
  if(d<.85&&d>.0001){let f=(.85-d)/d*.5,x=(a.x-b.x)*f,z=(a.z-b.z)*f;a.x+=x;a.z+=z;b.x-=x;b.z-=z}}
  this.ball(dt)
- whistle(this)
+ whistle(this);flag(this)
  if(timeUp(this)){
  if(this.half===1)this.interval=true;else this.over=true;this.fx('end')
  }

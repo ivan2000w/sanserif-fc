@@ -53,6 +53,7 @@ export class Commentator{
    this.crowd.cue('swell')
    if(!side)this.say('shot',level.shot,.75)
   }else if(kind==='tackle')this.steal=this.time
+  else if(kind==='foul'&&code===6){this.shot=null;this.crowd.cue(m.last.side?'cheer':'groan')}
   else if(kind==='foul')this.foul(m.last.side,code%3,code>=3)
   else if(kind==='added')this.say('added'+(Math.max(1,Math.min(4,m.extra||code))-1),level.save)
   else if(kind==='save'){
