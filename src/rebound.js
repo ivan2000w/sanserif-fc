@@ -49,7 +49,7 @@ export function firstTime(m,p,move){
  const goal=Math.hypot(52.5*m.dir(p.side)-p.x,p.z),gap=Math.hypot(m.b.x-p.x,m.b.z-p.z)
  const mine=t.target===p&&t.p.side===p.side||(t.kind==='parry'||t.kind==='rebound')&&gap<7
  if(!mine||goal>30)return false
- p.volley={until:m.elapsed+1.7,move:[...move]}
+ p.volley={until:m.elapsed+Math.max(1.7,t.land&&t.target===p?2.6-t.age:0),move:[...move]}
  return true
 }
 export function finish(m,p,height){

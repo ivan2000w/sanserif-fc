@@ -35,6 +35,7 @@ const groups=[
  ['Défense',[
   ['Changer de joueur','Espace','✕','A'],
   ['Tacler debout','X','○','B'],
+  ['Duel aérien : saute juste avant le ballon','X','○','B'],
   ['Tacle glissé','V','□','X'],
   ['Presser','C maintenu','△ maintenu','Y maintenu'],
   ['Contenir : recule face au porteur','G maintenu','L2 maintenu','LT maintenu']]]
