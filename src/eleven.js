@@ -49,6 +49,21 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   }
   if(rubbing){duel=beside(owner,rubbing);duelBack=beside(rubbing,owner)}
  }
+ // Who is about to meet a ball that belongs to nobody, and when.
+ let meeting=null,meetIn=0
+ function expect(team,ball,owner){
+  meeting=null
+  const speed=Math.hypot(ball.vx||0,ball.vz||0)
+  if(owner||speed<4)return
+  meetIn=.34
+  for(const p of team){
+   if(!p.slot||p.act||p.off)continue
+   const x=p.x-ball.x,z=p.z-ball.z,t=(x*ball.vx+z*ball.vz)/speed/speed
+   if(t<=0||t>=meetIn)continue
+   const y=ball.y+ball.vy*t-4.905*t*t
+   if(Math.hypot(x-ball.vx*t,z-ball.vz*t)<1.1&&y<1.2){meeting=p;meetIn=t}
+  }
+ }
  function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera,scored){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
@@ -104,7 +119,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   // comes from acting.js, and the two are blended where they meet.
   if(planned){animate(bones,m);readBones(bones,posed,m.hip,m.shift||0)}
   const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,other:posed,otherWeight:planned,
-   watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,thrown,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
+   watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,thrown,meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
   const c=Math.cos(ang),n=Math.sin(ang),rx=s.root[0]*v.size[0],rz=s.root[2]*v.size[2]
   const px=x+rx*c+rz*n,pz=z-rx*n+rz*c
@@ -121,6 +136,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   colours=rival;held=null
   clock+=Math.min(dt,.1)
   contact(team,owner)
+  expect(team,ball,shootout?ball:owner)
   if(scored&&!group)scored={...scored,spots:around(team,scored)}
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
