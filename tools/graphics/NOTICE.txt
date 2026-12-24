@@ -3,3 +3,8 @@ Made from ambientCG materials and skies by Lennart Demes, CC0 1.0 Universal
 https://ambientcg.com/ : Grass005, Fabric070, DaySkyHDRI037B, EveningSkyHDRI022B, EveningSkyHDRI028B
 Skin made from Human Skin 003 and 005 by ShareTextures, CC0 1.0 Universal
 https://www.sharetextures.com/
+
+Head of player 5 (tetes/13.bin, src/distance.sfc)
+Shaped with GNM Head, Copyright 2026 Google LLC, Apache License 2.0
+https://github.com/google/GNM , https://www.apache.org/licenses/LICENSE-2.0
+The mesh was fitted, reshaped, cut and given painted skin and hair.
