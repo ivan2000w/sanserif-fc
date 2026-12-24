@@ -1,18 +1,16 @@
 import {throwArms} from './throwPose.js'
-import outfield from './outfield.sfc'
 import distance from './distance.sfc'
-import weiss from './weiss.sfc'
-import weissHair from './weiss-hair.sfc'
-import weissSkin from './weiss-skin.webp'
-import eye from './eye.webp'
-import weissRelief from './weiss-relief.webp'
-import meshes from './heads.sfc'
+import faces from './faces.sfc'
+import brown from './eye-0.webp'
+import hazel from './eye-1.webp'
+import blue from './eye-2.webp'
+import green from './eye-3.webp'
 import bodyData from './body.sfc'
 import farBody from './body-far.sfc'
 import {readRig,createBody} from './rig.js'
 import {celebrate,choices} from './celebrations.js'
 import {looks} from './looks.js'
-import {heads,readDetails} from './head.js'
+import {heads,readDistant} from './head.js'
 import {coast,embrace} from './group.js'
 import {pose,animate} from './motion.js'
 import {printKit,homeShirt} from './kit.js'
@@ -21,12 +19,9 @@ import {taleHead} from './taleHeads.js'
 import * as T from 'three'
 
 export const rig=readRig(bodyData),farRig=readRig(farBody)
-const details=readDetails(outfield,weiss),distant=readDetails(distance)
-// Players rebuilt from their portrait. Others keep the painted sculpts.
-const likenesses={13:{skin:weissSkin,relief:weissRelief,hair:weissHair,eye,neck:1.14}}
-export const newHead=heads(meshes,details,distant,likenesses)
+export const newHead=heads({faces,irises:[brown,hazel,blue,green]},readDistant(distance))
 // Shading under the jaw and neck width that suit a player's head.
-export const neckline=(id,tale)=>likenesses[id]&&!tale?{shade:.1,girth:likenesses[id].neck}:{shade:tale||details.has(id)?.56:0,girth:1}
+export const neckline=(id,tale)=>tale?{shade:.56,girth:1}:{shade:.1,girth:looks[id].neck}
 export const boots=[0xff8629,0xfaf2db,0x151824,0x49c5af,0xff4753,0xe0fa62]
 export function buildTeam({scene,tex,flat,dark,people,roster}){
  const crest=document.querySelector('img.crest')

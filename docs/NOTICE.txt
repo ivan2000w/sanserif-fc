@@ -163,7 +163,7 @@ Made from the MakeHuman base mesh, CC0 1.0 Universal
 https://static.makehumancommunity.org/
 
 
-Ivan Weiss head (src/weiss*, record 13 of src/heads.sfc)
+Ivan Weiss head (tetes/13.bin)
 Sculpted after pictures of a model made with Meshy (https://www.meshy.ai), CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/
 Changes: redrawn from scratch, without the hand and clothes.

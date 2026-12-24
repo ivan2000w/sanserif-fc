@@ -1,11 +1,10 @@
 import * as T from 'three'
 
-// Close-up head for a player with a fitted likeness. The face reuses the
-// player's sculpt in heads.sfc and adds painted skin with its own relief, glossy
-// eyes, and hair grown strand by strand from root points. No photo is used. Far views keep the light shared mesh.
+// Close-up head of a player, built from one file in tetes/. The file holds the
+// sculpted face, painted skin with its own relief, the centre lines of the
+// locks of hair, the roots of every short hair, and any headwear. No photo is
+// used. Pitch views keep the light mesh of distance.sfc.
 const FACE=11813,EYES=[[11987,12770],[12944,13727]]
-// Points along one lock of hair.
-const LOCK=17
 const {sin,cos,abs,PI}=Math
 const max0=x=>Math.max(0,x)
 const ramp=(y,xs,ys)=>{
@@ -59,120 +58,179 @@ function subset(mesh,from,to,uvAt,skin){
  return g
 }
 
-// Every hair is its own piece of geometry. A root holds a position, a
-// direction and a size: the depth of hair above it for the curls on the head,
-// the length for beard, eyebrows and lashes.
-export function growHair(bytes){
+// Read one file: a JSON header, then blocks that start on a multiple of four.
+export function readPack(bytes){
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length)
- const counts=[0,4,8,12].map(k=>view.getUint32(k,true)),total=counts.reduce((a,b)=>a+b)
- if(bytes.length!==16+total*10)throw Error('Coiffure incomplète')
- let seed=1305
- const random=()=>((seed=seed*16807%2147483647)/2147483647)
- const pos=[],nor=[],color=[],index=[]
- const v=()=>new T.Vector3(),p=v(),n=v(),a=v(),b=v(),c=v(),q=v(),u=v(),w=v(),edge=v(),down=new T.Vector3(0,-1,0)
- // One cross-section of a flat, tapering hair. Its two edges carry normals
- // that lean apart, so it catches the light like a round strand.
- const section=(width,first,rgb)=>{
-  for(const s of [-1,1]){
-   pos.push(c.x+edge.x*width*s,c.y+edge.y*width*s,c.z+edge.z*width*s)
-   w.copy(q).addScaledVector(edge,.7*s).normalize();nor.push(w.x,w.y,w.z)
-   color.push(...rgb)
-  }
-  if(!first){const m=pos.length/3-2;index.push(m-2,m-1,m,m-1,m+1,m)}
+ const size=bytes.length>4?view.getUint32(0,true):Infinity
+ if(size>bytes.length-4)throw Error('Tête incomplète')
+ const info=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+size)))
+ const block=name=>{
+  const [from,length]=info.at[name],start=4+size+from
+  if(start+length>bytes.length)throw Error('Tête incomplète')
+  return bytes.subarray(start,start+length)
  }
- let at=16
+ return {...info,block}
+}
+const points=(bytes,at,n,scale)=>{
+ const v=new DataView(bytes.buffer,bytes.byteOffset+at,6*n),out=new Float32Array(3*n)
+ for(let i=0;i<out.length;i++)out[i]=v.getInt16(2*i,true)*scale
+ return out
+}
+const shorts=(bytes,at,n)=>{
+ const v=new DataView(bytes.buffer,bytes.byteOffset+at,2*n),out=new Uint16Array(n)
+ for(let i=0;i<n;i++)out[i]=v.getUint16(2*i,true)
+ return out
+}
+const mesh=(position,index,color)=>{
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.BufferAttribute(position,3))
+ if(color)g.setAttribute('color',new T.BufferAttribute(color,3))
+ g.setIndex(new T.BufferAttribute(index,1));g.computeVertexNormals()
+ return g
+}
+const linear=rgb=>new T.Color().setRGB(...rgb.map(v=>v/255),T.SRGBColorSpace).toArray()
+
+// All hair of one head as a single mesh with vertex colours. Sizes are known
+// in advance, so the arrays are filled in place.
+export function growHair(pack){
+ const {locks,hairs,round}=pack,sweeps=pack.block('locks'),roots=pack.block('hairs')
+ const sides=n=>n<8?6:n<12?10:12
+ let vertices=0,corners=0
+ for(const [n,k] of locks){const m=sides(k);vertices+=n*k*m;corners+=n*(k-1)*m*6}
+ for(const n of hairs){vertices+=n*6;corners+=n*12}
+ const pos=new Float32Array(vertices*3),nor=new Float32Array(vertices*3),color=new Float32Array(vertices*3)
+ const index=new Uint32Array(corners)
+ let count=0,corner=0,seed=1305
+ const random=()=>((seed=seed*16807%2147483647)/2147483647)
+ const vec=()=>new T.Vector3(),p=vec(),n=vec(),a=vec(),b=vec(),c=vec(),q=vec(),u=vec(),w=vec(),edge=vec()
+ const vertex=(at,out,r,g,bl)=>{
+  const i=3*count++
+  pos[i]=at.x;pos[i+1]=at.y;pos[i+2]=at.z
+  nor[i]=out.x;nor[i+1]=out.y;nor[i+2]=out.z
+  color[i]=r;color[i+1]=g;color[i+2]=bl
+ }
+ const face=(x,y,z)=>{index[corner++]=x;index[corner++]=y;index[corner++]=z}
+ const [base,tip,beard,brow]=[pack.hair,pack.tip,pack.beard,pack.brow].map(linear),ash=[.42,.41,.40]
+ let view=new DataView(sweeps.buffer,sweeps.byteOffset,sweeps.length),at=0
  const read=()=>{
   p.set(view.getInt16(at,true),view.getInt16(at+2,true),view.getInt16(at+4,true)).multiplyScalar(1e-5)
   n.set(view.getInt8(at+6),view.getInt8(at+7),view.getInt8(at+8)).normalize()
   at+=10
   return view.getUint8(at-1)
  }
- // Sculpted locks. Each is a run of points down its middle, holding the way out
- // from the head and half its width. A grooved, flattened tube is swept along it.
- const AROUND=14,shades=[1.15,.3]
- for(let i=0;i<counts[0];i+=LOCK){
-  const line=[]
-  for(let j=0;j<LOCK;j++)line.push({size:read()/20000,p:p.clone(),n:n.clone()})
-  const tone=.8+.4*random(),first=pos.length/3
-  line.forEach(({p:at,n:out,size},j)=>{
-   u.subVectors(line[Math.min(j+1,LOCK-1)].p,line[Math.max(j-1,0)].p).normalize()
-   a.crossVectors(u,out).normalize();b.crossVectors(a,u).normalize()
-   for(let k=0;k<AROUND;k++){
-    // Ten points shape the visible top, four close the underside.
-    const h=k<10?-.15+k/9*(PI+.3):PI+.15+(k-9)/5*(PI-.3),groove=k<10&&k%2===1
-    const x=cos(h),y=sin(h),r=groove?.86:1
-    c.copy(at).addScaledVector(a,x*r*size).addScaledVector(b,y*r*size*.72)
-    pos.push(c.x,c.y,c.z)
-    w.copy(a).multiplyScalar(x*.72).addScaledVector(b,y).normalize();nor.push(w.x,w.y,w.z)
-    const lit=tone*shades[+groove]*(k<10?.35+.65*max0(y):.12)*(j===0?.5:1)
-    color.push(.068*lit,.054*lit,.058*lit)
-    if(j){
-     const m=first+(j-1)*AROUND+k,m2=first+(j-1)*AROUND+(k+1)%AROUND
-     index.push(m,m2,m+AROUND,m2,m2+AROUND,m+AROUND)
-    }
-   }
+ // Sculpted locks: runs of points down the middle, holding the way out from
+ // the head and half the width. A grooved, flattened tube is swept along each.
+ for(const [lots,K] of locks){
+  const around=sides(K),top=around<8?4:around<12?7:8
+  const ring=[...Array(around)].map((_,k)=>{
+   const h=k<top?-.15+k/(top-1)*(PI+.3):PI+.15+(k-top+1)/(around-top+1)*(PI-.3),groove=around>8&&k<top&&k%2===1
+   const x=cos(h),y=sin(h),r=groove?.86:1
+   return {x:x*r,y:y*r*(round?.95:.72),nx:x*(round?1:.72),ny:y,lit:(k<top?.35+.65*max0(y):.12)*(groove?.36:1.1)}
   })
- }
- // Beard, eyebrows, lashes: tapered hairs that bend back towards the skin.
- const kinds=[,{thin:.00022,vary:.00014,bend:.36,wave:.16},{thin:.00016,vary:.0001,bend:.24,wave:.05},{thin:.00013,vary:.00004,bend:-.35,wave:.02}]
- for(let kind=1;kind<4;kind++){
-  const {thin,vary,bend,wave}=kinds[kind]
-  for(let i=0;i<counts[kind];i++){
-   const length=read()/25000
-   // Away from the middle of the head.
-   q.set(p.x,p.y*.35+.006,p.z-.01).normalize()
-   edge.crossVectors(n,q).normalize()
-   const width=thin+vary*random(),curl=(random()-.5)*2*wave,warm=kind===1&&random()<.22?1:0
-   const lit=kind===1?.18+.42*random():.3+.35*random(),out=q.clone()
-   const rgb=[(.026+.050*warm)*lit,(.0165+.017*warm)*lit,(.0125+.006*warm)*lit]
-   for(let j=0;j<3;j++){
-    const t=j/2
-    c.copy(p).addScaledVector(n,t*length).addScaledVector(out,-bend*length*t*t).addScaledVector(edge,curl*length*sin(t*4))
-    section(width*(1-.8*t*t),!j,rgb)
-   }
+  const line=[...Array(K)].map(()=>({p:vec(),n:vec(),size:0}))
+  for(let i=0;i<lots;i++){
+   for(const s of line){s.size=read()/20000;s.p.copy(p);s.n.copy(n)}
+   const tone=1.9+1*random(),first=count,grey=random()<pack.grey?.55+.4*random():0
+   line.forEach(({p:mid,n:out,size},j)=>{
+    u.subVectors(line[Math.min(j+1,K-1)].p,line[Math.max(j-1,0)].p).normalize()
+    a.crossVectors(u,out).normalize();b.crossVectors(a,u).normalize()
+    const mix=max0((j/(K-1)-pack.tipFrom)/(1-pack.tipFrom)),rgb=base.map((v,k)=>(v+(tip[k]-v)*mix)*(1-grey)+ash[k]*grey)
+    ring.forEach((s,k)=>{
+     c.copy(mid).addScaledVector(a,s.x*size).addScaledVector(b,s.y*size)
+     w.copy(a).multiplyScalar(s.nx).addScaledVector(b,s.ny).normalize()
+     const lit=tone*s.lit*(j===0?.5:.8+.35*j/K)
+     vertex(c,w,rgb[0]*lit,rgb[1]*lit,rgb[2]*lit)
+     if(j){
+      const m=first+(j-1)*around+k,m2=first+(j-1)*around+(k+1)%around
+      face(m,m2,m+around);face(m2,m2+around,m+around)
+     }
+    })
+   })
   }
  }
+ // Beard, cropped sides, eyebrows and lashes: thin tapered hairs that bend back
+ // towards the skin. Their edges lean apart, so they catch light like strands.
+ const kinds=[{thin:.00020,vary:.00013,bend:.36,wave:.16,tint:beard},{thin:.00020,vary:.00010,bend:.3,wave:.08,tint:base},
+  {thin:.00016,vary:.0001,bend:.24,wave:.05,tint:brow},{thin:.00013,vary:.00004,bend:-.35,wave:.02,tint:[.012,.009,.008]}]
+ view=new DataView(roots.buffer,roots.byteOffset,roots.length);at=0
+ hairs.forEach((total,kind)=>{
+  const {thin,vary,bend,wave,tint}=kinds[kind]
+  for(let i=0;i<total;i++){
+   const length=read()/12000
+   q.set(p.x,p.y*.35+.006,p.z-.01).normalize()
+   edge.crossVectors(n,q).normalize()
+   const width=thin+vary*random(),curl=(random()-.5)*2*wave,warm=kind===0&&random()<.22?1.9:1
+   const lit=(kind<2?.55+.75*random():.6+.7*random())*warm,first=count
+   for(let j=0;j<3;j++){
+    const t=j/2
+    c.copy(p).addScaledVector(n,t*length).addScaledVector(q,-bend*length*t*t).addScaledVector(edge,curl*length*sin(t*4))
+    for(const s of [-1,1]){
+     u.copy(c).addScaledVector(edge,width*(1-.8*t*t)*s);w.copy(q).addScaledVector(edge,.7*s).normalize()
+     vertex(u,w,tint[0]*lit,tint[1]*lit,tint[2]*lit)
+    }
+    if(j){const m=first+2*j;face(m-2,m-1,m);face(m-1,m+1,m)}
+   }
+  }
+ })
  const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- g.setAttribute('normal',new T.Float32BufferAttribute(nor,3))
- g.setAttribute('color',new T.Float32BufferAttribute(color,3))
- g.setIndex(index)
+ g.setAttribute('position',new T.BufferAttribute(pos,3))
+ g.setAttribute('normal',new T.BufferAttribute(nor,3))
+ g.setAttribute('color',new T.BufferAttribute(color,3))
+ g.setIndex(new T.BufferAttribute(index,1))
  return g
 }
 
 // Fill a material slot once its image has been decoded.
-function paint(mat,slot,url){
+function paint(mat,slot,source){
+ if(typeof Image==='undefined')return
  const map=new T.Texture(),image=new Image()
  if(slot==='map')map.colorSpace=T.SRGBColorSpace
  map.anisotropy=4
- image.onload=()=>{map.image=image;map.needsUpdate=true;mat[slot]=map;mat.needsUpdate=true}
+ const url=typeof source==='string'?source:URL.createObjectURL(new Blob([source],{type:'image/webp'}))
+ image.onload=()=>{
+  map.image=image;map.needsUpdate=true;mat[slot]=map;mat.needsUpdate=true
+  if(url!==source)URL.revokeObjectURL(url)
+ }
  image.src=url
 }
+const glasses=[]
 
-export function lookalike(mesh,shell,{skin,relief,eye,hair}){
- const head=new T.Group()
- const face=subset(mesh,0,FACE,wrap,true)
+// `faces` lists the triangles every head shares, `irises` the eye pictures.
+export function lookalike({faces,irises},pack){
+ const head=new T.Group(),raw=pack.block('face')
+ const whole=mesh(points(raw,0,raw.length/6,.0001),shorts(faces,0,faces.length/2))
+ const face=subset(whole,0,FACE,wrap,true)
  const eyes=EYES.map(([from,to])=>{
-  const {position}=mesh.attributes,box=new T.Box3(),v=new T.Vector3()
+  const {position}=whole.attributes,box=new T.Box3(),v=new T.Vector3()
   for(let i=from;i<to;i++)box.expandByPoint(v.fromBufferAttribute(position,i))
   const m=box.getCenter(new T.Vector3())
-  return subset(mesh,from,to,(x,y)=>[(x-m.x)/.026+.5,(y-m.y)/.026+.5])
+  return subset(whole,from,to,(x,y)=>[(x-m.x)/.026+.5,(y-m.y)/.026+.5])
  })
+ whole.dispose()
  const add=(g,m,shadow,name='')=>{const o=new T.Mesh(g,m);o.castShadow=shadow;o.name=name;head.add(o)}
  const flesh=new T.MeshStandardMaterial({color:0xffffff,roughness:.56,bumpScale:1.4,side:T.DoubleSide})
- paint(flesh,'map',skin);paint(flesh,'bumpMap',relief)
+ paint(flesh,'map',pack.block('skin'));paint(flesh,'bumpMap',pack.block('relief'))
  add(face,flesh,true)
  // The sculpted eyeballs face inwards.
- const glass=new T.MeshStandardMaterial({roughness:.16,side:T.BackSide})
- paint(glass,'map',eye)
- for(const g of eyes)add(g,glass,false)
- // A dark underlayer closes the gaps between curls.
- const under=shell.clone(),at=under.attributes.position
- for(let i=0;i<at.count;i++){
-  const y=at.getY(i),k=.87
-  at.setXYZ(i,at.getX(i)*k,.018+(y-.018)*k,at.getZ(i)*k)
+ if(!glasses[pack.eye]){
+  glasses[pack.eye]=new T.MeshStandardMaterial({roughness:.16,side:T.BackSide})
+  paint(glasses[pack.eye],'map',irises[pack.eye])
  }
- add(under,new T.MeshStandardMaterial({color:0x120d0b,roughness:1,side:T.DoubleSide}),false,'hair')
- add(growHair(hair),new T.MeshStandardMaterial({vertexColors:true,roughness:.46,side:T.DoubleSide}),true,'hair')
+ for(const g of eyes)add(g,glasses[pack.eye],false)
+ // A dark underlayer closes the gaps between locks.
+ const [n,count]=pack.shell
+ if(n){
+  const bytes=pack.block('shell'),under=mesh(points(bytes,2*count,n,.0001),shorts(bytes,0,count))
+  add(under,new T.MeshStandardMaterial({color:new T.Color().setRGB(...linear(pack.hair).map(v=>v*.42)),roughness:1,side:T.DoubleSide}),false,'hair')
+ }
+ // Tightly coiled hair scatters light, so it gets no shine at all.
+ const strands={vertexColors:true,side:T.DoubleSide}
+ add(growHair(pack),pack.gloss>.9?new T.MeshLambertMaterial(strands):new T.MeshStandardMaterial({...strands,roughness:pack.gloss}),true,'hair')
+ const [m,corners]=pack.extra
+ if(m){
+  const bytes=pack.block('extra'),tones=bytes.subarray(2*corners+6*m,2*corners+9*m)
+  const worn=mesh(points(bytes,2*corners,m,1e-5),shorts(bytes,0,corners),Float32Array.from(tones,v=>(v/255)**2.2))
+  add(worn,new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}),true)
+ }
  return head
 }

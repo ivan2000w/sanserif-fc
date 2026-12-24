@@ -1,60 +1,83 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {detailing} from './hair.js'
-import {lookalike} from './lookalike.js'
+import {lookalike,readPack} from './lookalike.js'
 
-// Blender export. All 32 sculpts use the same triangle order. Each includes
-// the orbital sockets, eyes, brows, lips and vertex-painted skin. No photo UVs.
-function readMesh(bytes,id){
+// Light heads for pitch views, one indexed mesh per player, in one file.
+export function readMesh(bytes){
  const {buffer,byteOffset}=bytes
- const [vertices,count]=new Uint32Array(buffer,byteOffset,2)
- const start=8+2*count+9*vertices*id
+ const view=new DataView(buffer,byteOffset,bytes.length)
+ const vertices=view.getUint32(0,true),count=view.getUint32(4,true),start=8+2*count
  if(start+vertices*9>bytes.length)throw Error('Modèle incomplet')
- const positions=new Int16Array(buffer.slice(byteOffset+start,byteOffset+start+6*vertices))
+ const positions=new Float32Array(3*vertices),index=new Uint16Array(count)
+ for(let i=0;i<count;i++)index[i]=view.getUint16(8+2*i,true)
+ for(let i=0;i<positions.length;i++)positions[i]=view.getInt16(start+2*i,true)*.0001
  const colors=bytes.subarray(start+6*vertices,start+9*vertices)
  const g=new T.BufferGeometry()
- g.setAttribute('position',new T.BufferAttribute(Float32Array.from(positions,x=>x*.0001),3))
+ g.setAttribute('position',new T.BufferAttribute(positions,3))
  g.setAttribute('color',new T.BufferAttribute(Float32Array.from(colors,x=>(x/255)**2),3))
- g.setIndex(new T.BufferAttribute(new Uint16Array(buffer,byteOffset+8,count),1))
+ g.setIndex(new T.BufferAttribute(index,1))
  g.computeVertexNormals()
  return g
 }
-// One indexed Blender mesh per player. Keep records aligned and decode
-// only the models actually needed by a match or the dressing room.
-export function readDetails(bytes,weiss){
- const details=new Map(weiss?[[13,weiss]]:[])
- const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length)
+export function readDistant(bytes){
+ const all=new Map(),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length)
  let offset=0
  while(offset<bytes.length){
-  if(offset+12>bytes.length)throw Error('Détails incomplets')
+  if(offset+12>bytes.length)throw Error('Têtes incomplètes')
   const id=view.getUint32(offset,true),n=view.getUint32(offset+4,true),count=view.getUint32(offset+8,true)
   const end=offset+12+count*2+n*9
-  if(!n||!count||count%3||n>65535||end>bytes.length||details.has(id)||id>31)throw Error('Détails invalides')
-  details.set(id,bytes.subarray(offset+4,end))
+  if(!n||!count||count%3||n>65535||end>bytes.length||all.has(id)||id>31)throw Error('Têtes invalides')
+  all.set(id,bytes.subarray(offset+4,end))
   offset=Math.ceil(end/4)*4
  }
- return details
+ return all
 }
-export function headGeometry(f,bytes,details){
- const g=readMesh(bytes,f.id)
- const detail=details.get(f.id)
- const cut=detail?readMesh(detail,0):detailing(f)
- return cut?mergeGeometries([g,cut]):g
-}
-export function heads(bytes,details,distant,likenesses={}){
- const cache=new Map(),mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.77,side:T.DoubleSide})
- return (f,wide=false)=>{
-  const key=f.id+(wide?32:0)
-  if(!cache.has(key)){
-   if(!wide&&likenesses[f.id]){
-    cache.set(key,lookalike(readMesh(bytes,f.id),readMesh(details.get(f.id),0),likenesses[f.id]))
-    return cache.get(key).clone()
-   }
-   const g=wide?readMesh(distant.get(f.id),0):headGeometry(f,bytes,details)
-   const head=new T.Mesh(g,mat)
-   head.castShadow=true
-   cache.set(key,head)
-  }
-  return cache.get(key).clone()
+
+// A close-up head is its own file, fetched the first time that player is seen
+// from near. Until it is ready, and if it never arrives, the light head stands in.
+const version=typeof HEADS==='undefined'?'':'?v='+HEADS
+export const fetchHead=id=>fetch('tetes/'+id+'.bin'+version).then(r=>{
+ if(!r.ok)throw Error('Tête '+r.status)
+ return r.arrayBuffer()
+}).then(b=>new Uint8Array(b))
+
+export function heads(faces,distant,load=fetchHead){
+ const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.77,side:T.DoubleSide})
+ const light=new Map(),near=new Map()
+ const far=id=>{
+  if(!light.has(id))light.set(id,readMesh(distant.get(id)))
+  const head=new T.Mesh(light.get(id),mat)
+  head.castShadow=true
+  return head
  }
+ // Heads are built one after the other, so that a group arriving in close-up
+ // does not hold up a single frame.
+ let queue=Promise.resolve()
+ function request(id){
+  const entry={waiting:new Set(),model:null}
+  near.set(id,entry)
+  const file=load(id)
+  file.catch(()=>{})
+  queue=queue.then(()=>file).then(bytes=>{
+   entry.model=lookalike(faces,readPack(bytes))
+   for(const group of entry.waiting)show(group,entry)
+   entry.waiting.clear()
+   return new Promise(done=>setTimeout(done,16))
+  }).catch(()=>{entry.failed=Date.now()})
+  return entry
+ }
+ const show=(group,entry)=>{group.clear();group.add(entry.model.clone())}
+ function newHead(f,wide=false){
+  if(wide)return far(f.id)
+  let entry=near.get(f.id)
+  // Try again after a while if the file could not be fetched.
+  if(!entry||entry.failed&&Date.now()-entry.failed>20000)entry=request(f.id)
+  const group=new T.Group()
+  if(entry.model)show(group,entry)
+  else{group.add(far(f.id));entry.waiting.add(group)}
+  return group
+ }
+ // Fetch the files ahead of time, for instance for the starting eleven.
+ newHead.ready=id=>!!near.get(id)?.model
+ newHead.prepare=ids=>ids.forEach(id=>near.has(id)||request(id))
+ return newHead
 }

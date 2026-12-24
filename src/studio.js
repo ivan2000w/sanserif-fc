@@ -4,8 +4,9 @@ import {buildTeam} from './eleven.js'
 import {cadence} from './motion.js'
 import {looks} from './looks.js'
 
-// Initial three-quarter views follow each club portrait.
-const portraitAngles={1:.77,2:-.16,3:-.48,4:.48,5:-.94,6:-.39,7:-.64,8:-.39,9:-.71,10:.35,13:.59}
+// Each player opens on the angle of the club portrait.
+const portraitAngles=[-.77,.85,.08,-.41,.43,-.85,-.43,-.78,-.62,-.85,.31,-.23,-.18,.59,.46,-.03,
+ -.38,.4,.57,-.85,-.48,.47,-.01,-.81,.24,.08,-.62,.21,.06,.17,.35,.49]
 let studio
 function makeStudio(roster){
  const ren=new T.WebGLRenderer({antialias:true,alpha:true})
@@ -36,7 +37,7 @@ export function showPlayer(el,player,roster){
  el.append(canvas)
  const ht=looks[player.id].height
  Object.assign(p,{id:player.id,no:player.no,slot:player.role==='GB'?0:1,phase:0})
- const portraitAngle=portraitAngles[player.id]??.08
+ const portraitAngle=portraitAngles[player.id]
  let angle=portraitAngle,previous,last=0,action=0,elapsed=0
  function turn(d){angle+=d}
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);previous=e.clientX}

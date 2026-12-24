@@ -69,6 +69,8 @@ export function view(root,people,roster){
  }
 
  const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
+ // Fetch the detailed heads of the starting eleven before the first close-up.
+ if(!small)setTimeout(()=>newHead.prepare(people.filter(p=>!p.side&&!p.tale).map(p=>p.id)),2500)
  const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
  let netActive=false,near=0
