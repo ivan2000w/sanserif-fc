@@ -117,6 +117,22 @@ function fx(type,msg,cue=type==='goal'?goalCue(match):0){
 }
 function modal(html,mode){state=mode;$('modal').className=mode;resetKeys();$('cover').hidden=false;$('modal').innerHTML=html;$('modal').scrollTop=0}
 function bind(id,fn){$(id).onclick=fn}
+// What to do at a restart, with the button to use on this device.
+function prompt(m,a){
+ const button=(ps,xbox,touch,key)=>controller?playstation?ps:xbox:navigator.maxTouchPoints?touch:key
+ const pass=button('✕','A','Passe','Espace'),shot=button('○','B','Tir','X'),lob=button('□','X','Lob','V')
+ // A guest is not told the name of the restart, only what kind it is.
+ const name=m.restartName||(m.corner?'Corner':m.free?m.free.penalty?'Penalty':'Coup franc':m.owner?.slot===0?'Relance du gardien':'')
+ if(online.playing&&a!==m.owner){
+  const who=m.humans.findIndex(h=>h.p===m.owner)+1
+  return (name||'Coup d’envoi')+(who?' · J'+who:'')
+ }
+ if(m.corner)return 'Corner · Maintiens '+lob+' pour centrer, puis '+shot+' pour reprendre'
+ if(m.free?.direct)return name+(a!==m.owner?' · '+(m.owner.side?m.rival.name.slice(4):'Sanserif'):' · Vise, maintiens '+shot+' puis relâche')
+ if(name)return name+' · Vise et maintiens '+pass
+ if(opts.zoom===2)return 'Coup d’envoi · Cours vers le haut ↑ ou fais une passe'
+ return 'Coup d’envoi · Cours vers '+(m.dir(a.side)>0?'la droite →':'la gauche ←')+' ou fais une passe'
+}
 // Someone who has never played sees the solo match first, with friends after.
 function welcome(){
  const first=!coach.seen.size,lead=$(first?'play':'online'),other=$(first?'online':'play')
@@ -697,7 +713,7 @@ function paint(dt){
  const throwHelp='Vise · Maintiens puis relâche<br>'+passKey+' &nbsp; Courte &nbsp; · &nbsp; '+longKey+' &nbsp; Longue'
  put('tips',taking?throwHelp:controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
  let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir',m.owner===a&&a.slot?'Dribble':'Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
- let txt=ttl>0?toast:m.wait&&online.playing?(a===m.owner?'À toi de jouer · '+(controller?(playstation?'✕':'A')+' pour passer':navigator.maxTouchPoints?'Maintiens Passe':'Maintiens Espace puis relâche'):'Remise en jeu · J'+(m.humans.findIndex(h=>h.p===m.owner)+1)):m.wait?(m.corner?'Corner · Maintiens '+(controller?playstation?'□':'X':navigator.maxTouchPoints?'Lob':'V')+' pour centrer, puis '+(controller?playstation?'○':'B':navigator.maxTouchPoints?'Tir':'X')+' pour reprendre':m.free?.direct?m.restartName+(a!==m.owner?' · '+(m.owner.side?m.rival.name.slice(4):'Sanserif'):' · Vise, maintiens '+(controller?playstation?'○':'B':navigator.maxTouchPoints?'Tir':'X')+' puis relâche'):m.restartName?m.restartName+' · Vise et fais une passe': opts.zoom===2?'Coup d’envoi   ·   Cours vers le haut ↑ ou fais une passe':'Coup d’envoi   ·   Cours vers '+(m.dir(0)>0?'la droite →':'la gauche ←')+' ou fais une passe'):''
+ let txt=ttl>0?toast:m.wait?prompt(m,a):''
  if(m.throwIn){
   const side=m.owner.side?m.rival.name.slice(4):'Sanserif'
   txt=taking?'Touche · Vise et relâche '+passKey+' ou '+longKey:'Touche · '+side+(a.side===m.owner.side?' · Démarque-toi':' · Marque un adversaire')

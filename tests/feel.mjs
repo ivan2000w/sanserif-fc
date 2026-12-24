@@ -155,3 +155,17 @@ console.log('Verified that both teams chase a loose ball.')
  assert(out>30&&given<out*.35,`${given} of ${out} went to a rival`)
 }
 console.log('Verified that goalkeepers get room and find a team-mate.')
+{
+ // Online, a kick that nobody takes is taken after a while.
+ for(const kind of ['Coup d’envoi','Corner','Touche','goal kick','free']){
+  const m=new SharedMatch(squad,{seconds:45,skill:1},()=>{},sides(false,2))
+  if(kind==='Corner'){m.last=m.teams[1][0];m.stop('Corner',0,51.85,33.65);m.delay=0;m.resumePlay()}
+  if(kind==='Touche'){m.last=m.teams[1][4];m.stop('Touche',0,5,34);m.delay=0;m.resumePlay()}
+  if(kind==='goal kick'){m.last=m.teams[1][4];m.stop('Relance',0,-47,0,'clear');m.delay=0;m.resumePlay()}
+  if(kind==='free'){m.called=null;m.owner=null;m.last=m.teams[0][8];m.stop('Faute',0,28,4,'foul',0);m.delay=0;m.resumePlay()}
+  assert(m.wait||m.throwIn,kind)
+  let n=0;for(;n<90*16&&(m.wait||m.throwIn||m.owner&&m.free);n++)m.onlineUpdate(dt)
+  assert(n>90*8&&n<90*15,`${kind} taken after ${n/90} s`)
+ }
+}
+console.log('Verified that a restart online never waits for ever.')
