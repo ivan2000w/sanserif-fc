@@ -103,8 +103,10 @@ export function bowl({tex,dusk,crowd,maps}){
  glazing.wrapS=T.RepeatWrapping
  const materials={seats:material(seatmap),glass:material(glazing),boards:material(maps.boards),ribbon:material(maps.ribbon)}
 
- return function stand(r){
-  const g=new T.Group(),half=r%2?29:48,front=r%2?FRONT[0]:FRONT[1]
+ // part: the whole stand, only its straight middle, or only its two corners.
+ return function stand(r,part='all'){
+  const has=u=>part==='all'||abs(u)>half+.001===(part==='ends')
+  const half=r%2?29:48,g=new T.Group(),front=r%2?FRONT[0]:FRONT[1]
   g.rotation.y=r*PI/2;g.translateZ(-front);g.updateMatrix()
   const place=v=>v.applyMatrix4(g.matrix)
   // u is metres along the straight, then half a corner over one unit.
@@ -126,7 +128,9 @@ export function bowl({tex,dusk,crowd,maps}){
   // Sweep one edge of the cross-section, from (d0,y0) to (d1,y1).
   function sweep(shell,d0,y0,d1,y1,colour,opts={}){
    for(let i=1;i<stations.length;i++){
-    const a=stations[i-1],b=stations[i],tile=opts.tile
+    const a=stations[i-1],b=stations[i]
+    if(!has((a+b)/2))continue
+    const tile=opts.tile
     const s0=tile?span(d0,-half-1,a)/tile+(opts.shift||0):0,s1=tile?span(d0,-half-1,b)/tile+(opts.shift||0):1
     shell.quad([at(a,d0,y0),at(b,d0,y0),at(b,d1,y1),at(a,d1,y1)],colour,{...opts,uv:[s0,0,s1,0,s1,1,s0,1]})
    }
@@ -136,6 +140,18 @@ export function bowl({tex,dusk,crowd,maps}){
   sweep(boards,.1,.02,.1,1.1,0xffffff,{tile:around/round(around/64)*1,glow:.86})
   sweep(body,.1,1.1,.3,1.1,STEEL);sweep(body,.3,1.1,.3,0,STEEL)
   sweep(body,1.5,0,1.5,2.05,NAVY);sweep(body,1.48,1.93,1.48,2.05,GOLD);sweep(body,1.5,2.05,tiers[0].d-.4,2.05,CONCRETE)
+  // What stays of the near stand while the camera looks over it: boards and
+  // wall from behind, and a dark deck in front of the camera.
+  function rim(){
+   const low=new T.Group(),wall=new Shell(place),front=new Shell(place)
+   low.applyMatrix4(g.matrix)
+   sweep(front,.1,.02,.1,1.1,0xffffff,{tile:around/round(around/64)*1,glow:.86})
+   sweep(wall,.1,1.1,.3,1.1,STEEL);sweep(wall,.3,1.1,.3,0,STEEL)
+   sweep(wall,1.5,0,1.5,1.55,NAVY);sweep(wall,1.5,1.55,1.8,1.55,GOLD);sweep(wall,1.8,1.55,1.8,1.4,NAVY)
+   sweep(wall,1.8,1.4,40,1.4,DEEP)
+   low.add(wall.mesh(plain),front.mesh(materials.boards))
+   return low
+  }
   const portals=[]
   tiers.forEach(({rows,d,y,run,rise},t)=>{
    const people=crowd.section(g,place,r,t)
@@ -145,6 +161,7 @@ export function bowl({tex,dusk,crowd,maps}){
     sweep(seats,D+.2,Y+.02,D+.27,Y+.5,0xffffff,{tile:2.08})
     for(let i=1;i<aisles.length;i++){
      const a=aisles[i-1],b=aisles[i],w=span(D,a,b)
+     if(!has((a+b)/2))continue
      const opening=abs(a)<half&&abs(b)<=half&&i%2===0&&j>rows*.5-1&&j<rows*.5+3
      if(opening&&j===ceil(rows*.5-1)+(rows%2?0:1))portals.push([(a+b)/2,D,Y,run,rise])
      const n=floor((w-1.35)/.53),first=.5*(w-(n-1)*.53)
@@ -152,12 +169,16 @@ export function bowl({tex,dusk,crowd,maps}){
       const m=first+k*.53
       if(opening&&abs(m-w/2)<2.1)continue
       const u=abs(a)<half||abs(b)<half?a+m:a<0?a+m/w*(b-a):a+m/w*(b-a)
+      // Next to the open middle they would be seen edge on.
+      if(part==='ends'&&abs(u)<half+.45)continue
       people.add(at(u,D+.05,Y),turn(u),u,j,half)
      }
     }
+    // The side of the block, where the middle of the stand is left out.
+    if(part==='ends'&&!t)for(const u of [-half,half])body.quad([at(u,D-.4,0),at(u,D+run-.4,0),at(u,D+run-.4,Y),at(u,D-.4,Y)],DEEP)
     // Stairs, two steps to a row, with painted edges.
     for(const u of aisles){
-     if(abs(u)>half+.99)continue
+     if(abs(u)>half+.99||!has(u))continue
      const q=turn(u)
      for(const k of [0,1]){
       const [x,,z]=at(u,D-.2+k*run/2,0),h=rise*(k+1)/2+.02
@@ -192,6 +213,7 @@ export function bowl({tex,dusk,crowd,maps}){
   for(let k=1;k<aisles.length;k++)if(abs(aisles[k-1])<=half&&abs(aisles[k])<=half)ribs.push((aisles[k-1]+aisles[k])/2)
   const lamps=[]
   for(const u of ribs){
+   if(!has(u))continue
    const low=d=>at(u,d,EAVE-.1+(d-LIP)*.02),high=d=>at(u,d,EAVE+.5+(d-LIP)*.095)
    body.beam(low(LIP),low(28.4),.22,PALE)
    for(let d=LIP,k=0;d<27;d+=3,k++)body.beam(k%2?high(d):low(d),k%2?low(d+3):high(d+3),.13,PALE)
@@ -199,6 +221,6 @@ export function bowl({tex,dusk,crowd,maps}){
    lamps.push(...at(u,LIP+.4,EAVE-.5))
   }
   for(const [shell,m] of [[body,plain],[seats,materials.seats],[glass,materials.glass],[boards,materials.boards],[ribbon,materials.ribbon]])g.add(shell.mesh(m))
-  return {group:g,at,half,body:()=>new Shell(place),plain,lamps}
+  return {group:g,at,half,body:()=>new Shell(place),plain,lamps,rim}
  }
 }
