@@ -1,7 +1,7 @@
 // Close-up head of a player marked fine. Its file holds a face of its own,
 // shaped after the real player, with painted skin, the middle lines of all
 // curls and the root of every short hair. No photo is used.
-import {faceSkin,hairLight} from './flesh.js'
+import {faceSkin,fill,hairLight} from './flesh.js'
 import {growHair,linear,paint,worn} from './lookalike.js'
 import * as T from 'three'
 const {PI,cos,sin}=Math,UNIT=5e-6
@@ -58,7 +58,7 @@ export function growCurls(pack){
    n.set(view.getInt8(at+6),view.getInt8(at+7),view.getInt8(at+8)).normalize()
   })
   line.forEach((l,j)=>l.u.subVectors(line[Math.min(j+1,K-1)].p,line[Math.max(j-1,0)].p).normalize())
-  const tone=.8+.4*random()
+  const tone=.87+.26*random()
   for(let k=0;k<RIBBONS;k++){
    const first=count,own=random(),half=(.0014+.0009*random())*thin,aside=((k-(RIBBONS-1)/2)*.0019+(random()-.5)*.0016)*thin,off=(random()-.5)*.0036*thin,end=1-.22*random()
    for(let j=0;j<K;j++){
@@ -116,14 +116,17 @@ function eyeMaterial(iris,tone=BROWN){
   shader.vertexShader='varying vec3 vSpot;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSpot=position;')
   shader.fragmentShader=`varying vec3 vSpot;uniform vec3 iris;uniform vec3 tones[2];\n`+shader.fragmentShader.replace('#include <color_fragment>',`
    vec2 q=(vSpot.xy-vec2(sign(vSpot.x)*iris.x,iris.y))*1000.;float r=length(q),turn=atan(q.y,q.x);
-   vec3 white=mix(vec3(.43,.37,.34),vec3(.36,.19,.15),smoothstep(8.,14.,abs(q.x)));
+   vec3 white=mix(vec3(.62,.56,.53),vec3(.46,.27,.22),smoothstep(8.,14.,abs(q.x)));
    float fibres=.5+.5*sin(turn*37.+3.*sin(turn*11.)+r*1.3);
    vec3 ring=mix(tones[0],tones[1],smoothstep(2.2,5.9,r))*(.7+.6*fibres);
    vec3 tone=mix(ring,vec3(.006,.004,.003),1.-smoothstep(1.7,2.1,r));
    tone=mix(tone,white,smoothstep(5.7,6.4,r));
    // The upper lid and its lashes shade the ball.
-   tone*=mix(1.,.38,smoothstep(1.2,5.4,q.y))*mix(1.,.72,smoothstep(3.,6.,-q.y));
-   diffuseColor.rgb=tone;`)
+   tone*=mix(1.,.45,smoothstep(1.8,5.8,q.y))*mix(1.,.8,smoothstep(3.,6.,-q.y));
+   diffuseColor.rgb=tone;`).replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+fill()).replace('#include <opaque_fragment>',`
+   // The bright sky mirrored in the wet front: a small light above the pupil.
+   outgoingLight+=.8*smoothstep(.95,.35,length((q-vec2(1.1,1.5))*vec2(1.,.8)));
+   #include <opaque_fragment>`)
  }
  material.customProgramCacheKey=()=>'eye'
  return material
@@ -142,7 +145,7 @@ export function portrait(pack){
  if(pack.teeth){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.3,side:T.DoubleSide})
   // the back of the mouth is dark and dull, only the teeth shine
-  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,.3,smoothstep(.12,.4,vColor.g));')}
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,.3,smoothstep(.12,.4,vColor.g));').replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+fill())}
   add(worn(pack,'teeth'),m,false)
  }
  return head

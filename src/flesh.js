@@ -18,6 +18,14 @@ const eachSun=body=>`
  #pragma unroll_loop_end
 #endif
 #include <lights_fragment_end>`
+// Grass throws green light on everything. On a head that reads as grey-brown, so
+// the light from around is made neutral and a little stronger there.
+export const fill=(on='1.')=>`
+{
+ vec3 around=reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.001));
+ float level=dot(around,vec3(.3,.4,.3));
+ reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,level*vec3(1.5,1.42,1.42)*diffuseColor.rgb,${on});
+}`
 // Light enters skin and comes out a little further on, redder: the edge of a
 // shadow glows and is never hard. `on` says how much of it is skin.
 export const scatter=(on,shine='smoothstep(.01,.12,diffuseColor.g)')=>eachSun(`{
@@ -27,7 +35,7 @@ export const scatter=(on,shine='smoothstep(.01,.12,diffuseColor.g)')=>eachSun(`{
   reflectedLight.directDiffuse+=${on}*soft*sunLight*diffuseColor.rgb*RECIPROCAL_PI*(.55+.45*edge);
   vec3 h=normalize(sunDir+normalize(vViewPosition));float nh=max(0.,dot(normal,h));
   reflectedLight.directSpecular+=${on}*${shine}*sunLight*max(0.,d)*(.035*pow(nh,14.)+.03*pow(nh,60.));
- }`)
+ }`)+fill(on)
 // Strands shine in bands across the hair, one white and one in its own colour,
 // and let some light through from behind.
 // `ribbons` are split into fine hairs that end one after the other. Further
@@ -63,9 +71,9 @@ export function hairLight(material,gloss=1,ribbons=false){
    float one=pow(sqrt(max(0.,1.-a*a)),90.),two=pow(sqrt(max(0.,1.-b*b)),22.);
    float facing=smoothstep(-.1,.45,d);
    reflectedLight.directDiffuse+=wrap*.7*sunLight*diffuseColor.rgb*RECIPROCAL_PI;
-   reflectedLight.directSpecular+=${gloss.toFixed(2)}*facing*sunLight*(.016*one+two*(.004+.42*diffuseColor.rgb));
+   reflectedLight.directSpecular+=${gloss.toFixed(2)}*facing*sunLight*(.016*one+two*(.003+.3*diffuseColor.rgb));
    reflectedLight.directDiffuse+=sunLight*diffuseColor.rgb*.25*pow(max(0.,dot(-sunDir,eye)),4.);
-  }`))
+  }`)+fill())
  }
  material.customProgramCacheKey=()=>'hair'+gloss.toFixed(2)+ribbons
  return material
