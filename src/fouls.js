@@ -2,7 +2,7 @@
 // the whistle goes at the end of that tick, and the restart is set up here.
 import {trait} from './character.js'
 import {crossTarget} from './moves.js'
-import {begin,doing,TRIP,DIVE} from './acts.js'
+import {begin,doing,TRIP,REGRET,DIVE,WALL,HEADER} from './acts.js'
 const {hypot,abs,sign,min,max,sin,cos,atan2,PI}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
 const far=(a,b)=>hypot(a.x-b.x,a.z-b.z)
@@ -57,11 +57,15 @@ export function whistle(m){
  m.b.vx=m.b.vz=m.b.vy=0
  m.stop((penalty?'Penalty !':'Faute de '+p.name)+(card?'<em class="card '+(card===2?'red':'')+'"><i></i>'+(card===2?'Carton rouge':'Carton jaune')+' · '+p.name+'</em>':''),side,x,z,'foul',card+(penalty?3:0))
  m.restart.penalty=penalty
+ // Who, me? The culprit protests as soon as they are back up.
+ m.culprit=p
 }
 // Players on their way down while play is stopped.
 export function tumble(m,dt){
  const o=m.fallen
  if(!o)return
+ const p=m.culprit
+ if(p&&!p.act&&!p.off){begin(p,REGRET,1,2);m.culprit=null}
  o.vx*=Math.exp(-dt*4);o.vz*=Math.exp(-dt*4)
  o.x=clamp(o.x+o.vx*dt,-52,52);o.z=clamp(o.z+o.vz*dt,-33.8,33.8)
  o.dive=min(.95,abs(o.dive||0)+dt*4.5)
@@ -85,7 +89,7 @@ export function setFree(m,side,x,z,penalty){
  const outfield=team.filter(q=>q.slot)
  const p=direct&&outfield.find(q=>q.slot===10)||outfield.reduce((a,b)=>far(b,{x,z})<far(a,{x,z})?b:a)
  for(const q of m.p)Object.assign(q,{vx:0,vz:0,kick:0,slide:0,block:0,dive:0,fall:0,windup:0})
- m.fallen=null
+ m.fallen=m.culprit=null
  m.claim(p)
  const ang=atan2(end*52.5-x,-z)
  Object.assign(p,{x:x-sin(ang)*.55,z:z-cos(ang)*.55,ang})
@@ -100,7 +104,7 @@ export function setFree(m,side,x,z,penalty){
   const wall=direct?near.slice(0,goal<24?4:3):[]
   // The wall covers the side of the near post, the keeper takes the other.
   const cover=sign(z||1)*1.5,aim=atan2(end*52.5-x,cover-z)
-  wall.forEach((q,i)=>{const w=(i-(wall.length-1)/2)*.78;place(q,x+sin(aim)*clear+cos(aim)*w,z+cos(aim)*clear-sin(aim)*w)})
+  wall.forEach((q,i)=>{const w=(i-(wall.length-1)/2)*.78;place(q,x+sin(aim)*clear+cos(aim)*w,z+cos(aim)*clear-sin(aim)*w);begin(q,WALL,1)})
   if(direct)place(foes[0],end*50.9,-cover*.6)
   if(goal<44){
    // Runners for a delivery, each with a marker.
@@ -144,6 +148,10 @@ export function keepAway(m){
   const d=far(q,f),limit=clear-.4
   if(d<limit){const a=atan2(q.x-f.x,q.z-f.z);q.x=clamp(f.x+sin(a)*limit,-52,52);q.z=clamp(f.z+cos(a)*limit,-33.8,33.8)}
  }
+}
+// The wall jumps with a shot and breaks up after anything else.
+export function release(m,shot){
+ for(const q of m.p)if(doing(q,WALL)){delete q.act;if(shot){begin(q,HEADER,1,1);q.act.t=Math.random()*.07}}
 }
 export function takeFree(m,p){
  const f=m.free

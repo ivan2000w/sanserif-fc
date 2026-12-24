@@ -13,7 +13,7 @@ import {rivals} from './cup.js'
 import {tales} from './tales.js'
 import {trait,wild,pace,fallen,express,longClear} from './character.js'
 import {formations,readTactic} from './formations.js'
-import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFree,guess,foulDelay} from './fouls.js'
+import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFree,release,guess,foulDelay} from './fouls.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP} from './acts.js'
 import {gait,meet,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction} from './feel.js'
@@ -59,6 +59,7 @@ export class Match{
  row[key]++;this.marks.set(id,row)
  }
  claim(p){let q=this.owner
+ if(this.free)release(this)
  this.corner=null;this.free=null
  clearCalls(this)
  const previous=(q||this.travel?.p)
@@ -187,7 +188,7 @@ export class Match{
  const lead=through===true&&target?.call===2?{x,z}:null
  clearCalls(this)
  if(this.corner)this.corner.taken=true
- const penalty=!!this.free?.penalty;this.free=null
+ const penalty=!!this.free?.penalty;if(this.free)release(this,kind==='shot');this.free=null
  this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null,style,curl:shot?.curl||0,flight:shot?.flight||0,pace:shot?.speed||0,penalty}
  if(style==='onetwo')p.go=this.elapsed+2.4
  if(!p.side&&kind==='pass')this.active=target
@@ -364,6 +365,11 @@ export class Match{
     const goal=Math.atan2(this.dir(p.side)*52.5-p.x,-p.z)-p.ang
     p.ang+=Math.atan2(Math.sin(goal),Math.cos(goal))*Math.min(1,dt*20*cocked)
    }
+  }
+  // A keeper goes up for a ball over the head, even one out of reach.
+  if(!p.slot&&!p.act&&b.vx&&(p.x-b.x)*b.vx>0){
+   const away=(p.x-b.x)/b.vx,y=b.y+b.vy*away-4.905*away*away
+   if(away<.34&&away>.08&&y>1.95&&y<3.3&&Math.abs(b.z+b.vz*away-p.z)<1.5){begin(p,HEADER,1);p.act.t=.36-away}
   }
   if(cocked||p.cocked)p.windup=cocked
   p.cocked=cocked>0
