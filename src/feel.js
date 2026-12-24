@@ -163,3 +163,6 @@ export function reaction(m,t,p){
  if(t.kind!=='pass'||!p.slot||p.side===t.p.side||t.age>.24)return 1
  return p.side&&!m.humans?.some(h=>h.side)?.78-.2*min(1,ease(m)*2):.6
 }
+
+// A shot that has gone past the goalkeeper is gone: no catch behind the back.
+export const beaten=(m,t,k)=>!k.slot&&t.kind==='shot'&&t.p.side!==k.side&&(k.x-m.b.x)*m.dir(k.side)>.35&&m.b.vx*m.dir(k.side)<0
