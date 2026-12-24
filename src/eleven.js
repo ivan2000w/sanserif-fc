@@ -12,9 +12,12 @@ import {looks} from './looks.js'
 import {heads,readDistant} from './head.js'
 import {react,around,embrace} from './group.js'
 import {KNEES,ARMS} from './acts.js'
-import {isParty,rolling,BOWLING,SELFIE} from './parties.js'
+import {isParty,rolling,BOWLING,SELFIE,SHIRT,FRIEND} from './parties.js'
+import {holding} from './stunts.js'
+import {jersey,printVest} from './jersey.js'
 import {pose,animate} from './motion.js'
 import {runUp} from './deadball.js'
+import {COACH} from './bench.js'
 import {striker} from './boot.js'
 import {perform,rejoices,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
 import {printKit,homeShirt} from './kit.js'
@@ -24,7 +27,7 @@ import * as T from 'three'
 
 export const rig=readRig(bodyData),farRig=readRig(farBody)
 setRest(rig.joints)
-const posed=emptyPose(),hands=new T.Vector3()
+const posed=emptyPose(),hands=new T.Vector3(),right=new T.Vector3(),left=new T.Vector3()
 export const newHead=heads({faces,irises:[brown,hazel,blue,green]},readDistant(distance))
 // Shading under the jaw and neck width that suit a player's head.
 export const neckline=(id,tale)=>tale?{shade:.56,girth:1}:{shade:.1,girth:looks[id].neck}
@@ -37,6 +40,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   scene.add(model.body)
   return {...model,map,shadow:flat(.85,.59,.012,dark)}
  })
+ let cloth=null,friend=null
  const boot=striker()
  let clock=0,colours=rivals.rouges,held=null
  // How close the nearest opponent runs beside the player on the ball, from
@@ -71,6 +75,11 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    if(Math.hypot(x-ball.vx*t,z-ball.vz*t)<1.1&&y<1.2){meeting=p;meetIn=t}
   }
  }
+ // The team-mate whose shirt is shown: somebody who isn't playing.
+ function absent(p){
+  const on=new Set(people.map(q=>q.side?-1:q.id)),free=roster.filter(q=>!on.has(q.id)&&q.role!=='GB'&&q.id!==COACH&&q.id!==p.id)
+  return free[(p.id*7+3)%free.length]||roster[p.id]
+ }
  function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera,scored,dead){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
@@ -80,7 +89,9 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   v.shown=ang
   const look=tale||looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:homeShirt
-  const identity=[k,tale?.key,no,shirt,!!crest?.naturalWidth].join('-')
+  // Whoever shows their own shirt wears a white one underneath.
+  const flag=track?.party||(age>=0&&p.preview?{style,t:age,role:0}:null),holds=flag&&!flag.role&&(flag.style===SHIRT||flag.style===FRIEND)&&(!track||track.party.on),vest=holds&&flag.style===SHIRT
+  const identity=[k,tale?.key,no,shirt,!!crest?.naturalWidth,vest].join('-')
   // Use the same full sculpt in close-ups, with hysteresis near the switch.
   const wide=!!camera&&Math.hypot(camera.x-x,camera.y-1.6,camera.z-z)>(v.wide?12:15)
   const build=.96+(width-1)*.8
@@ -97,10 +108,11 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    v.size=[build,ht,.986+.61*(width-1)]
    body.scale.set(...v.size)
    const trim=side?0xfff3d6:0xf2f4f8
-   v.paint([0xffffff,skin,shirt,p.slot&&side?colours.shorts:shirt,p.slot&&side?colours.socks:shirt,
+   v.paint([0xffffff,skin,vest?0xe8ebef:shirt,p.slot&&side?colours.shorts:shirt,p.slot&&side?colours.socks:shirt,
     trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],throat.shade)
    v.neck(throat.girth)
-   printKit(v.map.image.getContext('2d'),shirt,!tale&&roster[k],no,crest,colours,tale)
+   if(vest)printVest(v.map.image.getContext('2d'))
+   else printKit(v.map.image.getContext('2d'),shirt,!tale&&roster[k],no,crest,colours,tale)
    v.map.needsUpdate=true
   }
   const m=pose(player,v,dt,clock,ball,p===owner,p)
@@ -150,6 +162,14 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    if(z1===null){const [w,h,d]=v.size,q=palms(s,hands,[7]);held={x:x+q.x*w*c+q.z*d*n,y:q.y*h,z:z-q.x*w*n+q.z*d*c}}
    else held={x,y:.143,z:z+z1,roll:true}
   }
+  if(holds){
+   cloth??=jersey(scene,tex)
+   const who=flag.style===FRIEND?friend??=absent(p):null
+   cloth.print(roster[who?.id??k],who?.no??no,crest)
+   const [w,h,d]=v.size,world=(q,out)=>out.set(x+q.x*w*c+q.z*d*n,q.y*h,z-q.x*w*n+q.z*d*c)
+   world(palms(s,hands,[7]),right);world(palms(s,hands,[13]),left)
+   cloth.hold(right,left,ang,holding(flag.t),clock)
+  }
   const phone=joy?.style===SELFIE&&!joy.role&&joy.t>-.4
   if(phone&&!v.phone){v.phone=new T.Mesh(new T.BoxGeometry(.076,.15,.01),new T.MeshStandardMaterial({color:0x11151d,roughness:.35}));bones[7].add(v.phone);v.phone.position.set(.02,-.12,.03)}
   if(v.phone)v.phone.visible=!!phone
@@ -157,6 +177,8 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
  }
  return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null,dead=null,style=null)=>{
   colours=rival;held=null
+  if(cloth)cloth.group.visible=false
+  if(!group)friend=null
   clock+=Math.min(dt,.1)
   const shift=boot.update(team,vs,ball,dt,owner)
   contact(team,owner)

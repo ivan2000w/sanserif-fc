@@ -1,4 +1,4 @@
-import {FLIP,ROBOT,BOWLING,FISHING,TRAIN,ROWING,CRADLE,SELFIE,release,rolling,pins,hooked,landed} from './parties.js'
+import {FLIP,ROBOT,BOWLING,FISHING,TRAIN,ROWING,CRADLE,SELFIE,LENS,SHIRT,FRIEND,BENCH,CLAP,claps,hugged,release,rolling,pins,hooked,landed} from './parties.js'
 
 // The poses of the bigger goal celebrations. `by` lends the limbs of acting.js:
 // hands() puts wrists at points seen from the chest (or from the hips), crouch()
@@ -181,11 +181,75 @@ function selfie(by,s,t,k,role){
  s.feet=hop>.01?0:3
  return true
 }
+// Up and down with the arms in the air.
+function bounce(by,s,k,clock,role,height=.2){
+ const w=clock*7.2+role*1.9,h=max(0,sin(w))*height*k
+ up(by,s,k,clock+role*.7);by.crouch(s,.07*k*max(0,-sin(w)),0,.12*k*max(0,-sin(w)))
+ if(h>.012){s.root[1]+=h;by.solve(s);for(const i of [9,15])by.turn(s,i,.8*h/height*k,0,0);s.feet=0}
+}
+function lens(by,s,t,k,role,clock){
+ if(role){bounce(by,s,k,clock,role);by.face(s,0,.02,.06*sin(t*5+role),k);return true}
+ // Grab the camera and shout into it, point through the glass, a heart, and up.
+ const grab=k*(1-ease((t-1.35)/.22)),point=ease((t-1.4)/.2)*(1-ease((t-2.5)/.2)),heart=ease((t-2.55)/.22)*(1-ease((t-3.75)/.2)),end=ease((t-3.8)/.2)
+ const shout=grab*sin(t*21)*.02,jab=max(0,sin((t-1.45)*9))*.09*point
+ by.square(s,k)
+ by.crouch(s,.03*grab,.1*grab,(.2+shout*2)*grab+.08*point+.04*heart)
+ by.hands(s,q=>q<0||grab>.5||heart>.02||end>.02
+  ?[q*(.3*grab+.12*point+.055*heart+.34*end),.2*grab+(.2+jab*.3)*point+.17*heart+.58*end,.47*grab+(.38+jab)*point+.31*heart+.1*end]
+  :[.22,-.3,.12],q=>[q,-.75*(1-heart)-.2,-.15],max(grab,point,heart,end))
+ if(heart>.1)for(const q of [-1,1])by.wrist(s,q,[0,0,1],q*.9*heart)
+ by.face(s,.1*sin(t*2.7)*(1-point),-.04+shout*2-.06*end,.12*sin(t*3.3)*(heart+.5*grab),k)
+ s.feet=3
+ return end>.5||point>.5
+}
+// The shirt itself is drawn in eleven.js, where the hands are.
+export const holding=t=>ease((t+.12)/.4)
+function shirt(by,s,t,role,clock){
+ if(role){
+  const k=ease(t/.3)
+  if(k<=0)return false
+  if(role%2){const o=.05+.13*abs(sin(clock*9+role));by.hands(s,q=>[q*o,.12,.36],q=>[q,-.6,-.1],k);by.turn(s,4,-.06*k,0,0);return false}
+  bounce(by,s,k,clock,role,.14);return true
+ }
+ const both=holding(t),lift=ease((t-2)/.35)*(1-ease((t-3.5)/.3)),pump=.02*sin(t*7),sway=.09*sin(t*1.7)*both
+ const w=clock*13
+ by.square(s,both)
+ by.hands(s,q=>q<0?[mix(-.24+.07*cos(w),-.25,both),mix(.6,mix(.25,.62,lift)+pump,both),mix(.02+.07*sin(w),mix(.43,.27,lift),both)]:[mix(.4,.25,both),mix(.1,mix(.25,.62,lift)+pump,both),mix(.2,mix(.43,.27,lift),both)],
+  q=>[q,-.5+.5*lift,-.1],ease((t+1.9)/.25))
+ by.turn(s,1,-.06*both-.08*lift,sway,0);by.turn(s,4,-.1*both-.1*lift,-sway*.5,0)
+ if(both>.9){by.crouch(s,.02+.02*sin(t*7),0,0);s.feet=3}
+ return true
+}
+function bench(by,s,t,k,role,clock){
+ const free=ease((t-hugged)/.3)
+ if(role){bounce(by,s,k,clock,role,.16);return free>.5}
+ // Into the arms of the coach, then up and down with all of them.
+ const leap=sin(PI*clamp((t+.05)/.42)),hug=k*(1-free)
+ if(hug>.01){
+  by.crouch(s,.03*hug,.07*hug,.12*hug+.03*sin(t*8)*hug)
+  by.hands(s,q=>[q*.17,.24+.03*sin(t*8+q),.46],q=>[q,-.15,-.1],hug)
+  by.turn(s,4,0,0,.22*hug)
+  s.root[1]+=.16*max(0,leap)*(t<.4?1:0);if(leap>.1&&t<.4)s.feet=0
+ }
+ if(free)bounce(by,s,free,clock,0,.22)
+ return free>.5
+}
+function clap(by,s,t,k){
+ // Arms wide overhead, wait for it, and together.
+ let apart=1,hit=0
+ by.square(s,k)
+ for(const c of claps){apart=min(apart,ease(abs(t-c)/(t<c?.13:.3)));hit=max(hit,ease(1-abs(t-c-.03)/.16))}
+ by.crouch(s,.045*hit*k,0,.06*hit*k)
+ by.hands(s,q=>[q*mix(.045,.46,apart),mix(.6,.52,apart),mix(.14,.03,apart)],q=>[q,mix(-.1,-.3,apart),-.05],k)
+ by.turn(s,1,-.05*k,0,0);by.turn(s,4,-.16*k,0,0)
+ s.feet=3
+}
 // Returns whether the hands are closed.
 export function stunt(by,s,{style,t,role=0},clock){
  // The bowler has carried the ball from the net.
  if(t<0){
   if(style===BOWLING&&!role)by.hands(s,q=>q<0?[-.08,-.02,.3]:[.12,-.04,.28],q=>[q,-.6,-.2],ease((t+1.8)/.2))
+  if((style===SHIRT||style===FRIEND)&&!role)return shirt(by,s,t,0,clock)
   return false
  }
  const k=ease(t/.3)
@@ -198,6 +262,10 @@ export function stunt(by,s,{style,t,role=0},clock){
  case ROWING:return rower(by,s,t,k)
  case CRADLE:cradle(by,s,t,k,role);return false
  case SELFIE:return selfie(by,s,t,k,role)
+ case LENS:return lens(by,s,t,k,role,clock)
+ case SHIRT:case FRIEND:return shirt(by,s,t,role,clock)
+ case BENCH:return bench(by,s,t,k,role,clock)
+ case CLAP:clap(by,s,t,k);return false
  }
  return false
 }

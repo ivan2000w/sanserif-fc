@@ -1,6 +1,6 @@
 // Keep existing save and multiplayer IDs. Retired IDs 2 and 4 stay unused.
 export const styles=new Map([[0,'L’avion'],[1,'Le double poing'],[3,'La danse'],[5,'La glissade'],
- [6,'Le salto'],[7,'Le robot'],[8,'Le bowling'],[9,'La pêche'],[10,'La chenille'],[11,'La galère'],[12,'Le berceau'],[13,'Le selfie'],[14,'Surprise']])
+ [6,'Le salto'],[7,'Le robot'],[8,'Le bowling'],[9,'La pêche'],[10,'La chenille'],[11,'La galère'],[12,'Le berceau'],[13,'Le selfie'],[15,'La caméra'],[16,'Le maillot'],[17,'Pour un copain'],[18,'Le banc'],[19,'Le clapping'],[14,'Surprise']])
 // A different one for every goal. Everyone sees the same, because it follows
 // from what the match already knows.
 export const SURPRISE=14
