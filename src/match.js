@@ -14,7 +14,7 @@ import {trait,wild,pace,fallen,express,longClear} from './character.js'
 import {formations,readTactic} from './formations.js'
 import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFree,guess,foulDelay} from './fouls.js'
 import {timeUp,stoppage} from './clock.js'
-import {gait,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push} from './feel.js'
+import {gait,meet,grip,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -295,6 +295,7 @@ export class Match{
  if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<6&&Math.abs(dest-p.z)>.32){p.dive=dir*Math.sign(dest-p.z)*Math.min(1,(6-threat)*.25)}
  this.walk(p,near&&!this.travel?b.x:dir*(-51+range(threat*.06,0,4)),near&&!this.travel?b.z:dest,4.35*g,dt);p.ang=dir*Math.PI*.5;return}
  if(this.corner&&holdCorner(this,p,dt))return
+ if(!o&&p===hunter&&this.travel?.kind==='loose'){const at=meet(this,p,7.6);this.walk(p,at.x,at.z,8.2*g,dt);return}
  if(!attack&&defend(this,p,dt))return
  if(attack&&this.runOn(p,dt))return
  if(!o&&(this.travel?.target===p||attack&&p===hunter&&!this.travel?.target)){
@@ -428,7 +429,8 @@ export class Match{
  this.time+=dt;this.elapsed+=dt;this.manual-=dt;this.guard-=dt
  this.stats[(this.owner||this.last).side].time+=dt
  if(this.opening&&this.owner?.side===0&&this.time<this.opening)this.guard=Math.max(this.guard,.1)
- let hunters=this.teams.map(team=>nearest(team,this.b))
+ let hunters=this.teams.map((team,side)=>chaser(this,side)||nearest(team,this.b))
+ if(!this.humans&&this.travel?.kind==='loose'&&!this.owner&&this.manual<=0&&this.relieve(this.active,hunters[0],dt))this.active=hunters[0]
  if(!this.humans&&this.manual<=0&&this.owner?.side===1&&this.relieve(this.active,hunters[0],dt))this.active=hunters[0]
  if(!this.humans&&!this.owner&&this.travel?.age>(this.travel?.land?2.36:1.65)&&this.manual<=0)this.active=hunters[0]
  park(this);keepAway(this)

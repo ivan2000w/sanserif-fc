@@ -120,3 +120,16 @@ export function push(p,v){
  const run=clamp((v-7.4)/1.85,0,1),swing=.5+.5*Math.sin(p.phase*2-.58)
  return run*.42*swing+(p.heavy||0)*.75
 }
+
+// After a duel the nearest player who is on his feet goes for the ball, in
+// both teams.
+export function chaser(m,side){
+ if(m.owner||m.travel?.kind!=='loose')return null
+ const {b}=m,x=b.x+b.vx*.3,z=b.z+b.vz*.3
+ let best=null,gap=Infinity
+ for(const q of m.teams[side]){
+  const d=hypot(q.x-x,q.z-z)+max(0,q.block)*7
+  if(q.slot&&!q.off&&d<gap){gap=d;best=q}
+ }
+ return best
+}

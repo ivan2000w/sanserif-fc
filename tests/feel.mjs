@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
 import {SharedMatch,sides} from '../src/multiplayer.js'
-import {gait,jog,sprint,meet,ease,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch} from '../src/feel.js'
+import {gait,jog,sprint,meet,ease,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser} from '../src/feel.js'
 import {Coach,lessons,keyName} from '../src/coach.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
 const solo=(skill=1)=>new Match(squad,{seconds:900,skill,fouls:0},()=>{})
@@ -117,3 +117,17 @@ for(const online of [false,true])for(const key of ['Space','KeyC','KeyV']){
  assert.equal(tempo(m,p),tempo(m,p))
 }
 console.log('Verified walking, first-time passes, receiving, loose balls, first touch, pass and defender choice, easier levels and lessons.')
+{
+ // Both teams go for a loose ball, and it does not stay loose for long.
+ const won=[0,0]
+ for(let i=0;i<60;i++){
+  const m=solo(),p=m.teams[1][4],o=m.teams[0][8]
+  m.wait=false;Object.assign(o,{x:0,z:0});Object.assign(p,{x:1,z:0});m.claim(o);m.follow()
+  while(!pokeLoose(m,p,o,true))m.claim(o)
+  assert.equal(chaser(m,0).side,0);assert.notEqual(chaser(m,0),o)
+  let n=0;for(;n<360&&!m.owner&&!m.delay;n++)m.update(dt,[0,0],false,false)
+  assert(n<360);if(m.owner)won[m.owner.side]++
+ }
+ assert(won[0]>5&&won[1]>5)
+}
+console.log('Verified that both teams chase a loose ball.')
