@@ -255,10 +255,42 @@ function feelings(s,{t,h},k,clock){
   turn(s,1,-.08*k,0,0);turn(s,4,-.16*k,0,0)
  }
 }
+// The scorer's own celebration, on legs that carry the weight. `t` counts from
+// the goal, k is the weight and `on` how much the legs may leave their stride.
+export const rejoices=style=>style===1||style===3
+function rejoice(s,style,t,k,on){
+ if(style===1){
+  // Two fists: reach up, then tear them down with knees and back, and roar.
+  const u=t/.78,beat=u%1,fall=ease((beat-.3)/.2),rise=ease((beat-.72)/.28),down=fall*(1-rise)
+  const first=u<1?ease(beat/.24):1,hit=down*exp(-max(0,beat-.5)*2.5)
+  crouch(s,(.035+.1*hit)*on,-.03*hit*on,.05*k+.2*hit*k)
+  hands(s,q=>[q*mix(.3,.25,down),mix(.36,-.04,down)*first,mix(.2,.24,down)],q=>[q*.55,mix(-1,-.35,down),mix(-.15,-1,down)],k)
+  turn(s,2,-.1*(1-down)*k,0,0);turn(s,3,-.1*k,0,0);turn(s,4,(-.2+.12*hit)*k,.14*sin(t*2.3)*k,0)
+  s.feet=3
+ }else{
+  // The dance: a step to each side, hips first, the arms swinging across.
+  const a=t*2*PI*1.15,w=sin(a),bounce=.5-.5*cos(2*a),up=t%7>3.48?1:0
+  solve(s)
+  const feet=[-1,1].map((q,i)=>{
+   const air=max(0,-q*w)**1.5*on
+   return ankles[i].copy(P[i?16:10]).add(hold.set(q*.05*on-q*.07*air,.13*air,.09*air))
+  })
+  s.root[0]+=.085*w*on;s.root[1]-=(.035+.035*bounce)*on
+  turn(s,0,.05*k,-.22*w*k,-.1*w*k);turn(s,1,.04*k,.3*w*k,.13*w*k);turn(s,2,0,.22*w*k,.08*w*k)
+  turn(s,3,.05*bounce*k,-.1*w*k,-.06*w*k);turn(s,4,.06*bounce*k,-.12*w*k,-.1*w*k)
+  solve(s)
+  for(const i of [0,1]){const q=i?1:-1;limb(s,i?14:8,feet[i],[q*.25,0,1]);turn(s,i?16:10,.3*max(0,-q*w)*on,0,0)}
+  hands(s,q=>up&&q===(t%7>5.2?1:-1)
+   ?[q*(.26+.05*w),.5+.07*bounce,.12]
+   :[q*.2+.15*w,-.04+.08*max(0,q*w)+.04*bounce,.3-.05*q*w],q=>[q*.6,-1,-.4],k)
+  s.feet=(w<.12?1:0)|(w>-.12?2:0)
+  if(on<.5)s.feet=3
+ }
+}
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
  is in metres on the pitch and `size` the scale of the body.
  Returns the pose; its root is relative to the player. */
-export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false,rub=0,thrown,calm=false,meets=0}={}){
+export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=null,other=null,otherWeight=0,still=false,watch=false,rub=0,thrown,calm=false,meets=0,joy=null,ready=null}={}){
  const o=v.acting??=fresh(),jump=hypot(p.x-o.x,p.z-o.z)>1.6||dt>.25||o.who!==p.id
  o.who=p.id
  const s=o.out,ang=p.ang,c=cos(ang),n=sin(ang)
@@ -336,7 +368,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(signal>.01)setArm(s,1,[1.35+.1*sin(wave),-.45,-1.44+.15*sin(wave),-.12],signal)
  // On the ball without moving: a sole on top of it, eyes on the game.
  const gx=((ball.x-p.x)*c-(ball.z-p.z)*n)/size[0],gz=((ball.x-p.x)*n+(ball.z-p.z)*c)/size[2]
- o.held=hasBall&&p.slot&&rest>.9&&!p.act&&gz>.2&&hypot(gx,gz)<.68&&ball.y<.3?(o.held||0)+dt:0
+ o.held=hasBall&&!joy&&!v.dead&&p.slot&&rest>.9&&!p.act&&gz>.2&&hypot(gx,gz)<.68&&ball.y<.3?(o.held||0)+dt:0
  o.sole=jump?0:clamp((o.sole||0)+(o.held>.45?dt/.3:-dt/.14))
  if(o.sole>0){
   const q=o.soleOf=o.sole<=dt/.3+1e-6||!o.soleOf?(gx>=0?1:-1):o.soleOf,k=ease(o.sole),i=q<0?8:14
@@ -379,6 +411,23 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    }
   }
  }
+ // Waiting to take a free kick or a corner.
+ o.calm=jump?0:mix(o.calm||0,ready?.h&&!w?1:0,1-exp(-dt*7))
+ if(ready?.h)o.pose=ready
+ if(o.calm>.01&&!w){
+  if(o.pose.h==='hips')feelings(s,{t:0,h:1},o.calm,clock)
+  else{
+   // One arm up: here it comes.
+   const up=o.calm*ease((o.pose.t-.15)/.35)
+   hands(s,q=>[q*.24,.62,.02],q=>[q,-.2,.2],up,2,[1])
+  }
+ }
+ if(joy&&!w){
+  const k=ease(joy.t/.3)
+  rejoice(s,joy.style,joy.t,k,k*clamp(1.3-speed/1.6))
+ }
+ // Who pumps a fist has it closed. See fist.js.
+ s.fist=joy?.style===1&&joy.t>.12||w>.4&&o.act.k===REGRET&&o.act.h===4
  // Reach for the ball with the tackling foot.
  const [bx,bz]=[ball.x-p.x,ball.z-p.z],lx=(bx*c-bz*n)/size[0],lz=(bx*n+bz*c)/size[2]
  solve(s)
@@ -392,7 +441,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   }
  }
  // Eyes on the ball. Not while rolling over the grass.
- const gaze=p.preview?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:o.act?.k===REGRET?.12:.25)
+ const gaze=p.preview||joy?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:o.act?.k===REGRET?.12:.25)
  if(gaze>.02){
   const aware=ease((o.sole||0))*(hasBall?1:0),own=p.grip||thrown!==undefined&&thrown<1,yaw=own?0:aware>.5?.75*sin(clock*1.15+id):clamp(atan2(lx,lz),-1.15,1.15)*(abs(atan2(lx,lz))>2.5?0:1),far=hypot(lx,lz),pitch=own||aware>.5?.08:clamp(atan2(1.6-ball.y,max(1.6,far)),-.5,.6)
   o.look=jump?yaw:mix(o.look??yaw,yaw,1-exp(-dt*7));o.nod=jump?pitch:mix(o.nod??pitch,pitch,1-exp(-dt*7))

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
 import {SharedMatch,sides} from '../src/multiplayer.js'
-import {gait,jog,sprint,meet,ease,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser,reaction} from '../src/feel.js'
+import {gait,jog,sprint,meet,ease,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser,reaction,beaten} from '../src/feel.js'
 import {Coach,lessons,keyName} from '../src/coach.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
 const solo=(skill=1)=>new Match(squad,{seconds:900,skill,fouls:0},()=>{})
@@ -186,3 +186,14 @@ console.log('Verified that a restart online never waits for ever.')
  assert(reaction(m,t,m.teams[1][5])<1);assert.equal(reaction(m,{...t,age:.3},m.teams[1][5]),1);assert.equal(reaction(m,t,m.teams[0][5]),1)
 }
 console.log('Verified that a pass under pressure leaves the boot.')
+{
+ // A chip that is over the goalkeeper goes in, one in front is still caught.
+ for(const [past,scored] of [[1.4,1],[-.5,0]]){
+  const m=solo();stage(m);const a=m.teams[0][8],k=m.teams[1][0],d=m.dir(0)
+  k.x=47*d;k.z=0;a.x=30*d;a.z=0;m.owner=null;m.last=a;m.travel={kind:'shot',p:a,age:.9}
+  Object.assign(m.b,{x:k.x+past*d,z:0,y:1.6,vx:9*d,vz:0,vy:-1});assert.equal(beaten(m,m.travel,k),!!scored)
+  for(let n=0;n<120&&!m.owner&&!m.delay;n++)m.ball(dt)
+  assert.equal(m.stats[0].goals,scored);assert.equal(m.owner===k,!scored)
+ }
+}
+console.log('Verified that a ball past the goalkeeper is not caught.')

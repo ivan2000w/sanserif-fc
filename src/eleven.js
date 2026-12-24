@@ -11,7 +11,8 @@ import {heads,readDetails} from './head.js'
 import {react,around,embrace} from './group.js'
 import {KNEES} from './acts.js'
 import {pose,animate} from './motion.js'
-import {perform,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
+import {runUp} from './deadball.js'
+import {perform,rejoices,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
 import {printKit} from './kit.js'
 import {rivals} from './cup.js'
 import {taleHead} from './taleHeads.js'
@@ -64,11 +65,11 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    if(Math.hypot(x-ball.vx*t,z-ball.vz*t)<1.1&&y<1.2){meeting=p;meetIn=t}
   }
  }
- function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera,scored){
+ function draw(p,i,show,dt,ball,owner,age,style,afterGoal,track,camera,scored,dead){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
   if(!show)return
-  const player=track||(afterGoal&&scored?react(p,afterGoal,scored):p)
+  const player=track||(afterGoal&&scored?react(p,afterGoal,scored):runUp(v,p,dead,dt))
   const {ang,x,z,side,id:k,no,tale}=player
   const look=tale||looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:0x142442
@@ -77,7 +78,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const wide=!!camera&&Math.hypot(camera.x-x,camera.y-1.6,camera.z-z)>(v.wide?12:15)
   const build=.96+(width-1)*.8
   if(v.key!==identity||v.wide!==wide){
-   v.wide=wide;v.detail(wide)
+   v.wide=wide
    if(v.head)bones[4].remove(v.head)
    v.head=tale?taleHead(tale,wide):newHead(look,wide);bones[4].add(v.head)
    v.head.position.set(0,.086,.005)
@@ -111,16 +112,19 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
     player.vx=track.airSpeed*Math.sin(ang);player.vz=track.airSpeed*Math.cos(ang);player.phase=track.airPhase
    }
   }
+  const joy=age>=0&&rejoices(style)?{style,t:age}:null
+  if(joy)planned=0
   const wings=age>=0&&!planned&&style===0&&m.arm
   if(track){embrace(m,track,afterGoal);planned=Math.max(planned,track.join||0)}
-  if(p.preview&&!m.gait&&!player.act)planned=1
+  if(p.preview&&!m.gait&&!player.act&&!joy)planned=1
   const thrown=player.throwPhase
   // Celebrations and hugs are drawn by motion.js. All the rest
   // comes from acting.js, and the two are blended where they meet.
   if(planned){animate(bones,m);readBones(bones,posed,m.hip,m.shift||0)}
-  const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,other:posed,otherWeight:planned,
+  const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,joy,ready:track||afterGoal?null:v.ready,other:posed,otherWeight:planned,
    watch:!p.slot&&!owner&&Math.hypot(ball.x-x,ball.z-z)<3,still:!!track,thrown,meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
+  if(v.fist!==s.fist||v.wide!==v.drawn){v.fist=s.fist;v.drawn=v.wide;v.detail(v.wide,v.fist)}
   const c=Math.cos(ang),n=Math.sin(ang),rx=s.root[0]*v.size[0],rz=s.root[2]*v.size[2]
   const px=x+rx*c+rz*n,pz=z-rx*n+rz*c
   body.position.set(px,s.root[1]*ht+(p.act?0:p.lift||0)+(m.jump||0),pz)
@@ -132,7 +136,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   }
   v.shadow.position.set(px,.012,pz)
  }
- return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null)=>{
+ return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null,dead=null)=>{
   colours=rival;held=null
   clock+=Math.min(dt,.1)
   contact(team,owner)
@@ -141,7 +145,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
    const visible=center?track||Math.hypot(p.x-center.x,p.z-center.z)>3.8:!shootout||p===shootout.kicker||p===shootout.keeper
-   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track,camera,scored)
+   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track,camera,scored,dead)
   })
   return held
  }
