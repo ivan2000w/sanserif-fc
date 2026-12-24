@@ -82,7 +82,7 @@ export class Film{
  // Draws one picture. Returns false once the scene is over.
  step(m,dt,aspect,draw){
   if(!this.list)return false
-  const shot=shots[this.name],length=shot?shot.time:this.kind==='won'?5.2:this.kind==='half'?3.4:4.2
+  const shot=shots[this.name],length=shot?shot.time:this.kind==='won'?4.75:this.kind==='half'?3.4:4.2
   if(this.clock>=length){
    if(++this.at>=this.list.length){this.clear();return false}
    this.stage(m);return this.step(m,0,aspect,draw)
@@ -110,7 +110,7 @@ export class Film{
     q.x=clamp(q.x+q.vx*dt,-52,52);q.z=clamp(q.z+q.vz*dt,-33.5,33.5);q.phase+=cadence(hypot(q.vx,q.vz))*dt
     tick(q,dt)
    }
-   if(this.kind==='won')view={active:this.hero,last:this.hero,restart:{type:'goal'},delay:goalDelay-soloLead-t}
+   if(this.kind==='won')view={active:this.hero,last:this.hero,restart:{type:'goal'},delay:goalDelay-soloLead-1-t}
    else{
     // One of ours in the foreground, the pitch emptying behind.
     const p=this.hero,q=this.cast[m.p.indexOf(p)],a=mix(-.7,.35,smooth(t/length)),r=wide(aspect)?6.4:5
