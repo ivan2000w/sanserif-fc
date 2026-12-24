@@ -3,6 +3,7 @@
 // defender can reach any more, on the line from the ball to the middle of the
 // goal, but not when a team-mate of his waits free for the square ball.
 import {ease,meet} from './feel.js'
+import {claims} from './aerial.js'
 const {hypot,abs,min,max,sign}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
 const far=(p,x,z)=>hypot(p.x-x,p.z-z)
@@ -44,8 +45,8 @@ export function sweeps(m,k){
 }
 // The place to go to this moment, or null for the usual spot on the line.
 export function comeOut(m,k){
- const ball=sweeps(m,k)
- if(ball)return {x:ball.x,z:ball.z,speed:6.9}
+ const cross=claims(m,k),ball=cross||sweeps(m,k)
+ if(ball)return {x:ball.x,z:ball.z,speed:cross?.speed||6.9}
  // Beginners meet goalkeepers who think twice.
  const late=k.side?ease(m)*.5:0
  const want=rush(m,k)

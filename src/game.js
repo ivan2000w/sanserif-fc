@@ -32,6 +32,7 @@ import {Contacts,contactSound,shaker} from './contact.js'
 import {best} from './report.js'
 import {COACH} from './bench.js'
 import {tales} from './tales.js'
+import {breathe,wind} from './wind.js'
 import {atmosphere} from './atmosphere.js'
 const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:0,zoom:1,weather:0,sound:1,voice:1,replay:1,shake:1,walk:1}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
@@ -893,7 +894,8 @@ function paint(dt){
   if(pos){el.style.transform='translate('+pos[0]+'px,'+pos[1]+'px) translate(-50%,-100%)';el.textContent='J'+(i+1);el.style.background=h.side?'#a12035':'#1b4567'}
  })
  }
- if(lastPlayer!==a.id||lastNo!==a.no||lastPos!==a.post){lastPlayer=a.id;lastNo=a.no;lastPos=a.post;updatePanel(a)}
+ if(lastPlayer!==a.id||lastNo!==a.no||lastPos!==a.post){lastPlayer=a.id;lastNo=a.no;lastPos=a.post;updatePanel(a);$('control').insertAdjacentHTML('beforeend','<i id="breath" title="Souffle"><i></i></i>')}
+ const air=Math.round(wind(a)*50)/50,lungs=$('breath');if(lungs.air!==air){lungs.air=air;lungs.firstChild.style.transform='scaleX('+air+')';lungs.classList.toggle('low',air<.35)}
  put('time',clockText(m));put('tally',m.stats[0].goals+' − '+m.stats[1].goals)
  if(m.pk){
  let d=m.pk,defending=d.turn%2===1
@@ -961,6 +963,7 @@ function tick(t){
  }
  if(online.playing){
   online.tick(t,dt,move(),sprinting(),pressing())
+  if(!online.host&&state==='game')for(const p of match.p)breathe(p,dt)
   // The match itself never waits for a replay online.
   if(replay.playing&&(state!=='game'||!replay.proof&&match.restart?.type!=='goal'||replay.proof&&!match.delay))replay.stop()
   if(state==='game'){

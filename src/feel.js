@@ -1,5 +1,6 @@
 // How the game reads what the player meant: a light push walks, a button
 // pressed a moment early still counts, and Change picks a useful defender.
+import {landing} from './aerial.js'
 const {hypot,min,max}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
 const far=(a,b)=>hypot(a.x-b.x,a.z-b.z)
@@ -107,7 +108,7 @@ export function meet(m,p,speed=8){
  return at
 }
 export function receive(m,p,speed,dt){
- const {x,z}=m.travel.land||meet(m,p,speed*.93)
+ const {x,z}=landing(m)||m.travel.land||meet(m,p,speed*.93)
  m.walk(p,x,z,speed,dt)
 }
 // How much the visitors hold back: 0 from Standard up, 1 on Détente, close

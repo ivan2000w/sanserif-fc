@@ -4,6 +4,7 @@ import {validMod} from './moves.js'
 import {skills,SHIELD,shieldStep,contain} from './skills.js'
 import {formations} from './formations.js'
 import {firstTime} from './rebound.js'
+import {jumpFor,landing} from './aerial.js'
 import {begin,packActs,readActs,validActs,SLIDE} from './acts.js'
 import {pace} from './character.js'
 import {gait,chaser,heading,queue,reliefs,receive as collect} from './feel.js'
@@ -97,7 +98,7 @@ export class SharedMatch extends Match{
    if(q&&a!==this.travel?.target){h.passed=a;h.p=q;h.manual=2}
   }else if((k==='KeyC'||k==='KeyV')&&queue(this,a,k,m,mod)){
    // Played first time as well.
-  }else if(!this.wait&&k==='KeyX'&&firstTime(this,a,m)){
+  }else if(!this.wait&&k==='KeyX'&&(jumpFor(this,a,m)|firstTime(this,a,m))){
    // The strike happens when the ball arrives.
   }else if(!this.wait&&p?.side!==h.side&&a.block<=0&&(k==='KeyX'||k==='KeyV')){
    let [x,z]=k==='KeyV'&&(m[0]||m[1])?m:[this.b.x-a.x,this.b.z-a.z],d=Math.hypot(x,z)||1
@@ -114,7 +115,7 @@ export class SharedMatch extends Match{
   if(t?.target===p&&(t.land||t.age<1.5&&dist(p,this.b)<14))collect(this,p,8.6,dt)
   else if(h.press===2&&this.owner===p)shieldStep(this,p,h.move,dt)
   else if(h.press===2&&this.owner&&this.owner.side!==p.side)contain(this,p,h.move,dt)
-  else if(h.press&&this.owner?.side!==p.side)this.walk(p,this.b.x,this.b.z,8.65,dt)
+  else if(h.press&&this.owner?.side!==p.side){const at=!this.owner&&this.last.side!==p.side&&landing(this)||this.b;this.walk(p,at.x,at.z,8.65,dt)}
   else this.move(p,...h.move,gait(h.move,h.run)*pace(this,p),dt)
  }
  // Nobody waits for ever for a friend who does not take a kick.
