@@ -75,3 +75,12 @@ setRest(at.map((p,i)=>({parent:parent[i],position:new T.Vector3(...p)})))
  assert(frames>1e6&&sudden/frames<2e-5)
 }
 console.log('Verified slides, kicks, falls, what guests see and smooth poses.')
+{
+ // The knee slide travels, stops short of the hoardings and ends in the huddle.
+ const {goalGroup}=await import('../src/group.js'),{KNEE_SLIDE,validStyle,goalDelay}=await import('../src/celebrations.js')
+ assert(validStyle(KNEE_SLIDE))
+ const m=solo(),hero=m.teams[0][9];Object.assign(hero,{x:38,z:4,ang:PI/2,vx:5,vz:0})
+ let x=hero.x
+ for(let t=0;t<goalDelay;t+=.05){const p=goalGroup(m.p,hero,t,KNEE_SLIDE).get(hero);assert(p.x>=x-.001&&p.x-x<.5&&p.x<52.4);x=p.x}
+ assert(x>40)
+}
