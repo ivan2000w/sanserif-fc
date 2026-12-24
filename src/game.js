@@ -105,7 +105,7 @@ function feelContacts(){
 function fx(type,msg,cue=type==='goal'?goalCue(match):0){
  online.effect(type,cue)
  if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'"><b>'+msg+'</b><em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'"><b>'+msg+'</b>';ttl=goal?(match.delay||goalDelay):1.65}
- stadium.effect(type)
+ stadium.effect(type,cue)
  if(type==='goal'||type==='post')shake(type)
  if(!opts.sound)return
  if(type==='goal')touchSound.net()

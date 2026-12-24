@@ -102,6 +102,29 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
    }catch{}
   }
  }
+ // The scorer's name, first name from the speaker, surname from the stand.
+ // Resolves when the last shout is over, or at once if something stops it.
+ let chanting=null
+ crowd.echo=async(name,times=3)=>{
+  chanting?.stop()
+  if(!name||!on()||!pack('foule')?.has(name))return
+  const mine=chanting={stop(){if(chanting===mine)chanting=null;if(mine.item)fade([mine.item],.2)}}
+  try{
+   // Two recordings of the stand take turns, so no shout repeats exactly.
+   const other=name.replace('nom','nomb'),buffers=[await clip('foule',name),await clip('foule',pack('foule').has(other)?other:name)]
+   for(let i=0;i<times&&chanting===mine&&on();i++){
+    const buffer=buffers[i%2]
+    const c=ctx(),source=c.createBufferSource(),out=c.createGain()
+    source.buffer=buffer;source.playbackRate.value=1+i*.015;out.gain.value=1.2+i*.15
+    source.connect(out);out.connect(crowdBus);mine.item={source,out}
+    // The tail of one shout runs under the next call.
+    const ended=new Promise(done=>{source.onended=()=>{out.disconnect();done()}})
+    source.start()
+    await Promise.race([ended,new Promise(done=>setTimeout(done,(buffer.duration-.45)*1000))])
+   }
+  }catch{}
+  if(chanting===mine)chanting=null
+ }
  function fade(list,time){
   const now=ctx()?.currentTime
   for(const {source,out} of list){
@@ -130,6 +153,7 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
     for(const [i,key] of keys.entries()){
      // Once the main news is out, play can take over again.
      if(i>1)mine.priority=Math.min(priority,2)
+     if(typeof key==='function'){duck(false);await key();if(speech!==mine)return;duck(true);continue}
      if(!voice.has(key))continue
      const buffer=await clip('voix',key)
      if(speech!==mine)return
@@ -169,13 +193,13 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
   },
   async begin(match,context){
    if(!setup())return
-   announcer.stop();silence();fade(playing,.1);live=true;mood=.3;level()
+   announcer.stop();silence();chanting?.stop();fade(playing,.1);live=true;mood=.3;level()
    const token=this.token={}
    this.prepare()
    await Promise.race([Promise.all([packs.foule,packs.voix]),new Promise(r=>setTimeout(r,2500))])
    if(this.token===token)announcer.begin(match,context)
   },
-  effect:kind=>announcer.effect(kind),
+  effect:(kind,code)=>announcer.effect(kind,code),
   replay:()=>announcer.replay(),
   tick(dt){
    if(!bus)return
@@ -187,7 +211,7 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
    if(!bus)return
    pulse=0
    if(ending){mood=.12;level();return}
-   live=false;level();silence();fade(playing,.2)
+   live=false;level();silence();chanting?.stop();fade(playing,.2)
   },
   leave(){this.token=null;announcer.stop();this.pause(false)},
   mute(){silence()},
