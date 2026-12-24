@@ -98,12 +98,16 @@ export const stroll=(gap,speed)=>min(speed,1.1+gap*1.15)
 
 // A duel often leaves the ball loose, a sliding tackle most of all.
 export function pokeLoose(m,p,o,slide){
- if(m.opts.loose===0||!p.slot||!o.slot||Math.random()>(slide?.5:.22))return false
- const a=Math.atan2(m.b.x-p.x,m.b.z-p.z)+(Math.random()-.5)*1.3,v=slide?8+Math.random()*4:4.5+Math.random()*3
+ if(m.opts.loose===0||!p.slot||!o.slot||Math.random()>(slide?.5:.3))return false
+ const a=Math.atan2(m.b.x-p.x,m.b.z-p.z)+(Math.random()-.5)*2.2,v=slide?8+Math.random()*4:4.5+Math.random()*3
  m.stats[p.side].steals++;m.mark(p,'steals')
  delete o.skill
  for(const q of m.p)delete q.challengeAt
- o.block=max(o.block,.55);m.owner=null;m.last=p;m.pressPlan=null;m.setup=null
+ m.touched(p,o);m.settle=null
+ o.block=max(o.block,o.down?1.2:.55);delete o.down
+ // The tackler has a leg out and needs a moment too.
+ p.block=max(p.block,.42)
+ m.owner=null;m.last=p;m.pressPlan=null;m.setup=null
  Object.assign(m.b,{vx:Math.sin(a)*v,vz:Math.cos(a)*v,vy:slide?1.4:.6})
  m.travel={kind:'loose',p,age:0,target:null,through:false,lead:null,land:null}
  m.fx('tackle')

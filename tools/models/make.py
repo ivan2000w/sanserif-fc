@@ -25,10 +25,34 @@ def drape():
         a=np.zeros_like(o);np.add.at(a,e[:,0],o[e[:,1]]);np.add.at(a,e[:,1],o[e[:,0]]);d=(a/deg-o)*.5*k;d[:,1]=0;o+=d
     C['shirt']=(o,f,w)
 drape()
-def tail(v,W):
+HEM=-.055;SH=45
+def spread(kind,n,mask=lambda v:np.ones(len(v))):
+    # Share the weights with the cloth around, so no edge has to bridge the gap
+    # between two bones on its own when a knee or an arm goes up.
+    v,f,w=C[kind];e=np.unique(np.sort(np.array([(q[i],q[(i+1)%len(q)]) for q in f for i in range(len(q))]),1),axis=0)
+    deg=np.bincount(e.ravel(),minlength=len(v))[:,None];k=mask(v)[:,None]*.5;w=w.copy()
+    for _ in range(n):
+        a=np.zeros_like(w);np.add.at(a,e[:,0],w[e[:,1]]);np.add.at(a,e[:,1],w[e[:,0]]);w+=(a/deg-w)*k
+    C[kind]=(v,f,w)
+spread('shorts',70,lambda v:np.clip((v[:,1]+.24)/.08,0,1))
+def tail():
     # The hem rides on the shorts, so both follow the thigh together.
-    k=np.clip((.09-v[:,1])/.12,0,1);k=k*k*(3-2*k)*(abs(v[:,0])<.24);i=np.nonzero(k>0)[0]
-    W=W.copy();S=HI['shorts'].at(np.c_[v[i,0],np.minimum(v[i,1],.03),v[i,2]])[1];W[i]=W[i]*(1-k[i,None])+S*k[i,None];return W
+    v,f,W=C['shirt'];k=np.clip((.09-v[:,1])/.12,0,1);k=k*k*(3-2*k)*(abs(v[:,0])<.24);i=np.nonzero(k>0)[0]
+    W=W.copy();S=Hi(*C['shorts']).at(np.c_[v[i,0],np.clip(v[i,1],HEM,.03),v[i,2]])[1];W[i]=W[i]*(1-k[i,None])+S*k[i,None];C['shirt']=(v,f,W)
+def press():
+    # Iron out the creases squeezed under the arms: they turn inside out when
+    # the arm goes up.
+    v,f,W=C['shirt'];e=np.unique(np.sort(np.array([(q[i],q[(i+1)%len(q)]) for q in f for i in range(len(q))]),1),axis=0)
+    deg=np.bincount(e.ravel(),minlength=len(v))[:,None];d=np.sqrt((abs(v[:,0])-.215)**2+(v[:,1]-.33)**2);k=np.clip((.15-d)/.07,0,1)[:,None]*.5;v=v.copy()
+    for i in range(60):
+        a=np.zeros_like(v);np.add.at(a,e[:,0],v[e[:,1]]);np.add.at(a,e[:,1],v[e[:,0]]);v+=(a/deg-v)*k*(1 if i%2 else -.9)
+    C['shirt']=(v,f,W)
+def ribs():
+    # Only the sleeve and the shoulder follow the arm. The side seam stays on
+    # the ribs, or raised arms would pull the whole shirt out like a cape.
+    v,f,W=C['shirt'];W=W.copy();k=np.clip((v[:,1]-.27)/.16,0,1);k=np.where(abs(v[:,0])<.195,k*k*(3-2*k),1)
+    for a in(5,6,7,11,12,13):W[:,2]+=W[:,a]*(1-k);W[:,a]*=k
+    C['shirt']=(v,f,W)
 def tris(f):
     o=[]
     for q in f:
@@ -39,6 +63,15 @@ def smoothn(v,t):
     for k in range(3):np.add.at(n,t[:,k],fn)
     return n/(np.linalg.norm(n,axis=1,keepdims=True)+1e-12)
 class Hi:
+    def beside(s,q,W):
+        # Sleeve and side seam touch at the armpit, so the nearest cloth can be
+        # the wrong one. Take the closest that moves with the same bones.
+        N=np.zeros((len(q),3))
+        for i,x in enumerate(q):
+            r=s.b.find_nearest(Vector(x))[3];L=s.b.find_nearest_range(Vector(x),r+.02)
+            k=min(L,key=lambda h:h[3]+.05*abs(s.w[s.t[h[2]]].mean(0)-W[i]).sum())
+            t=s.t[k[2]];A=s.v[t];u=np.linalg.lstsq(np.vstack([A.T,np.ones(3)]),np.append(k[0][:],1),rcond=None)[0];u=np.clip(u,0,1);N[i]=u@s.n[t]
+        return N/np.linalg.norm(N,axis=1,keepdims=True)
     def __init__(s,v,f,w):
         s.v,s.t,s.w=np.asarray(v,float),tris(f),w;s.n=smoothn(s.v,s.t);s.b=BVHTree.FromPolygons(s.v.tolist(),s.t.tolist())
     def at(s,q):
@@ -51,8 +84,11 @@ class Hi:
 def sub(group,keep=None):
     fs=[f for g,f in FACES if g==group and (keep is None or keep(p[f].mean(0)))];ids=np.unique(np.concatenate(fs));m={i:k for k,i in enumerate(ids)}
     return p[ids],[[m[i] for i in f] for f in fs],G[ids]
-def bm_of(v,f):
-    bm=bmesh.new();vs=[bm.verts.new(x) for x in v]
+def bm_of(v,f,w=None):
+    bm=bmesh.new();d=bm.verts.layers.deform.verify();vs=[bm.verts.new(x) for x in v]
+    if w is not None:
+        for x,r in zip(vs,w):
+            for b in np.nonzero(r>.002)[0]:x[d][int(b)]=float(r[b])
     for q in f:
         try:bm.faces.new([vs[i] for i in q])
         except ValueError:pass
@@ -64,7 +100,7 @@ def cut(bm,co,no,test=None,clear=True):
 def reduce(bm,n):
     me=bpy.data.meshes.new('x');bmesh.ops.triangulate(bm,faces=bm.faces);k=len(bm.faces);bm.to_mesh(me);bm.free()
     if k>n:
-        o=bpy.data.objects.new('x',me);bpy.context.scene.collection.objects.link(o);m=o.modifiers.new('d','DECIMATE');m.ratio=n/k
+        o=bpy.data.objects.new('x',me);[o.vertex_groups.new(name=str(b)) for b in range(17)];bpy.context.scene.collection.objects.link(o);m=o.modifiers.new('d','DECIMATE');m.ratio=n/k
         d=bpy.context.evaluated_depsgraph_get();me=bpy.data.meshes.new_from_object(o.evaluated_get(d));bpy.data.objects.remove(o)
     b=bmesh.new();b.from_mesh(me);return b
 def sock_shape():
@@ -85,6 +121,7 @@ def boot_shape():
     bm.verts.index_update()
     v=np.array([x.co[:] for x in bm.verts]);f=[[x.index for x in q.verts] for q in bm.faces]
     bm.free();return v,f,None
+press();tail();ribs();spread('shirt',SH)
 sv,sf,sw=sock_shape();bv,bf,_=boot_shape()
 def rigid(v):
     w=np.zeros((len(v),17));y=v[:,1];t=np.clip((y+.86)/.045,0,1);t=t*t*(3-2*t)*.55
@@ -138,8 +175,14 @@ def build(q,lod):
     out=[]
     def emit(bm,hi,slot,sheet=False):
         bmesh.ops.triangulate(bm,faces=bm.faces);bm.verts.index_update()
-        v=np.array([x.co[:] for x in bm.verts]);N,W=HI[hi].at(v)
-        if hi=='shirt':W=tail(v,W)
+        v=np.array([x.co[:] for x in bm.verts])
+        if hi in C and hi!='skin':
+            d=bm.verts.layers.deform.active;W=np.zeros((len(v),17))
+            for i,x in enumerate(bm.verts):
+                for b,k in x[d].items():W[i,b]=k
+            W/=W.sum(1,keepdims=True)
+            if hi=='shirt':N=HI[hi].beside(v,W)
+        else:N,W=HI[hi].at(v)
         if hi=='shorts':N=smoothn(v,np.array([[x.index for x in f.verts] for f in bm.faces]))
         groups={}
         for f in bm.faces:
@@ -157,8 +200,9 @@ def build(q,lod):
     lo=np.array(lo);zf=np.polyfit(ys,(lo[:,0]+lo[:,1])/2,1);zmid=lambda y:np.polyval(zf,y)
     build.prof=(ys,lo)
     collar(out,lod)
-    bm=reduce(bm_of(C['shirt'][0],C['shirt'][1]),q['shirt'])
+    bm=reduce(bm_of(*C['shirt']),q['shirt'])
     for s in(1,-1):cut(bm,shoulder(s)+along(s)*.203,along(s),lambda c:arm(c)>.1 and c.x*s>0 and c.y>.2,False)
+    cut(bm,(0,HEM,0),(0,-1,0),lambda c:abs(c.x)<.24)
     # A crisp edge where the sleeve meets the printed panel.
     for s in(1,-1):cut(bm,(s*.176,.43,0),(s*1,.16,0),lambda c:c.x*s>.1 and c.y>.27,False)
     cut(bm,(0,0,zf[1]),(0,-zf[0],1),lambda c:c.y<.5 and arm(c)<.09,False)
@@ -168,11 +212,15 @@ def build(q,lod):
         s=1 if c.x>0 else -1
         return 2 if c.y>.27 and (c-Vector((s*.176,.43,0))).dot(Vector((s,.16,0)))>0 else 0
     emit(bm,'shirt',sl)
-    bm=reduce(bm_of(*C['shorts'][:2]),q['shorts']);cut(bm,(0,-.035,0),(0,1,0));emit(bm,'shorts',lambda c,f:3)
+    bm=reduce(bm_of(*C['shorts']),q['shorts']);cut(bm,(0,.02,0),(0,1,0));emit(bm,'shorts',lambda c,f:3)
     # bare skin that can be seen
     sk=HI['skin']
     for keep,n,hi in((lambda c:arm(c)>.13 and arm(c)<.56 ,q['arm'],0),(lambda c:-.60<c[1]<-.20 and abs(c[0])<.25 and arm(c)<.1,q['knee'],0),(lambda c:abs(c[0])<.125 and .47<c[1]<.70,q['neck'],0)):
-        v,f,w=sub('body',lambda c:keep(c));bm=bm_of(v,f)
+        v,f,w=sub('body',lambda c:keep(c))
+        if n==q['arm']:      # not the ribs beside the armpit
+            f=[t for t in f if min(arm(v[i]) for i in t)>.12 and w[t][:,[5,6,7,11,12,13]].sum(1).min()>.8]
+        bm=bm_of(v,f)
+        bmesh.ops.delete(bm,geom=[x for x in bm.verts if not x.link_faces],context='VERTS')
         if n==q['neck']:cut(bm,(0,.672,0),(0,1,-.25))
         if n==q['knee']:cut(bm,(0,-.53,0),(0,-1,0));cut(bm,(0,-.235,0),(0,1,0))
         emit(reduce(bm,n),'skin',lambda c,f:9 if arm(c)>.565 and arm(c)>0 else 1)

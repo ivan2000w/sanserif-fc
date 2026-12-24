@@ -1,5 +1,6 @@
 import {startSkill} from './skills.js'
 import {tempo} from './feel.js'
+import {begin,TRIP} from './acts.js'
 // How each fairy-tale opponent plays. Only computer players of the visiting
 // side use this: when a friend controls that side everyone runs the same.
 // pace     running speed, 1 is a Sanserif player
@@ -42,9 +43,9 @@ export function pace(m,p){
  return t.hunt&&m.owner&&m.owner.side!==p.side&&dist(p,m.b)<14?t.hunt:t.pace
 }
 export function missed(m,p){
- if(trait(m,p).falls)p.fall=1.15
+ if(trait(m,p).falls){p.fall=1.15;begin(p,TRIP)}
 }
-// Stay on the ground, then get up. The lying pose is the goalkeeper's dive.
+// Stay on the ground, then get up. The body goes over in a roll.
 export function fallen(m,p,dt){
  const o=m.owner
  // Run past him at close range and he loses his balance.

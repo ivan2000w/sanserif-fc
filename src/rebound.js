@@ -1,4 +1,5 @@
 // Loose balls around goal: parries, the woodwork and first-time finishes.
+import {begin,doing,HEADER} from './acts.js'
 const range=(v,a,b)=>Math.max(a,Math.min(b,v))
 const post=3.66,bar=2.44,touch=.18
 
@@ -61,6 +62,7 @@ export function finish(m,p,height){
  // Start from the height of the contact and still arrive under the bar.
  const b=m.b,flight=Math.max(.1,(52.5-Math.abs(b.x))/Math.max(1,Math.abs(b.vx)))
  b.vy-=(height-b.y)/flight;b.y=height
+ if(header&&!doing(p,HEADER)){begin(p,HEADER);p.act.t=.3}
  // A header, or any finish with a marker close by, is much harder to place.
  const spread=(header?3.2:1.6)+(foe<1.8?3:0)
  b.vz+=(Math.random()-.5)*2*spread/flight

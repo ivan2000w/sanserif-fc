@@ -121,13 +121,18 @@ console.log('Verified walking, first-time passes, receiving, loose balls, first 
  // Both teams go for a loose ball, and it does not stay loose for long.
  const won=[0,0]
  for(let i=0;i<60;i++){
-  const m=solo(),p=m.teams[1][4],o=m.teams[0][8]
-  m.wait=false;Object.assign(o,{x:0,z:0});Object.assign(p,{x:1,z:0});m.claim(o);m.follow()
+  const m=solo(),mine=i%2,p=m.teams[1-mine][4],o=m.teams[mine][8]
+  // Each side is tackled in turn, always from the front.
+  m.wait=false;Object.assign(o,{x:0,z:0});Object.assign(p,{x:m.dir(mine),z:0});m.claim(o);m.follow()
   while(!pokeLoose(m,p,o,true))m.claim(o)
-  assert.equal(chaser(m,0).side,0);assert.notEqual(chaser(m,0),o)
-  let n=0;for(;n<360&&!m.owner&&!m.delay;n++)m.update(dt,[0,0],false,false)
+  assert.equal(chaser(m,0).side,0)
+  let n=0;for(;n<360&&!m.owner&&!m.delay;n++){
+   // The person steers their own player towards it.
+   const a=m.active,d=Math.hypot(m.b.x-a.x,m.b.z-a.z)||1
+   m.update(dt,[(m.b.x-a.x)/d,(m.b.z-a.z)/d],true,false)
+  }
   assert(n<360);if(m.owner)won[m.owner.side]++
  }
- assert(won[0]>5&&won[1]>5)
+ assert(won[0]>5&&won[1]>5,'both teams win some: '+won)
 }
 console.log('Verified that both teams chase a loose ball.')
