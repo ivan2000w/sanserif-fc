@@ -47,7 +47,7 @@ def rotto(a,b):
 def rotax(ax,t):
     ax=ax/np.linalg.norm(ax);K=np.array([[0,-ax[2],ax[1]],[ax[2],0,-ax[0]],[-ax[1],ax[0],0]])
     return np.eye(3)+np.sin(t)*K+(1-np.cos(t))*K@K
-def fit(v,J,ab=.61,radial=None,curl=.32):
+def fit(v,J,ab=.61,radial=None,curl=.42,close=.7):
     """Map every bone onto the game's joints. ab: how far the arms are held out."""
     M={};sr=radial or 1.
     def bone(n,H,T,r=sr,axial=None):
@@ -82,6 +82,10 @@ def fit(v,J,ab=.61,radial=None,curl=.32):
             # choose the sign that folds towards the body
             p0=B@(J[f+'_03_'+s][1]-J[f+'_01_'+s][0]);best=None
             sg=1 if (rotax(ax,.4)@p0)@A([-sx,0,0])>(rotax(ax,-.4)@p0)@A([-sx,0,0]) else -1
+            # close the fan of the fingers, as in a hand at rest
+            nrm=np.cross(ax,d);nrm/=np.linalg.norm(nrm);q=B@(J[f+'_03_'+s][1]-J[f+'_01_'+s][0]);r=B@(J['middle_03_'+s][1]-J['middle_01_'+s][0])
+            q=q-nrm*(q@nrm);r=r-nrm*(r@nrm);fan=np.arctan2(np.cross(q,r)@nrm,q@r)*close;b=Mprev[0]@J[f+'_01_'+s][0]+Mprev[1]
+            F=rotax(nrm,fan);Mprev=(F@Mprev[0],F@(Mprev[1]-b)+b)
             for j in('01','02','03'):
                 n=f'{f}_{j}_{s}'
                 piv=Mprev[0]@J[n][0]+Mprev[1];Q=rotax(ax,sg*curl*cc*(.6 if j=='01' else 1))@Mprev[0]
@@ -113,8 +117,8 @@ def game_weights(p):
 def body(ab=.61):
     # lean, trained footballer rather than a bodybuilder
     mix={'caucasian-male-young':1/3,'african-male-young':1/3,'asian-male-young':1/3,
-     'universal-male-young-averagemuscle-averageweight':.30,'universal-male-young-maxmuscle-averageweight':.38,
-     'universal-male-young-averagemuscle-minweight':.10,'universal-male-young-maxmuscle-minweight':.22}
+     'universal-male-young-averagemuscle-averageweight':.05,'universal-male-young-maxmuscle-averageweight':.55,
+     'universal-male-young-maxmuscle-minweight':.40}
     v,J=shape(mix);return fit(v,J,ab,radial=.43/np.linalg.norm(np.subtract(*J['thigh_l'])))
 if __name__=='__main__':
     v,J=shape({'caucasian-male-young':1,'universal-male-young-averagemuscle-averageweight':1})

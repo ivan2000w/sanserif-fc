@@ -1,129 +1,95 @@
 # Step 1: python cloth.py. Writes cloth.pkl.
-# Cut a shirt and shorts from the fitted-suit layer and let them settle on the body.
-import bpy,bmesh,numpy as np,pickle,sys
-from mathutils import Vector
-from mh import *
-p,M,J=body();G=game_weights(p);AB=.61
-bpy.ops.wm.read_factory_settings(use_empty=True)
-S=bpy.context.scene;S.gravity=(0,-9.81,0)
-def mesh(name,v,f,w=None):
-    me=bpy.data.meshes.new(name);me.from_pydata([tuple(x) for x in v],[],[list(x) for x in f]);o=bpy.data.objects.new(name,me);S.collection.objects.link(o)
-    if w is not None:
-        for b in range(17):
-            g=o.vertex_groups.new(name=str(b))
-            for i in np.nonzero(w[:,b]>.002)[0]:g.add([int(i)],float(w[i,b]),'REPLACE')
-    return o
-def part(group):
-    fs=[f for g,f in FACES if g==group];ids=np.unique(np.concatenate(fs));m={i:k for k,i in enumerate(ids)}
-    return p[ids],[[m[i] for i in f] for f in fs],G[ids]
-bv,bf,bw=part('body')
-# The cloth bridges the hollows of the seat and groin, so fill them on the collider.
-cv=bv.copy();E=np.unique(np.sort(np.array([(f[i],f[(i+1)%len(f)]) for f in bf for i in range(len(f))]),1),axis=0)
-R=np.nonzero((abs(bv[:,0])<.13)&(bv[:,1]>-.17)&(bv[:,1]<.22))[0];deg=np.bincount(E.ravel(),minlength=len(bv))
-fall=np.clip((.13-abs(bv[:,0]))/.05,0,1)*np.clip((.22-bv[:,1])/.08,0,1)*np.clip((bv[:,1]+.17)/.05,0,1)
-for _ in range(150):
-    a=np.zeros_like(cv);np.add.at(a,E[:,0],cv[E[:,1]]);np.add.at(a,E[:,1],cv[E[:,0]]);a/=deg[:,None];d=(a-cv)*fall[:,None]*.6;d[:,0]=0;d[:,1]*=.2
-    d[:,2]=np.where(bv[:,2]<0,np.minimum(d[:,2],.0002),d[:,2]);cv+=d
-skin=mesh('skin',cv,bf,bw)
-skin.modifiers.new('c','COLLISION');skin.collision.thickness_outer=.004;skin.collision.cloth_friction=8
-def cut(bm,co,no,test=None):
-    fs=[f for f in bm.faces if test is None or test(f.calc_center_median())]
-    es={e for f in fs for e in f.edges};vs={v for f in fs for v in f.verts}
-    bmesh.ops.bisect_plane(bm,geom=[*vs,*es,*fs],plane_co=co,plane_no=no,clear_outer=True)
-from scipy.spatial import ConvexHull
-def bridge(bm,ax,lo,hi,fade,sel):
-    # Pull every horizontal slice out to its convex outline, as cloth does over hollows.
-    V=[x for x in bm.verts if sel(x.co) and lo<x.co.y<hi];P=np.array([x.co[:] for x in V]);out=P.copy()
-    for i,(x,y,z) in enumerate(P):
-        m=abs(P[:,1]-y)<.016;Q=P[m][:,[0,2]]-ax
-        if len(Q)<8:continue
-        q=np.array([x,z])-ax;r=np.hypot(*q)
-        if r<1e-5:continue
-        d=q/r;h=ConvexHull(Q).equations;dn=h[:,:2]@d;R=(-h[:,2]/np.where(dn>1e-6,dn,np.nan));R=np.nanmin(np.where(R>0,R,np.nan))
-        k=np.clip((hi-y)/fade,0,1);out[i,[0,2]]=ax+d*(r+(max(R,r)-r)*k)
-    for x,c in zip(V,out):x.co=c
-def garment(kind):
-    v,f,w=part('helper-tights');o=mesh(kind,v,f,w);bm=bmesh.new();bm.from_mesh(o.data)
-    if kind=='shirt':
-        for s in(1,-1):
-            sh=Vector((s*.197,.481,0));d=Vector((s*np.sin(AB),-np.cos(AB),0))
-            cut(bm,sh+d*.222,d,lambda c:s*c.x>.17 and (c-sh).dot(d)>.08 and c.y>.0 and s*c.x>.16+.10*(.42-c.y))
-        cut(bm,(0,.606,0),(0,1,.80),lambda c:abs(c.x)<.12)
-        cut(bm,(0,-.045,0),(0,-1,0))
-        for k in range(3):
-            es=[e for e in bm.edges if e.is_boundary and all(x.co.y<-.044-.02*k+.004 for x in e.verts)]
-            r=bmesh.ops.extrude_edge_only(bm,edges=es)
-            for x in r['geom']:
-                if isinstance(x,bmesh.types.BMVert):x.co.y-=.02;
-    else:
-        bmesh.ops.delete(bm,geom=[f for f in bm.faces if abs(f.calc_center_median().x)>.27],context='FACES');cut(bm,(0,.045,0),(0,1,0));cut(bm,(0,-.315,.0),(0,-1,0))
-    loose=[x for x in bm.verts if not x.link_faces];bmesh.ops.delete(bm,geom=loose,context='VERTS')
-    bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
-    bmesh.ops.subdivide_edges(bm,edges=bm.edges,cuts=1,use_grid_fill=True,smooth=.0)
-    for _ in range(6):bmesh.ops.smooth_vert(bm,verts=[x for x in bm.verts if not x.is_boundary],factor=.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
-    if kind=='shirt':bridge(bm,np.array([0,.0]),-.2,.34,.14,lambda c:abs(c.x)<.21)
-    else:
-        bridge(bm,np.array([0,.0]),-.11,.06,.01,lambda c:True)
-        for s in(1,-1):bridge(bm,np.array([s*.105,.0]),-.33,-.10,.03,lambda c:c.x*s>0)
-    low=[x for x in bm.verts if not x.is_boundary and x.co.y<.24 and x.co.y>(-.2 if kind=='shirt' else -.06) and abs(x.co.x)<.19]
-    for _ in range(26):bmesh.ops.smooth_vert(bm,verts=low,factor=.5,use_axis_x=True,use_axis_y=False,use_axis_z=True)
-    bm.normal_update();rng=np.random.default_rng(3)
-    pins=o.vertex_groups.new(name='pin');dl=bm.verts.layers.deform.active;pin={}
-    ss=lambda a,b,x:float(np.clip((x-a)/(b-a),0,1))
-    for x in bm.verts:
-        c=x.co;n=x.normal.copy()
-        if kind=='shirt':
-            arm=(Vector((abs(c.x),c.y,0))-Vector((.197,.481,0))).dot(Vector((np.sin(AB),-np.cos(AB),0))) if abs(c.x)>.19 and c.y>.2 else 0
-            off=.009+.011*ss(.50,.36,c.y)+.010*ss(.0,.2,arm)+.007*ss(.15,-.05,c.y)
-            neck=ss(.075,.055,(c.x**2+(c.z+.01)**2)**.5-.02) if c.y>.50 else 0
-            pin[x]=max(neck,0.)
-            if pin[x]>0:off=.006
-        else:
-            t=ss(-.03,-.31,c.y);s=1 if c.x>0 else -1;th=np.arctan2(c.x-s*.105,c.z)*s
-            off=.007+.019*t+t*(.0042*np.sin(5*th+7*c.y+s*.6)+.0026*np.sin(9*th-16*c.y+s*1.7)+.0018*np.sin(3*th+31*c.y));pin[x]=0
-            n.y=0;n.normalize()
-        x.co=c+n*(off+rng.normal()*.0006)
-        if kind=='shorts' and c.y<-.10 and x.co.x*s<.006:x.co.x=s*.006
-        # neutral side of the thigh: keep the two legs of the shorts apart
-        x[dl][pins.index]=pin[x]
-    if kind=='shorts':
-        seat=[x for x in bm.verts if not x.is_boundary and abs(x.co.x)<.075 and -.20<x.co.y<-.03]
-        for _ in range(40):bmesh.ops.smooth_vert(bm,verts=seat,factor=.5,use_axis_x=True,use_axis_y=True,use_axis_z=True)
-    bm.to_mesh(o.data);bm.free();o.data.update();return o
-def settle(o,grow,frames,stiff,mass=.15,bend=.9):
-    bpy.context.view_layer.objects.active=o
-    m=o.modifiers.new('cloth','CLOTH');c=m.settings;c.quality=9;c.mass=mass;c.air_damping=2.
-    c.tension_stiffness=c.compression_stiffness=stiff;c.shear_stiffness=stiff*.35;c.bending_stiffness=bend
-    c.tension_damping=c.compression_damping=8
-    c.vertex_group_mass='pin';c.pin_stiffness=1;c.shrink_min=c.shrink_max=-grow
-    q=m.collision_settings;q.collision_quality=4;q.distance_min=.004;q.use_self_collision=True;q.self_distance_min=.003
-    m.point_cache.frame_end=frames
-    for f in range(1,frames+1):S.frame_set(f)
-    d=bpy.context.evaluated_depsgraph_get();e=o.evaluated_get(d);me=bpy.data.meshes.new_from_object(e)
-    o.modifiers.clear();o.data=me
-    bm=bmesh.new();bm.from_mesh(me)
-    # Hems are stitched: even them out along the edge.
-    for k in [.5,-.52]*6:
-        new={}
-        for x in bm.verts:
-            if x.is_boundary:
-                q=[e.other_vert(x).co for e in x.link_edges if e.is_boundary]
-                if len(q)==2:new[x]=x.co*(1-k)+(q[0]+q[1])*.5*k
-        for x,c in new.items():x.co=c
-    bm.to_mesh(me);bm.free()
-    o.modifiers.new('s','SUBSURF').levels=1
-    d=bpy.context.evaluated_depsgraph_get();o.data=bpy.data.meshes.new_from_object(o.evaluated_get(d));o.modifiers.clear()
-    return o
-def dump(o):
-    me=o.data;v=np.array([x.co[:] for x in me.vertices]);w=np.zeros((len(v),17));names={g.index:g.name for g in o.vertex_groups}
-    for i,x in enumerate(me.vertices):
-        for g in x.groups:
-            n=names[g.group]
-            if n!='pin':w[i,int(n)]=g.weight
-    return v,[list(q.vertices) for q in me.polygons],w/np.maximum(w.sum(1,keepdims=True),1e-6)
-import time;t=time.time()
-S.frame_end=80
-S.gravity=(0,-3,0);sh=garment('shorts');settle(sh,.0,1,25,bend=1.6);S.gravity=(0,-9.81,0);print('shorts',time.time()-t,flush=True)
-sh.modifiers.new('c','COLLISION');sh.collision.thickness_outer=.003;S.frame_set(1)
-st=garment('shirt');settle(st,.03,45,12,bend=.7);print('shirt',time.time()-t,flush=True)
-pickle.dump({'shirt':dump(st),'shorts':dump(sh),'skin':(bv,bf,bw)},open('cloth.pkl','wb'))
+# Shirt and shorts are drawn as smooth solids round the body, with the arms at
+# the angle they are mostly seen at, and turned into fine meshes. Every curve is
+# chosen here, so nothing depends on how a simulated cloth happens to fall.
+import numpy as np,pickle
+from skimage.measure import marching_cubes
+AB=.35                                   # arms held out by this much, radians
+SHOULDER=np.array([.197,.481,0.]);ALONG=np.array([np.sin(AB),-np.cos(AB),0]);OUT=np.array([np.cos(AB),np.sin(AB),0])
+ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
+def smin(a,b,k):h=np.clip(.5+.5*(b-a)/k,0,1);return b*(1-h)+a*h-k*h*(1-h)
+smax=lambda a,b,k:-smin(-a,-b,k)
+from scipy.interpolate import PchipInterpolator as Curve
+# Shirt outline by height: half width, front, back.
+Y=[-.12,-.05,.02,.10,.18,.26,.34,.40,.46,.55]
+SIDE=Curve(Y,[.203,.197,.185,.173,.169,.174,.182,.183,.176,.166])
+FRONT=Curve(Y,[.137,.135,.131,.128,.130,.137,.143,.141,.132,.118])
+BACK=Curve(Y,[-.126,-.121,-.106,-.090,-.083,-.088,-.096,-.098,-.093,-.080])
+MID=.022
+def oval(x,z,a,f,b,n=2.35):
+    # Rounded-box section; distance is close to true near the surface.
+    h=np.where(z>0,f,b);r=np.hypot(x,z)+1e-9;q=(np.abs(x/a)**n+np.abs(z/h)**n)**(1/n)+1e-9
+    return r*(1-1/q)
+def grid(lo,hi,h):
+    ax=[np.arange(l,u+h,h) for l,u in zip(lo,hi)];return ax,np.meshgrid(*ax,indexing='ij')
+def surface(field,lo,h):
+    v,f,_,_=marching_cubes(field.astype(np.float32),0.);v=v*h+np.array(lo);return v,f
+def clip(v,f,s):
+    # Keep s<0 and cut the triangles exactly on the line.
+    v=list(map(tuple,v));s=list(s);cut={};out=[]
+    def mid(a,b):
+        k=(min(a,b),max(a,b))
+        if k not in cut:
+            t=s[a]/(s[a]-s[b]);cut[k]=len(v);v.append(tuple(np.array(v[a])*(1-t)+np.array(v[b])*t));s.append(0.)
+        return cut[k]
+    for t in f:
+        i=[s[k]<0 for k in t]
+        if all(i):out.append(tuple(t));continue
+        if not any(i):continue
+        p=[]
+        for a,b in((0,1),(1,2),(2,0)):
+            if i[a]:p.append(t[a])
+            if i[a]!=i[b]:p.append(mid(t[a],t[b]))
+        out+=[(p[0],p[k],p[k+1]) for k in range(1,len(p)-1)]
+    v=np.array(v);ids,inv=np.unique(np.array(out),return_inverse=True);return v[ids],inv.reshape(-1,3)
+def shirt():
+    h=.004;lo=(-.40,-.14,-.2);ax,(x,y,z)=grid(lo,(.40,.64,.22),h);X=np.abs(x);yy=np.clip(y,Y[0],Y[-1])
+    a,f,b=SIDE(yy),FRONT(yy),BACK(yy);wall=oval(X,z-MID,a,f-MID,b-MID)
+    # Shoulder line from the collar down to the point of the shoulder.
+    ridge=.592-.25*np.clip(X-.05,0,None)-1.6*np.clip(X-.17,0,None)**2;d=z-.004
+    top=(y-ridge+2.3*d*d)*.95
+    torso=smax(wall,top,.075)
+    q=[X-SHOULDER[0],y-SHOULDER[1],z];t=q[0]*ALONG[0]+q[1]*ALONG[1];o=q[0]*OUT[0]+q[1]*OUT[1]
+    tt=np.clip(t,0,.26);r=np.interp(tt,[0,.05,.12,.22,.26],[.051,.0535,.0555,.059,.060]);c=np.clip(-t,0,None)
+    k=np.interp(tt,[0,.22],[.98,1.1]);sleeve=np.sqrt((o+.002)**2+((z-.002)/k)**2+c*c)-r
+    # Folds: pulled out of the armpit, and loose cloth above the hem. The
+    # chest and the back, where the print is, stay smooth.
+    px,py=X-.178,y-.365;D=np.hypot(px,py);A=np.arctan2(py,-px);side=np.sign(z-MID);s=np.sign(x)
+    e=.0034*np.exp(-((D-.045)/.05)**2)*np.cos(A*7+side*.8+s*.5)*ss(.02,.05,np.abs(z-MID))
+    w=ss(.16,-.02,y)*ss(.07,.15,X);th=np.arctan2(x,z-MID)
+    e+=w*(.0032*np.sin(7*th+9*y+.7*s)+.0010*np.sin(12*th-15*y+1.3))
+    u=ss(.05,.14,t)*ss(-.02,.02,o+.05);ph=np.arctan2(z,o)
+    e+=u*.0022*np.sin(3*ph+42*t+s)*(t>0)
+    body=smin(torso,sleeve,.042+.045*ss(.42,.52,y))+e
+    v,f=surface(body,lo,h)
+    X=np.abs(v[:,0]);t=(X-SHOULDER[0])*ALONG[0]+(v[:,1]-SHOULDER[1])*ALONG[1]
+    v,f=clip(v,f,np.where((X>.17)&((v[:,1]>.1)|(X>.225)),t-.224,-1.))
+    X=np.abs(v[:,0]);v,f=clip(v,f,-.0775-v[:,1]-.004*np.cos(v[:,0]*9))
+    # Round neck, close behind and at the sides, a little lower in front.
+    zc,rb,rf=.012,.066,.088;q=np.sqrt((v[:,0]/.0735)**2+((v[:,2]-zc)/np.where(v[:,2]>zc,rf,rb))**2)
+    v,f=clip(v,f,np.where(v[:,1]>.40,(1-q)*.07,-1.))
+    return v,f
+def shirt_weights(v):
+    x,y,z=v.T;X=abs(x);a=ss(.03,.19,y);b=ss(.2,.4,y);W=np.zeros((len(v),17));W[:,0]=1-a;W[:,1]=a*(1-b);W[:,2]=a*b
+    c=(X-.186)*.965+(y-.375)*.26;k=ss(-.045,.062,c)*ss(.20,.33,y+.9*np.clip(X-.2,0,None));t=(X-SHOULDER[0])*ALONG[0]+(y-SHOULDER[1])*ALONG[1];o=np.hypot((X-SHOULDER[0])*OUT[0]+(y-SHOULDER[1])*OUT[1],z)
+    # The whole tube of the sleeve goes with the arm, its underside too.
+    k=np.maximum(k,ss(.075,.135,t)*ss(.115,.085,o)*(X>.2));W*=(1-k)[:,None]
+    W[x<0,5]=k[x<0];W[x>0,11]=k[x>0];return W
+def shorts():
+    h=.004;lo=(-.24,-.38,-.17);ax,(x,y,z)=grid(lo,(.24,.1,.19),h);X=np.abs(x)
+    a=np.interp(y,[-.16,-.06,.03,.08],[.178,.172,.160,.156]);f=np.interp(y,[-.16,-.05,.05],[.100,.114,.112]);b=np.interp(y,[-.16,-.05,.05],[-.080,-.104,-.088])
+    pelvis=smax(oval(X,z-.01,a,f-.01,b-.01),-.235-y,.05)
+    g=np.interp(y,[-.36,-.1],[1,0]);cx=.0995;cz=np.interp(y,[-.36,-.1],[.012,.012]);rx=.080+.0125*g;rz=.094+.002*g
+    leg=smax(oval(X-cx,z-cz,rx,rz,-rz,2.1),y+.02,.05)
+    th=np.arctan2(X-cx,z-cz);s=np.sign(x)
+    e=ss(-.10,-.33,y)*(.0042*np.sin(4*th+6*y+s*.6)+.0022*np.sin(7*th-9*y+s*1.7))
+    e+=ss(.09,.02,X)*ss(-.02,-.09,y)*ss(-.2,-.12,y)*.0022*np.sin(70*(y+X*.9))
+    # The two legs never touch below the seat.
+    v,f=surface(smax(smin(pelvis,leg,.035)+e,.0065-X-np.clip(y+.262,0,None)*4,.006),lo,h)
+    v,f=clip(v,f,-.338-v[:,1]);return clip(v,f,v[:,1]-.045)
+def shorts_weights(v):
+    x,y,z=v.T;k=ss(-.02,-.15,y);w=np.interp(y,[-.27,-.10],[.012,.07]);r=ss(-w,w,x);W=np.zeros((len(v),17));W[:,0]=1-k;W[:,8]=k*(1-r);W[:,14]=k*r;return W
+if __name__=='__main__':
+    C={}
+    for n,(v,f),w in(('shirt',shirt(),shirt_weights),('shorts',shorts(),shorts_weights)):C[n]=(v,[list(map(int,t)) for t in f],w(v));print(n,len(v),len(f),v.min(0),v.max(0))
+    pickle.dump(C,open('cloth.pkl','wb'))
