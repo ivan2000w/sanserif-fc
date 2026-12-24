@@ -12,7 +12,7 @@ import {variant,strike,crossTarget} from './moves.js'
 import {startSkill,startFeint,endSkill,skillStep,skillBall,shieldStep,contain,protectedFrom} from './skills.js'
 import {cadence} from './motion.js'
 import {setCorner,holdCorner,cornerTarget} from './corner.js'
-import {rebound,parry,firstTime,finish} from './rebound.js'
+import {rebound,parry,tip,firstTime,finish} from './rebound.js'
 import {takeOn,carried,age,sharp} from './touch.js'
 import {shoulders,letGo} from './shoulder.js'
 import {breathe,spent,rest} from './wind.js'
@@ -439,6 +439,7 @@ export class Match{
  if(b.y<.205)bounce(b)
  if(rebound(this,x0,z0))return
  astray(this)
+ if(tip(this)){this.outOfPlay(x0,z0);return}
  const high=duel(this)
  if(high===true)return
  if(high?.slot===0){this.mark(high,'saves');this.claim(high);this.follow();this.fx('save','Le gardien sort et capte !');return}
