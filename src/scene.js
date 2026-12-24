@@ -1,5 +1,5 @@
 import {goalGroup,smooth} from './group.js'
-import {goalDelay,soloLead} from './celebrations.js'
+import {goalDelay,soloLead,styleFor} from './celebrations.js'
 import {stadium} from './arena.js'
 import {buildTeam,rig,farRig,newHead,neckline,boots} from './eleven.js'
 import {deadBall} from './deadball.js'
@@ -97,7 +97,7 @@ export function view(root,people,roster){
  const scorer=goal&&(!m.last.side||m.last.cheers)&&m.attackingSide(b.x)===m.last.side?m.last:null
  const time=goal?(scorer?goalDelay:3.25)-m.delay:0,elapsed=time-soloLead
  const hero=elapsed>=0?scorer:null
- const group=scorer?goalGroup(people,scorer,time,m.celebrations[scorer.id]):null
+ const style=scorer?styleFor(m,scorer):null,group=scorer?goalGroup(people,scorer,time,style):null
  let pulse=pk?pk.net||0:m.closing?0:time
  let contact=Math.min(1,pulse*9),wobble=pulse?Math.sin((pulse-.06)*14)*Math.exp(-pulse*3.2):0
  if(pulse||netActive)for(let [side,v] of nets){
@@ -115,7 +115,13 @@ export function view(root,people,roster){
  if(m.throwAim){target.visible=true;target.position.set(m.throwAim.x,.025,m.throwAim.z);target.scale.setScalar(1)}
  let mix=dt>1||still||render.celebration||render.replayed||render.free!==!!m.free||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
  let q=zoom*clamp(1.67/cam.aspect,1,1.55),narrow=cam.aspect<1
- if(hero){
+ const view=hero&&group.get(hero).view
+ if(view){
+  // The bigger celebrations bring their own view of the whole scene.
+  const r=view.r*Math.max(1,1.35/cam.aspect)
+  cx=view.x;cz=view.z;cam.fov=narrow?40:34
+  cam.position.set(cx+r*Math.sin(view.ang),view.y,cz+r*Math.cos(view.ang));cam.lookAt(cx,view.look,cz)
+ }else if(hero){
   const lead=group.get(hero)
   const wide=smooth((elapsed-.92)/1.42),finish=smooth((elapsed-3.16)/2.38)
   const theta=hero.ang-.55+.91*smooth(elapsed/3.6)-.51*finish
@@ -155,7 +161,7 @@ export function view(root,people,roster){
  if(narrow){cam.position.set(cx*.8,28*k,cz*.9+34*k);cam.lookAt(cx,.8,cz+3.4)}
  else{cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-1.25)}}
  }
- const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last}:null,goal||m.shot?null:deadBall(m))
+ const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last}:null,goal||m.shot?null:deadBall(m),style)
  if(held){orb.position.set(held.x,held.y,held.z);shadow.position.set(held.x,.019,held.z)}
  cam.updateProjectionMatrix();cam.updateMatrixWorld()
  bench(people,m,b,dt,goal?time:-1,cam)

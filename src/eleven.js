@@ -12,6 +12,7 @@ import {looks} from './looks.js'
 import {heads,readDistant} from './head.js'
 import {react,around,embrace} from './group.js'
 import {KNEES} from './acts.js'
+import {isParty,rolling,BOWLING,SELFIE} from './parties.js'
 import {pose,animate} from './motion.js'
 import {runUp} from './deadball.js'
 import {perform,rejoices,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
@@ -117,7 +118,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
     player.vx=track.airSpeed*Math.sin(ang);player.vz=track.airSpeed*Math.cos(ang);player.phase=track.airPhase
    }
   }
-  const joy=age>=0&&rejoices(style)?{style,t:age}:null
+  const joy=track?.party||(age>=0&&rejoices(style)?{style,t:age}:null)
   if(joy)planned=0
   const wings=age>=0&&!planned&&style===0&&m.arm
   if(track){embrace(m,track,afterGoal);planned=Math.max(planned,track.join||0)}
@@ -139,9 +140,18 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    const [w,h,d]=v.size;palms(s,hands)
    held={x:x+hands.x*w*c+hands.z*d*n,y:hands.y*h,z:z-hands.x*w*n+hands.z*d*c}
   }
+  if(joy?.style===BOWLING&&!joy.role&&track){
+   // The ball: in the right hand, then on its way to the pins.
+   const z1=rolling(joy.t)
+   if(z1===null){const [w,h,d]=v.size,q=palms(s,hands,[7]);held={x:x+q.x*w*c+q.z*d*n,y:q.y*h,z:z-q.x*w*n+q.z*d*c}}
+   else held={x,y:.143,z:z+z1,roll:true}
+  }
+  const phone=joy?.style===SELFIE&&!joy.role&&joy.t>-.4
+  if(phone&&!v.phone){v.phone=new T.Mesh(new T.BoxGeometry(.076,.15,.01),new T.MeshStandardMaterial({color:0x11151d,roughness:.35}));bones[7].add(v.phone);v.phone.position.set(.02,-.12,.03)}
+  if(v.phone)v.phone.visible=!!phone
   v.shadow.position.set(px,.012,pz)
  }
- return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null,dead=null)=>{
+ return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null,dead=null,style=null)=>{
   colours=rival;held=null
   clock+=Math.min(dt,.1)
   contact(team,owner)
@@ -149,8 +159,8 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   if(scored&&!group)scored={...scored,spots:around(team,scored)}
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
-   const visible=center?track||Math.hypot(p.x-center.x,p.z-center.z)>3.8:!shootout||p===shootout.kicker||p===shootout.keeper
-   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,styles[p.id],afterGoal,track,camera,scored,dead)
+   const visible=center?track||Math.hypot(p.x-(center.view||center).x,p.z-(center.view||center).z)>(center.view?8:3.8):!shootout||p===shootout.kicker||p===shootout.keeper
+   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,p===hero?style??styles[p.id]:1,afterGoal,track,camera,scored,dead)
   })
   return held
  }

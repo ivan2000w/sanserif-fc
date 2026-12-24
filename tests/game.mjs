@@ -138,7 +138,7 @@ console.log('32 head meshes, foot placement, solo and guest shot/pass power and 
 
 import {celebrate,styles,validStyle,closeTime,choices} from '../src/celebrations.js'
 assert(choices.length===32&&choices.every(validStyle))
-assert.deepEqual([...styles.keys()],[0,1,3,5])
+assert.deepEqual([...styles.keys()],[0,1,3,5,6,7,8,9,10,11,12,13,14])
 for(const removed of [2,4])assert(!validStyle(removed))
 for(const style of styles.keys()){
  for(let i=0;i<130;i++){
@@ -189,8 +189,10 @@ for(const team of [0,1])for(const half of [1,2]){
 console.log('Celebration poses and both halves checked for direction, goalkeepers, goals, own goals, corners and goal kicks.')
 
 import {goalGroup,embrace} from '../src/group.js'
+import {isParty} from '../src/parties.js'
 import {goalDelay} from '../src/celebrations.js'
-for(const team of [0,1])for(const style of styles.keys()){
+// The bigger ones have their own places, see parties.mjs.
+for(const team of [0,1])for(const style of [...styles.keys()].filter(k=>!isParty(k))){
  const m=match(false,2),guest=match(false,2),players=m.teams[team],hero=players[10]
  const dir=m.dir(team)
  Object.assign(hero,{ang:dir*.83,x:dir*37,z:0,vx:.3,vz:.5})

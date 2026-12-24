@@ -2,6 +2,7 @@ import {cadence} from './motion.js'
 import {REGRET} from './acts.js'
 import {habit} from './pause.js'
 import {goalDelay,soloLead,KNEE_SLIDE,kneesAt} from './celebrations.js'
+import {party,isParty} from './parties.js'
 
 const {sin,cos,atan2,hypot,exp,PI}=Math
 const unit=x=>Math.min(1,Math.max(0,x))
@@ -65,6 +66,7 @@ function approach(d,t,speed){
 }
 
 export function goalGroup(people,hero,time,style){
+ if(isParty(style))return party(people,hero,time,style,coast)
  const t=Math.max(0,time-soloLead),angle=hero.ang,s=sin(angle),c=cos(angle)
  const lead=coast(hero,time),end=coast(hero,goalDelay)
  const knees=style===KNEE_SLIDE,flight=style===0?4.4:knees?3.4:0

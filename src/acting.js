@@ -7,6 +7,8 @@ import moves from './moves.sfc'
 import {cadence} from './motion.js'
 import {trick,brace} from './skills.js'
 import {grip} from './throwin.js'
+import {isParty} from './parties.js'
+import {stunt} from './stunts.js'
 import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,lasts} from './acts.js'
 
 const {sin,cos,PI,hypot,atan2,sqrt,min,max,abs,exp}=Math
@@ -257,7 +259,7 @@ function feelings(s,{t,h},k,clock){
 }
 // The scorer's own celebration, on legs that carry the weight. `t` counts from
 // the goal, k is the weight and `on` how much the legs may leave their stride.
-export const rejoices=style=>style===1||style===3
+export const rejoices=style=>style===1||style===3||isParty(style)
 function rejoice(s,style,t,k,on){
  if(style===1){
   // Two fists: reach up, then tear them down with knees and back, and roar.
@@ -287,6 +289,12 @@ function rejoice(s,style,t,k,on){
   if(on<.5)s.feet=3
  }
 }
+const spun=new T.Vector3(),spot=new T.Vector3()
+const lend={solve,limb,turn,hands,crouch,
+ // Look this way, whatever the neck and the back are doing.
+ face(s,yaw,pitch,roll,k){solve(s);const q=s.q.slice(16,20);store(s,4,G[4].setFromEuler(eu.set(pitch,yaw,roll,'YXZ')));qb.fromArray(s.q,16);qa.fromArray(q).slerp(qb,k).toArray(s.q,16)},
+ at:(x,y,z)=>spot.set(x,y,z),ankle:q=>P[q<0?10:16].toArray(),
+ spin(s,axis,angle){qb.setFromAxisAngle(spun.set(...axis),angle);qa.fromArray(s.q,0).premultiply(qb).toArray(s.q,0)}}
 /* Pose a player. `v` keeps what the drawing needs between two frames, `ball`
  is in metres on the pitch and `size` the scale of the body.
  Returns the pose; its root is relative to the player. */
@@ -422,12 +430,14 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    hands(s,q=>[q*.24,.62,.02],q=>[q,-.2,.2],up,2,[1])
   }
  }
- if(joy&&!w){
+ let closed=false
+ if(joy&&isParty(joy.style)&&!w)closed=stunt(lend,s,joy,clock)
+ else if(joy&&!w){
   const k=ease(joy.t/.3)
   rejoice(s,joy.style,joy.t,k,k*clamp(1.3-speed/1.6))
  }
  // Who pumps a fist has it closed. See fist.js.
- s.fist=joy?.style===1&&joy.t>.12||w>.4&&o.act.k===REGRET&&o.act.h===4
+ s.fist=closed||joy?.style===1&&joy.t>.12||w>.4&&o.act.k===REGRET&&o.act.h===4
  // Reach for the ball with the tackling foot.
  const [bx,bz]=[ball.x-p.x,ball.z-p.z],lx=(bx*c-bz*n)/size[0],lz=(bx*n+bz*c)/size[2]
  solve(s)
@@ -534,9 +544,9 @@ function plant(s,o,p,dt,size,c,n,jump){
 }
 // Middle of the two palms, for the ball in a goalkeeper's hands. Uses the
 // joints of the last solve(), so call it straight after perform().
-export function palms(s,out){
+export function palms(s,out,of=[7,13]){
  solve(s);out.set(0,0,0)
- for(const i of [7,13])out.addScaledVector(hold.set(0,-.085,.02).applyQuaternion(G[i]).add(P[i]),.5)
+ for(const i of of)out.addScaledVector(hold.set(0,-.085,.02).applyQuaternion(G[i]).add(P[i]),1/of.length)
  return out
 }
 export function readBones(bones,out,hip,shift){bones.forEach((b,i)=>b.quaternion.toArray(out.q,i*4));out.root[0]=shift;out.root[1]=hip;out.root[2]=0;out.feet=0;return out}
