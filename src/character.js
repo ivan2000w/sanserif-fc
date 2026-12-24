@@ -1,5 +1,4 @@
 import {startSkill} from './skills.js'
-import {tempo} from './feel.js'
 import {begin,TRIP} from './acts.js'
 import {gifted} from './gifts.js'
 // How each player plays: the fairy-tale opponents by the traits below, Sanserif
@@ -67,8 +66,8 @@ export function fallen(m,p,dt){
  return true
 }
 
-// A trick, a cross, a ball in behind or a shot. Returns true once it has
-// acted. Otherwise the player goes on with the usual pass.
+// A trick, a cross or a ball in behind. Returns true once it has acted.
+// Otherwise the player weighs up what to do (decide.js).
 export function express(m,p,dt){
  const t=trait(m,p),dir=m.dir(p.side),team=m.teams[p.side],foes=m.teams[1-p.side]
  const rim=52.5-p.x*dir,wide=Math.abs(p.z)
@@ -76,12 +75,8 @@ export function express(m,p,dt){
  for(const q of foes)if(q.slot&&!(q.block>.24)&&dist(q,p)<pressure){pressure=dist(q,p);enemy=q}
  // One look at each option per touch, so chances do not add up every frame.
  if(p.look?.owner!==m.touch)p.look={owner:m.touch,through:dares(m,t.through),cross:dares(m,t.cross),
-  chip:dares(m,t.chip),dribble:dares(m,t.dribble),shot:1.1+Math.random()*.5,power:.5+Math.random()*.25}
+  chip:dares(m,t.chip),dribble:dares(m,t.dribble)}
  const look=p.look,ahead=enemy&&(enemy.x-p.x)*dir>-.4
- if(m.time>.24&&rim<t.range&&wide<13){
-  // Take one more step towards goal when nobody is near.
-  if(rim<12||pressure<3.4||m.time>look.shot){m.shoot(p);return true}
- }
  if(look.cross&&m.time>.3&&rim<21&&wide>=11){
   let best=-Infinity,target
   for(const q of team){
@@ -116,14 +111,6 @@ export function express(m,p,dt){
   look.dribble=false
   // Across the defender for the winger, a turn or a step-over for the others.
   if(startSkill(m,p,t.trick==='stepover'?[0,0]:[0,side],t.trick==='roulette'))return true
- }
- // Carry the ball for longer than a team-mate would.
- const patience=(pressure<3.25?.5:pressure<6.3?.95:2.6)*t.hold*tempo(m,p)/(m.opts.skill||1)
- if(m.time<patience&&rim>2){
-  const near=pressure<6&&ahead,steer=near?(p.z>=enemy.z?5:-5):0
-  const line=t.cross>.6&&wide>9&&rim>14?p.z:p.z*.83
-  m.walk(p,p.x+dir*6,clamp(line+steer,-31,31),7.6+(counter?.7:0)+((m.opts.skill||1)-1)*3.3,dt)
-  return true
  }
  return false
 }
