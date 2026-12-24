@@ -5,7 +5,7 @@ import {skills,SHIELD,shieldStep,contain} from './skills.js'
 import {formations} from './formations.js'
 import {firstTime} from './rebound.js'
 import {begin,packActs,readActs,validActs,SLIDE} from './acts.js'
-import {gait,heading,queue,reliefs,receive as collect} from './feel.js'
+import {gait,chaser,heading,queue,reliefs,receive as collect} from './feel.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
@@ -121,8 +121,9 @@ export class SharedMatch extends Match{
   for(let side of [0,1]){
    let team=this.humans.filter(h=>h.side===side&&!h.away)
    for(let h of team)h.manual-=dt
-   if(team.length===1&&team[0].manual<=0&&this.owner&&this.owner.side!==side){
-    let h=team[0],q=this.candidates(h)[0]
+   const loose=chaser(this,side)
+   if(team.length===1&&team[0].manual<=0&&(loose||this.owner&&this.owner.side!==side)){
+    let h=team[0],q=loose||this.candidates(h)[0]
     if(q&&this.relieve(h.p,q,dt,side))h.p=q
    }
   }

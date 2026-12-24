@@ -86,6 +86,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   m.signal=afterGoal||p===owner?0:v.signal
   m.wave=clock*11+p.slot
   if(p.preview&&!m.gait)m.headTilt=k===13 ? -.155 : -.092
+  if(p.preview&&age<0)delete player.act
   if(age>=0){
    celebrate(m,style,age)
    planned=1
@@ -98,7 +99,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   }
   const wings=age>=0&&!planned&&style===0&&m.arm
   if(track){embrace(m,track,afterGoal);planned=Math.max(planned,track.join||0)}
-  if(p.preview&&!m.gait)planned=1
+  if(p.preview&&!m.gait&&!player.act)planned=1
   const throwing=player.throwPhase
   if(throwing!==undefined&&throwing<=1){
    Object.assign(m,{hip:.911,windup:0,kick:0,impact:0,shift:0,breath:0,lean:0,twist:0,bank:0,gaze:0,headTilt:-.06})
