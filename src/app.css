@@ -422,3 +422,11 @@ body.film #halves,body.replay #halves{display:none}
 .meter{height:6px;border-radius:3px;background:#ffffff22;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--g)}
 a.button{display:inline-block;background:#20314e;color:#fff;text-decoration:none;padding:14px 21px;border-radius:7px;font-size:15px;font-weight:bold}a.button.go{background:#f3d489;color:#13213c}
 @media(max-width:660px) and (orientation:portrait){.reel{grid-template-columns:1fr;justify-items:center;text-align:center;gap:12px}#reelView canvas,#reelView video{height:52vh}.reel .actions{justify-content:center}.meter{width:70vw}}
+
+/* Offside replay. */
+#notice.var{top:auto!important;bottom:9%}
+div.proof{display:inline-block;background:#071228e0;border-left:4px solid #ff3b30;border-radius:6px;padding:10px 20px 11px;text-align:left}
+.proof b{font:italic 900 22px/1 var(--face);color:#fff;text-transform:uppercase}.proof p{margin:7px 0 0;font-size:16px;color:#dbe6f7}
+.proof strong{color:#fff;font-size:19px}.proof i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px}.proof .att{background:#ff3b30}.proof .def{background:#36a3ff;margin-left:4px}
+@media(max-width:660px){.proof b{font-size:18px}.proof p{font-size:13px}.proof strong{font-size:15px}div.proof{padding:8px 13px 9px}}
+#receiver.ahead{background:#c3303f;color:#fff}

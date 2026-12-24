@@ -30,7 +30,7 @@ const DOWN=new T.Vector3(0,-1,0),UPPER=.315,FORE=.259
 const chest=new T.Matrix4(),aim=new T.Vector3(),pole=new T.Vector3(),elbow=new T.Vector3(),lower=new T.Quaternion()
 // Put a wrist at a point given from the pelvis, or from the chest so that it
 // moves with the shoulders. `out` is the way the elbow points.
-function reach(b,side,[x,y,z],out,onChest=false){
+export function reach(b,side,[x,y,z],out,onChest=false){
  const j=side<0?5:11
  aim.set(x,y,z)
  if(!onChest){

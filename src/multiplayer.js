@@ -158,9 +158,13 @@ export function packet(m){
  off:m.p.flatMap((p,i)=>p.off?[i]:[]),fk:m.free?[ix(m.free.p),+!!m.free.direct,+!!m.free.penalty]:undefined,
  calls:[1,2].map(k=>m.p.findIndex(q=>q.call===k)),
  a:m.humans.map(h=>ix(h.p)),o:ix(m.owner),last:ix(m.last),s:m.stats.flatMap(q=>stats.map(k=>round(q[k]))),
+ rf:m.verdict&&m.delay?[kinds.indexOf(m.verdict.kind),m.verdict.side,m.verdict.card]:undefined,
+ vr:m.verdict?.kind==='offside'&&m.delay?m.evidence:undefined,
  clock:[m.half,m.elapsed,+!!m.wait,m.delay,+!!m.interval,+!!m.over,+(m.restart?.type==='goal'),m.extra],
  land:m.travel?.land?[m.travel.land.x,m.travel.land.z]:[]}
 }
+// What the referee shows, for guests.
+const kinds=['goal','foul','penalty','offside','throw','corner','clear']
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)
 export function receive(m,data,seat){
  let {p,b,a,o,last,s,clock,land,calls=[-1,-1],sk=[],off=[],fk,ac=[],gk=-1}=data
@@ -185,6 +189,12 @@ export function receive(m,data,seat){
  }
  m.p.forEach((p,i)=>p.off=off.includes(i))
  m.free=fk?{p:m.p[fk[0]],direct:!!fk[1],penalty:!!fk[2],side:m.p[fk[0]].side,end:m.dir(m.p[fk[0]].side),x:b[0],z:b[2]}:null
+ const rf=vector(data.rf,3)&&kinds[data.rf[0]]?data.rf.join():''
+ if(rf&&rf!==m.verdictKey)m.verdict={kind:kinds[data.rf[0]],side:+!!data.rf[1],card:data.rf[2]}
+ m.verdictKey=rf
+ const vr=vector(data.vr,7)&&m.p[data.vr[0]]&&m.p[data.vr[1]]?data.vr:null,seen=vr?vr.join():''
+ if(vr&&seen!==m.proofKey)m.proof={p:m.p[vr[0]],from:m.p[vr[1]],by:m.p[vr[2]]||null,x:vr[3],z:vr[4],line:vr[5],mark:['player','ball','half'][vr[6]]||'half'}
+ m.proofKey=seen
  m.throwIn=null
  if(ti){
   const q=m.p[ti[0]]

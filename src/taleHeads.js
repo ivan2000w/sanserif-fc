@@ -315,6 +315,9 @@ const sculpt={
   s.ball([0,10.8,4.7],[1,1.2,.6],0xd3202f)
   return s.finish(3)
  },
+ // The match officials.
+ owl:s=>owl(s,0x8f6a3e,0xd9b98a,0xf6b21a),
+ owlet:s=>owl(s,0x6f7480,0xd5d3cc,0xf08a24),
  rooster(s){
   const black=0x20242f,size=[11.6,13.2,11.4]
   s.ball([0,0,0],size,black)
@@ -378,6 +381,24 @@ const sculpt={
  }
 }
 
+function owl(s,brown,pale,iris){
+ const size=[12.4,12.2,11.4]
+ s.ball([0,0,0],size,(x,y,z)=>z<4&&sin(x*1.9)*cos(y*1.7)>.45?pale:brown)
+ // Two round discs of short feathers, each with a big eye in the middle.
+ both(d=>s.ball([d*5,1.4,6.2],[6.6,7.6,5.6],pale,[0,d*.3,0]))
+ const face=s.surface([0,1.2,4.4],[11.8,9.4,7.9])
+ both(d=>{
+  face.eye(d*4.7,2.3,3.9,4.3,iris,{look:-d*.06})
+  // Strict eyebrows that end in the ear tufts.
+  s.ball([d*6,8.6,8.4],[5.4,1.5,1.9],brown,[0,d*.42,d*.42])
+  s.ball([d*9.4,13,2.6],[1.9,5.2,2.2],brown,[-.1,0,d*-.42])
+  s.ball([d*9.2,12.6,3.6],[1,3.4,1.5],pale,[-.1,0,d*-.42])
+ })
+ s.ball([0,-2,12.6],[1.7,3.2,2.3],0xe39a22,[.34,0,0])
+ // Breast feathers down to the collar.
+ for(let i=0;i<7;i++){const a=(i/6-.5)*2.3;s.ball([9.2*sin(a),-9,8.2*cos(a)],[2.9,3.4,2],i%2?brown:pale,[0,a,0])}
+ return s.finish(4.6)
+}
 export const taleGeometry=(tale,wide=false)=>sculpt[tale.key](sculptor(wide))
 const cache=new Map(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,side:T.DoubleSide})
 export function taleHead(tale,wide=false){

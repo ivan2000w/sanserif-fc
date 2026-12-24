@@ -20,6 +20,7 @@ import{view}from'./scene.js'
 import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance,matchFacts,topScorers,otherResults} from './cup.js'
 import {Duo,devices,connected,halves} from './duo.js'
 import {Reel,format,keep,possible} from './reel.js'
+import {beyond,verdictText} from './offside.js'
 import * as season from './league.js'
 import {balance,grade,learn,readLevel} from './level.js'
 import {clockText} from './clock.js'
@@ -554,6 +555,7 @@ function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
  match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,cupMatch?cupSettings(cup,settings):leagueMatch?season.leagueSettings(league,settings):settings,fx)
  duo=null;if(inCup==='duo')seat()
  document.body.classList.toggle('duo',!!duo);document.body.classList.toggle('coop',!!duo&&!pair[1])
+ match.live=!!teams&&!duo
  match.follows=!opts.skill&&!teams&&!pk
  $('rival').textContent=match.rival.short
  if(config){match.celebrations=config.celebrations;match.gifts=config.gifts}
@@ -817,6 +819,12 @@ function paintReplay(dt){
  document.body.classList.add('replay')
  replay.step(match,dt,(scene,scorer,fresh)=>draw(match.b,scorer,fresh?2:dt,2,labels,scene))
  $('pointer').hidden=true
+ if(replay.proof){
+  const {who,gap,than}=verdictText(replay.proof),frozen=replay.frozen
+  $('notice').className='var'
+  put('notice','<div class="proof"><b>Hors-jeu</b><p>'+(frozen?'<i class="att"></i>'+who+' <strong>'+gap+'</strong> '+(/^la /.test(than)?'au-delà de ':'devant ')+'<i class="def"></i>'+than:'Au départ du ballon…')+'</p></div>')
+  return
+ }
  $('notice').className='';put('notice','<span>◀◀ &nbsp; Ralenti &nbsp; · &nbsp; '+(navigator.maxTouchPoints?'Touche l’écran':'Appuie sur une touche')+' pour passer</span>')
 }
 // Above the pitch: who will get the pass being prepared, or which defender
@@ -829,7 +837,8 @@ function mark(m,a){
  const pos=(to||next)&&draw.project?.(to||next)
  el.hidden=!pos
  if(!pos)return
- el.className=to?'to':'next'
+ // Red while a pass to them would be offside.
+ el.className=to?beyond(m,to)?'to ahead':'to':'next'
  const name=to?to.tale?.short||to.name:''
  if(el.textContent!==name)el.textContent=name
  el.style.transform='translate('+pos[0]+'px,'+pos[1]+'px) translate(-50%,-135%)'
@@ -916,7 +925,7 @@ const online=lobby({modal,home,play:(teams,config,rivalTactic)=>play(false,teams
  refresh:cont=>{if(cont)resume()},
  clips:{row:clipRow,bind:()=>bindClips(online.showPause)},
  stop:()=>{stadium.tick(0);hush();paint(0);online.showPause()},
- progress:(kind,cue)=>fx(kind,({goal:'But !',throw:'Touche',restart:'Remise en jeu',post:'Sur le montant !',save:'Arrêt du gardien',clear:'Six mètres',foul:['Faute !','Faute ! · Carton jaune','Faute ! · Carton rouge','Penalty !','Penalty ! · Carton jaune','Penalty ! · Carton rouge'][cue],added:'Temps additionnel : '+cue+' min'})[kind],cue),
+ progress:(kind,cue)=>fx(kind,({goal:'But !',throw:'Touche',restart:'Remise en jeu',post:'Sur le montant !',save:'Arrêt du gardien',clear:'Six mètres',foul:['Faute !','Faute ! · Carton jaune','Faute ! · Carton rouge','Penalty !','Penalty ! · Carton jaune','Penalty ! · Carton rouge','Hors-jeu !'][cue],added:'Temps additionnel : '+cue+' min'})[kind],cue),
  notify:msg=>{toast=msg;ttl=2.6;goal=false},
  clear:()=>{resetKeys();match?.humans?.forEach(h=>Object.assign(h,neutral()))}
 })
@@ -942,17 +951,19 @@ function tick(t){
  if(state==='game'&&film.playing){const dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;stadium.tick(dt);playFilm(dt);requestAnimationFrame(tick);return}
  if(state==='game'){meter.update(match);if(meter.key&&!match.pk&&!match.throwIn){const mod=chosen(meter.key);meter.rename(mod===4?'Feinte de frappe':moveLabel(match,match.active,meter.key,mod))}let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
  if(!online.playing&&!match.pk){
+  if(replay.challenged(match))replay.prove(match)
   if(replay.ready(match)){replay.start(match);keepGoal();if(!opts.replay)replay.stop()}
-  if(replay.playing&&!replay.clock&&!replay.pass){if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
+  if(replay.playing&&!replay.clock&&!replay.pass){if(!replay.proof&&!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
   if(replay.playing){stadium.tick(dt);paintReplay(dt);requestAnimationFrame(tick);return}
  }
  if(online.playing){
   online.tick(t,dt,move(),sprinting(),pressing())
   // The match itself never waits for a replay online.
-  if(replay.playing&&(state!=='game'||match.restart?.type!=='goal'))replay.stop()
+  if(replay.playing&&(state!=='game'||!replay.proof&&match.restart?.type!=='goal'||replay.proof&&!match.delay))replay.stop()
   if(state==='game'){
+   if(replay.challenged(match))replay.prove(match,true)
    if(replay.ready(match,true)){replay.start(match,true);keepGoal();if(!opts.replay)replay.stop()}
-   if(replay.playing&&!replay.clock&&!replay.pass){if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
+   if(replay.playing&&!replay.clock&&!replay.pass){if(!replay.proof&&!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
    if(replay.playing){stadium.tick(dt);paintReplay(dt);requestAnimationFrame(tick);return}
    replay.record(match,t/1000)
   }

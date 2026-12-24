@@ -1,7 +1,7 @@
 // Slow-motion goal replays. Frames are drawn on the existing players, then the
 // live state is put back, so the simulation never notices.
 import {goalDelay} from './celebrations.js'
-const length=2.3
+const length=2.3,kept=3.8
 // Each pass: playback rate, seconds held after the goal, how much of the end
 // of the move it shows, and the camera. Online the celebration cannot be
 // extended, so its last seconds make room for one quick pass.
@@ -45,7 +45,7 @@ export function strike(frames){
 }
 export class Replay{
  constructor(){this.clear()}
- clear(){this.frames=[];this.clock=null;this.done=false;this.pass=0}
+ clear(){this.proof=null;this.frames=[];this.clock=null;this.done=false;this.pass=0}
  get playing(){return this.clock!==null}
  record(m,t=m.elapsed){
   if(m.delay||m.wait||m.interval||m.over||m.throwIn){
@@ -56,7 +56,7 @@ export class Replay{
   const last=this.frames.at(-1)
   if(last&&(last.half!==m.half||t<=last.t))this.frames=[]
   this.frames.push(capture(m,t))
-  while(t-this.frames[0].t>length)this.frames.shift()
+  while(t-this.frames[0].t>kept)this.frames.shift()
  }
  // Solo: every goal, once the celebration is about to end. Online: during it.
  ready(m,online=false){
@@ -80,9 +80,39 @@ export class Replay{
   try{show(m,last,last,0);draw()}finally{show(m,live,live,0)}
  }
  get span(){return this.frames.at(-1).t-this.frames[0].t}
- stop(){this.clock=null;this.done=true;this.frames=[]}
+ // An offside call: the pass again, stopped as the ball leaves the foot, with
+ // both lines across the pitch.
+ challenged(m){return !!m.proof&&!this.playing&&m.verdict?.kind==='offside'&&m.delay>0&&m.delay<(m.live?5.6:1.3)}
+ prove(m){
+  const f=m.proof;m.proof=null
+  if(this.frames.length<2)return
+  const a=m.p.indexOf(f.p),b=f.by?m.p.indexOf(f.by):-1
+  // The picture closest to the one that was judged.
+  let best=1e9,at=0
+  this.frames.forEach((q,i)=>{const d=Math.hypot(q.p[a][0]-f.x,q.p[a][1]-f.z)+(b<0?0:Math.abs(q.p[b][0]-f.line));if(d<=best){best=d;at=i}})
+  if(best>4)return
+  this.proof=f;this.at=this.frames[at].t;this.clock=0;this.pass=0
+ }
+ get frozen(){return !!this.proof&&this.clock>this.lead/.6+.15}
+ get lead(){return Math.min(.9,this.at-this.frames[0].t)}
+ stepProof(m,dt,draw){
+  const fresh=this.clock===0,f=this.proof,frames=this.frames
+  const t=Math.min(this.at,this.at-this.lead+this.clock*.6)
+  this.clock+=dt
+  let i=1
+  while(i<frames.length-1&&frames[i].t<t)i++
+  const a=frames[i-1],b=frames[i],live=capture(m),k=this.clock-this.lead/.6
+  const scene=Object.create(m,Object.fromEntries(Object.entries({
+   active:f.p,owner:a.owner||f.from,throwIn:null,throwAim:null,travel:null,wait:false,elapsed:fresh?0:1,restart:null,delay:0,verdict:null,
+   shot:{view:'line',x:f.line,to:f.x,z:f.by?(f.z+b.p[m.p.indexOf(f.by)][1])/2:f.z,show:Math.max(0,Math.min(1,k/.35)),compare:Math.max(0,Math.min(1,(k-.5)/.35))}
+  }).map(([k,value])=>[k,{value,writable:true}])))
+  try{show(m,a,b,Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t||1))));draw(scene,f.p,fresh)}finally{show(m,live,live,0)}
+  if(k>3.1)this.stop()
+ }
+ stop(){this.proof=null;this.clock=null;this.done=true;this.frames=[]}
  // Calls draw with a view of the match at the replayed instant.
  step(m,dt,draw){
+  if(this.proof)return this.stepProof(m,dt,draw)
   const {rate,after,last,view}=this.passes[this.pass],end=this.frames.at(-1).t
   const frames=this.frames,first=Math.max(frames[0].t,end-last),span=end-first
   const fresh=this.clock===0,t=this.clock
