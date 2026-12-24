@@ -84,6 +84,9 @@ for(const online of [false,true])for(const key of ['Space','KeyC','KeyV']){
  for(const l of lessons)c.learn(l)
  assert.equal(new Coach(store).finished,true);assert.equal(new Coach({read:()=>['x'],write(){}}).finished,false)
  for(const device of ['keys','touch','ps','xbox'])for(const l of lessons)assert(keyName(device,l.key))
+ // On a touch screen the lesson names what the button says at that moment.
+ assert.equal(keyName('touch',lessons.find(l=>l.id==='switch').key),'Changer')
+ assert.equal(keyName('touch',lessons.find(l=>l.id==='tackle').key),'Tacle')
 }
 {
  // Some duels leave the ball loose, and it stays playable near the duel.
@@ -136,3 +139,19 @@ console.log('Verified walking, first-time passes, receiving, loose balls, first 
  assert(won[0]>5&&won[1]>5,'both teams win some: '+won)
 }
 console.log('Verified that both teams chase a loose ball.')
+{
+ // A goalkeeper with the ball gets room, and does not hand it to a rival.
+ let given=0,out=0
+ for(let i=0;i<40;i++){
+  const side=i%2,m=solo();m.humans=[];m.own=()=>undefined;m.assign=()=>{}
+  m.wait=false;const k=m.teams[side][0],r=m.teams[1-side][9],q=m.teams[1-side][10]
+  Object.assign(m.b,{x:k.x,z:k.z});Object.assign(r,{x:k.x+m.dir(side)*1.2,z:k.z});Object.assign(q,{x:k.x+m.dir(side)*3,z:k.z+2})
+  m.claim(k);m.follow()
+  let n=0;for(;n<500&&m.owner===k;n++)m.update(dt,[0,0],false,false)
+  assert(n<500,'the goalkeeper lets go of the ball');assert(n>60)
+  for(n=0;n<300&&!m.owner&&!m.delay;n++)m.update(dt,[0,0],false,false)
+  if(m.owner){out++;if(m.owner.side!==side)given++}
+ }
+ assert(out>30&&given<out*.35,`${given} of ${out} went to a rival`)
+}
+console.log('Verified that goalkeepers get room and find a team-mate.')
