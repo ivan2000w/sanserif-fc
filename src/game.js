@@ -19,6 +19,7 @@ import {formations,standard,spotsOf,refit,readTactic} from './formations.js'
 import{view}from'./scene.js'
 import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance,matchFacts,topScorers,otherResults} from './cup.js'
 import {Duo,devices,connected,halves} from './duo.js'
+import {Reel,format,keep,possible} from './reel.js'
 import * as season from './league.js'
 import {balance,grade,learn,readLevel} from './level.js'
 import {clockText} from './clock.js'
@@ -419,11 +420,11 @@ function fullTime(){
  const move=wasCup||leagueMatch||match.pk?null:advise(a-b)
  if(move)html+='<div class="advice"><span>'+move+'</span><button id="level">Passer en automatique</button></div>'
  html+=relevel()
- html+=statLines()+goalLines()+'<div class="actions"><button id="cont" class="go">'+next+'</button>'+
+ html+=statLines()+goalLines()+clipRow()+'<div class="actions"><button id="cont" class="go">'+next+'</button>'+
   (draw&&!wasCup&&!leagueMatch&&!duo?'<button id="decide">Tirs au but</button>':'')+'<button id="quit">Accueil</button></div>'
  modal(html,'pause')
  if(move)bind('level',()=>{opts.skill=0;save();$('level').textContent='C’est noté';$('level').disabled=true})
- bind('quit',home);bind('cont',go);if($('decide'))bind('decide',shootout)
+ bindClips(fullTime);bind('quit',home);bind('cont',go);if($('decide'))bind('decide',shootout)
 }
 function statLines(){
  const [a,b]=match.stats,total=a.time+b.time,pos=total?Math.round(a.time*100/total):50
@@ -431,6 +432,34 @@ function statLines(){
  const taken=i=>match.pk?match.pk.scores[i].length:0
  return [[pos+' %','Possession',100-pos+' %'],[a.shots-taken(0),'Tirs',b.shots-taken(1)],[a.passes+'/'+a.tries,'Passes réussies',b.passes+'/'+b.tries],[a.steals,'Ballons gagnés au duel',b.steals],[match.fouls[0],'Fautes',match.fouls[1]]]
   .map(([u,t,v])=>'<div class="line"><b>'+u+'</b><span>'+t+'</span><b>'+v+'</b></div>').join('')
+}
+// Every goal is kept until the next match, to be shared as a video.
+function keepGoal(){const c=keep(match,replay.frames.slice());c.short=c.name.split(' ')[0];if(c.id!==null&&def[c.id])c.name=def[c.id].full;(match.clips??=[]).push(c);if(match.clips.length>12)match.clips.shift()}
+let reel=null
+const clipRow=()=>match?.clips?.length&&draw?.frame&&possible()?'<div class="clips"><span>Partager un but</span>'+match.clips.map((c,i)=>'<button data-clip="'+i+'">▶ &nbsp;'+c.minute+'′ '+c.short+'</button>').join('')+'</div>':''
+function bindClips(back){document.querySelectorAll('[data-clip]').forEach(b=>b.onclick=()=>showClip(match.clips[+b.dataset.clip],back))}
+const crestImage=Object.assign(new Image(),{src:'crest.png'})
+// Records the video, shows it, then offers the phone's share sheet or a file.
+async function showClip(clip,back){
+ reel?.cancel();unlock()
+ modal('<div class="bar"><div><small>'+clip.minute+'′ &nbsp; '+clip.name+'</small><h2>Vidéo du but</h2></div><button id="back">Retour</button></div><div class="reel"><div id="reelView"></div><div><p id="reelNote" role="status">Le stade rejoue le but. La vidéo est prête dans quelques secondes.</p><div class="meter"><i></i></div><div class="actions" id="reelActions"></div></div></div>','clip')
+ let link=null
+ bind('back',()=>{reel?.cancel();reel=null;if(link)URL.revokeObjectURL(link);back()})
+ const mine=reel=new Reel(clip,match,{draw,sound:stadium.reel,crest:crestImage,label:labels})
+ $('reelView').append(mine.canvas)
+ let file=null
+ try{await crestImage.decode();if(reel!==mine)return;mine.start();file=await mine.done}catch(e){console.warn(e);mine.cancel()}
+ if(reel!==mine||state!=='clip')return
+ const note=$('reelNote')
+ $('modal').querySelector('.meter').hidden=true
+ if(!file?.size){note.textContent='La vidéo n’a pas pu être créée sur cet appareil.';return}
+ link=URL.createObjectURL(file)
+ const video=Object.assign(document.createElement('video'),{src:link,controls:true,loop:true,playsInline:true})
+ $('reelView').replaceChildren(video);video.play().catch(()=>{})
+ const share=!!navigator.canShare?.({files:[file]})
+ note.textContent=(share?'Prête à envoyer dans le chat de l’équipe.':'Télécharge-la, puis envoie-la dans le chat de l’équipe.')+(/avc1/.test(format())?'':' Ce navigateur crée un format que certains téléphones ne lisent pas.')
+ $('reelActions').innerHTML=(share?'<button id="send" class="go">Partager</button>':'')+'<a id="saveClip" class="button'+(share?'':' go')+'" href="'+link+'" download="'+file.name+'">Télécharger</a>'
+ if(share)bind('send',()=>navigator.share({files:[file],title:'But de '+clip.name}).catch(()=>{}))
 }
 function goalLines(){
  return match.log.length?'<p class="mini">'+match.log.map(([s,m,n,h])=>m+'′ '+n+(s?' ('+match.rival.name.slice(4)+')':h?' (passe de '+h+')':'')).join(' &nbsp; · &nbsp; ')+'</p>':''
@@ -496,11 +525,11 @@ function pause(){if(online.playing){online.halt();return}hush()
   for(let i=0;i<2;i++)msg+='<div class="line">'+(i?match.rival.short:'SFC')+' &nbsp; '+match.pk.scores[i].map(ok=>ok?'●':'×').join(' &nbsp; ')+'</div>'
  }else msg+=statLines()
  if(match.interval)msg+='<p class="ends">Changement de côté &nbsp; · &nbsp; ← Sanserif FC &nbsp; &nbsp; '+match.rival.name+' →</p>'
- msg+=goalLines()
+ msg+=goalLines()+clipRow()
  modal(msg+'<div class="actions"><button id="cont" class="go">'+(match.interval?'Deuxième mi-temps':'Reprendre')+'</button>'+(match.pk?'':'<button id="sub">Effectif</button><button id="look">Fiches 26–27</button><button id="help">Commandes</button>')+'<button id="talk">'+talkLabel()+'</button><button id="quit">Accueil</button></div>','pause')
  if(!match.pk){bind('look',()=>{fromCard='pause';profile(match.active.id)});bind('sub',()=>{prep=null;base=null;sel=-1;showRoster()});bind('help',guide)}
  bind('talk',()=>{opts.voice=+!opts.voice;save();if(!opts.voice)stadium.mute();$('talk').textContent=talkLabel()})
- bind('quit',home);bind('cont',()=>{if(match.interval){match.second();fx('start',opts.zoom===2?'2ᵉ mi-temps · Changement de côté · Attaque ↑':'2ᵉ mi-temps · Sanserif attaque vers la gauche ←')}resume()})
+ bindClips(pause);bind('quit',home);bind('cont',()=>{if(match.interval){match.second();fx('start',opts.zoom===2?'2ᵉ mi-temps · Changement de côté · Attaque ↑':'2ᵉ mi-temps · Sanserif attaque vers la gauche ←')}resume()})
 }
 // The last words and the applause go on over the half-time and full-time screens.
 function hush(){anthem.stop();stadium.pause(!!match&&(match.interval||match.over))}
@@ -875,6 +904,7 @@ const online=lobby({modal,home,play:(teams,config,rivalTactic)=>play(false,teams
  tactic:side=>side?reds:tactic,
  compose:(side,changed,done)=>prepare({side,title:side?'Les Rouges &nbsp; / &nbsp; En ligne':'Sanserif FC &nbsp; / &nbsp; En ligne',cta:'C’est prêt',changed,go:done,back:done}),getMatch:()=>match,voice:unlock,
  refresh:cont=>{if(cont)resume()},
+ clips:{row:clipRow,bind:()=>bindClips(online.showPause)},
  stop:()=>{stadium.tick(0);hush();paint(0);online.showPause()},
  progress:(kind,cue)=>fx(kind,({goal:'But !',throw:'Touche',restart:'Remise en jeu',post:'Sur le montant !',save:'Arrêt du gardien',clear:'Six mètres',foul:['Faute !','Faute ! · Carton jaune','Faute ! · Carton rouge','Penalty !','Penalty ! · Carton jaune','Penalty ! · Carton rouge'][cue],added:'Temps additionnel : '+cue+' min'})[kind],cue),
  notify:msg=>{toast=msg;ttl=2.6;goal=false},
@@ -896,26 +926,29 @@ else if(location.hash==='#joueurs'||/^#visage-\d+$/.test(location.hash)){
 else if(location.hash==='#corps'){fromCard='home';before='home';showStudio(10);document.querySelector('[data-pose="4"]').click()}
 function tick(t){
  pollPad()
+ if(reel?.state==='running'){const dt=Math.max(0,(t-last)/1000);last=t;if(state==='clip'&&!document.hidden){reel.step(dt);const bar=$('modal').querySelector('.meter i');if(bar)bar.style.width=reel.progress*100+'%'}else{reel.cancel();if(state==='clip'){$('reelNote').textContent='Vidéo interrompue. Reviens en arrière pour recommencer.'}}}
  if(duo&&state==='game'&&!film.playing&&!replay.playing){duo.pads(match);if(duo.lost||duo.menu)pause()}
  if(state==='duo'){const html=seatCards(),el=$('seats');if(el.dataset.now!==html){el.dataset.now=html;el.innerHTML=html}}
  if(state==='game'&&film.playing){const dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;stadium.tick(dt);playFilm(dt);requestAnimationFrame(tick);return}
  if(state==='game'){meter.update(match);if(meter.key&&!match.pk&&!match.throwIn){const mod=chosen(meter.key);meter.rename(mod===4?'Feinte de frappe':moveLabel(match,match.active,meter.key,mod))}let dt=Math.max(0,Math.min(.095,(t-last)/1000));last=t;ttl-=dt;let n=Math.ceil(dt*90)
  if(!online.playing&&!match.pk){
-  if(opts.replay&&replay.ready(match)){replay.start(match);if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
+  if(replay.ready(match)){replay.start(match);keepGoal();if(!opts.replay)replay.stop()}
+  if(replay.playing&&!replay.clock&&!replay.pass){if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
   if(replay.playing){stadium.tick(dt);paintReplay(dt);requestAnimationFrame(tick);return}
  }
  if(online.playing){
   online.tick(t,dt,move(),sprinting(),pressing())
   // The match itself never waits for a replay online.
   if(replay.playing&&(state!=='game'||match.restart?.type!=='goal'))replay.stop()
-  if(opts.replay&&state==='game'){
-   if(replay.ready(match,true)){replay.start(match,true);if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
+  if(state==='game'){
+   if(replay.ready(match,true)){replay.start(match,true);keepGoal();if(!opts.replay)replay.stop()}
+   if(replay.playing&&!replay.clock&&!replay.pass){if(!match.attackingSide(match.b.x))stadium.replay();ttl=0;goal=false}
    if(replay.playing){stadium.tick(dt);paintReplay(dt);requestAnimationFrame(tick);return}
    replay.record(match,t/1000)
   }
  }
  else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else if(duo){duo.step(match);match.onlineUpdate(dt/n);match.active=match.local}else{if(match.follows)balance(match,dt/n);match.update(dt/n,move(),sprinting(),pressing())}
- if(opts.replay&&!online.playing&&!match.pk)replay.record(match)
+ if(!online.playing&&!match.pk)replay.record(match)
  if(!match.pk)feelContacts()
  stadium.tick(dt);paint(dt);teach(dt);if(!online.playing&&(match.interval||match.over)){if(match.over&&!match.pk&&opts.walk&&closed!==match)finale();else if(match.interval&&opts.walk&&rested!==match)breather();else pause()}}
  requestAnimationFrame(tick)}

@@ -17,14 +17,14 @@ const cues={
 }
 // ctx() gives the page's audio context, or nothing before the first tap.
 export function atmosphere(ctx,settings,url=name=>name+'.bin'){
- let bus=null,crowdBus,voiceBus,bed,packs={},live=false,playing=[],speech=null,pulse=0,beat=0,mood=.2,last={}
+ let bus=null,out,tape=null,crowdBus,voiceBus,bed,packs={},live=false,playing=[],speech=null,pulse=0,beat=0,mood=.2,last={}
  const decoded=new Map()
  function setup(){
   const c=ctx()
   if(!c||bus)return !!bus
   bus=c.createDynamicsCompressor();bus.threshold.value=-10;bus.ratio.value=5
   // Loud moments keep some headroom, also with goal music on top.
-  const out=c.createGain();out.gain.value=.68;bus.connect(out);out.connect(c.destination)
+  out=c.createGain();out.gain.value=.68;bus.connect(out);out.connect(c.destination)
   crowdBus=c.createGain();crowdBus.connect(bus)
   voiceBus=c.createGain();voiceBus.gain.value=1.1;voiceBus.connect(bus)
   // A light noise bed until the recorded crowd has arrived, or without network.
@@ -201,6 +201,18 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
   },
   effect:(kind,code)=>announcer.effect(kind,code),
   replay:()=>announcer.replay(),
+  // The crowd for a goal video, and its sound for the recorder. The player's
+  // own goal music stays out of it.
+  reel:{
+   open(){
+    if(!settings.sound||!setup())return null
+    silence();live=true;mood=.6;level();recordedBed()
+    tape=ctx().createMediaStreamDestination();out.connect(tape)
+    return tape.stream
+   },
+   goal({side,id,ownGoal}){last={};crowd.cue('roar');if(!side&&!ownGoal&&id!==null)setTimeout(()=>{if(tape)crowd.echo('nom'+id,2)},1500)},
+   close(){if(tape)try{out.disconnect(tape)}catch{};tape=null;live=false;level();chanting?.stop();fade(playing,.3)}
+  },
   tick(dt){
    if(!bus)return
    recordedBed();announcer.tick(dt);heart(dt)
