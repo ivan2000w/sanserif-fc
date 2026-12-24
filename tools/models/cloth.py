@@ -50,7 +50,7 @@ def shirt():
     top=(y-ridge+2.3*d*d)*.95
     torso=smax(wall,top,.075)
     q=[X-SHOULDER[0],y-SHOULDER[1],z];t=q[0]*ALONG[0]+q[1]*ALONG[1];o=q[0]*OUT[0]+q[1]*OUT[1]
-    tt=np.clip(t,0,.26);r=np.interp(tt,[0,.05,.12,.22,.26],[.054,.0555,.058,.0635,.065]);c=np.clip(-t,0,None)
+    tt=np.clip(t,0,.26);r=np.interp(tt,[0,.05,.12,.22,.26],[.051,.0535,.0555,.059,.060]);c=np.clip(-t,0,None)
     k=np.interp(tt,[0,.22],[.98,1.1]);sleeve=np.sqrt((o+.002)**2+((z-.002)/k)**2+c*c)-r
     # Folds: pulled out of the armpit, and loose cloth above the hem. The
     # chest and the back, where the print is, stay smooth.
@@ -77,18 +77,18 @@ def shirt_weights(v):
     W[x<0,5]=k[x<0];W[x>0,11]=k[x>0];return W
 def shorts():
     h=.004;lo=(-.24,-.38,-.17);ax,(x,y,z)=grid(lo,(.24,.1,.19),h);X=np.abs(x)
-    a=np.interp(y,[-.16,-.06,.03,.08],[.178,.172,.160,.156]);f=np.interp(y,[-.16,-.05,.05],[.112,.114,.112]);b=np.interp(y,[-.16,-.05,.05],[-.092,-.104,-.088])
-    pelvis=smax(oval(X,z-.01,a,f-.01,b-.01),-.160-y,.05)
+    a=np.interp(y,[-.16,-.06,.03,.08],[.178,.172,.160,.156]);f=np.interp(y,[-.16,-.05,.05],[.100,.114,.112]);b=np.interp(y,[-.16,-.05,.05],[-.080,-.104,-.088])
+    pelvis=smax(oval(X,z-.01,a,f-.01,b-.01),-.235-y,.05)
     g=np.interp(y,[-.36,-.1],[1,0]);cx=.0995;cz=np.interp(y,[-.36,-.1],[.012,.012]);rx=.080+.0125*g;rz=.094+.002*g
     leg=smax(oval(X-cx,z-cz,rx,rz,-rz,2.1),y+.02,.05)
     th=np.arctan2(X-cx,z-cz);s=np.sign(x)
     e=ss(-.10,-.33,y)*(.0042*np.sin(4*th+6*y+s*.6)+.0022*np.sin(7*th-9*y+s*1.7))
     e+=ss(.09,.02,X)*ss(-.02,-.09,y)*ss(-.2,-.12,y)*.0022*np.sin(70*(y+X*.9))
     # The two legs never touch below the seat.
-    v,f=surface(smax(smin(pelvis,leg,.035)+e,.0065-X-np.clip(y+.190,0,None)*4,.006),lo,h)
+    v,f=surface(smax(smin(pelvis,leg,.035)+e,.0065-X-np.clip(y+.262,0,None)*4,.006),lo,h)
     v,f=clip(v,f,-.338-v[:,1]);return clip(v,f,v[:,1]-.045)
 def shorts_weights(v):
-    x,y,z=v.T;k=ss(-.02,-.15,y);w=np.interp(y,[-.20,-.10],[.006,.07]);r=ss(-w,w,x);W=np.zeros((len(v),17));W[:,0]=1-k;W[:,8]=k*(1-r);W[:,14]=k*r;return W
+    x,y,z=v.T;k=ss(-.02,-.15,y);w=np.interp(y,[-.27,-.10],[.012,.07]);r=ss(-w,w,x);W=np.zeros((len(v),17));W[:,0]=1-k;W[:,8]=k*(1-r);W[:,14]=k*r;return W
 if __name__=='__main__':
     C={}
     for n,(v,f),w in(('shirt',shirt(),shirt_weights),('shorts',shorts(),shorts_weights)):C[n]=(v,[list(map(int,t)) for t in f],w(v));print(n,len(v),len(f),v.min(0),v.max(0))

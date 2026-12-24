@@ -106,7 +106,7 @@ def boot_shape():
     bm.verts.index_update()
     v=np.array([x.co[:] for x in bm.verts]);f=[[x.index for x in q.verts] for q in bm.faces]
     bm.free();return v,f,None
-spread('shorts',700,lambda v:np.clip((v[:,1]+.24)/.08,0,1));tail();spread('shirt',140)
+spread('shorts',700,lambda v:np.clip((v[:,1]+.32)/.08,0,1));tail();spread('shirt',140)
 sv,sf,sw=sock_shape();bv,bf,_=boot_shape()
 def rigid(v):
     w=np.zeros((len(v),17));y=v[:,1];t=np.clip((y+.86)/.045,0,1);t=t*t*(3-2*t)*.55
