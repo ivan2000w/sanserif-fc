@@ -1,3 +1,4 @@
+import {fly} from '../src/flight.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
@@ -40,10 +41,9 @@ for(const own of [true,false]){
  const at=gift=>{
   const m=fresh(),p=with_(m,m.teams[0][9],gift,'tete')
   Object.assign(p,{x:35,z:4,vx:0,vz:0,ang:Math.PI/2});m.claim(p);m.follow();m.fire('shot',null,[0,1],false,.6)
-  const v=Math.hypot(m.b.vx,m.b.vz),b={...m.b};let y=b.y,vy=b.vy,x=b.x,z=b.z
-  const curl=m.travel.curl;let vz=b.vz,age=0
-  while(x<52.5){age+=dt;if(age<m.travel.flight)vz+=curl*dt;x+=b.vx*dt;z+=vz*dt;y+=vy*dt;vy-=9.81*dt;if(y<.2){y=.2;vy=0}}
-  return {v,z,y}
+  const v=Math.hypot(m.b.vx,m.b.vz),b={...m.b}
+  while(b.x<52.5)fly(b,dt)
+  return {v,z:b.z,y:b.y}
  }
  // Every shot has its own spread, so compare the average of many.
  const mean=gift=>{const n=600,sum={v:0,z:0,y:0};for(let i=0;i<n;i++)for(const [k,v] of Object.entries(at(gift)))sum[k]+=v/n;return sum}

@@ -35,12 +35,6 @@ export function takeOn(m,p,[vx,vz],height){
  p.out={x:sin(a),z:cos(a),t:0,far:(want.long?.95:.5)*min(1,push)*(1+loose*.7*Math.random())}
  p.heavy=(p.heavy||0)*.4
 }
-// How far out of the normal stride the ball is, and it comes back as he
-// catches up with it.
-export function carried(p){
- const o=p.out
- return o?o.far*sin(PI*min(1,o.t/lasting)**.8):0
-}
 export function age(p,dt){if(p.out&&(p.out.t+=dt)>=lasting)delete p.out}
 // He knew where he was going before the ball came.
 export const sharp=p=>p.out&&p.out.t<.4?1.55:1

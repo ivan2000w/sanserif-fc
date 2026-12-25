@@ -5,19 +5,13 @@ import {trait} from './character.js'
 import {begin,doing,HEADER,PUNCH} from './acts.js'
 import {touched} from './offside.js'
 import {ease} from './feel.js'
+import {drop} from './flight.js'
 const {hypot,abs,exp,sqrt,max,min,sign,sin,cos,atan2}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
 const far=(p,x,z)=>hypot(p.x-x,p.z-z)
 // Contact with the forehead at the top of a jump, and with a keeper's gloves.
 const brow=2.3,glove=2.65
 
-// Where the ball comes down through this height, and when. Null if it does not.
-export function drop(b,height){
- const top=b.vy>0?b.y+b.vy*b.vy/19.62:b.y
- if(top<height+.05)return null
- const t=(b.vy+sqrt(b.vy*b.vy+19.62*(b.y-height)))/9.81,k=(1-exp(-.08*t))/.08
- return {x:b.x+b.vx*k,z:b.z+b.vz*k,t}
-}
 const high=m=>!m.owner&&!!m.travel&&m.travel.kind!=='shot'&&m.travel.kind!=='throw'&&m.b.vy!==0
 const mine=(m,p)=>m.humans?!!m.own(p):p===m.active&&!p.side
 const fit=p=>p.slot&&!p.off&&p.block<=.1&&!p.slide&&!p.down

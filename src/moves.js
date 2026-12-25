@@ -3,6 +3,7 @@
 // thumb off a button picks the same variations.
 import {beyond} from './offside.js'
 import {shotSpeed} from './power.js'
+import {spin,aim,push} from './flight.js'
 const {abs,hypot,sign,random,min,max}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
 const table={
@@ -62,9 +63,14 @@ export function strike(b,x,side,aim,q,style,over=0){
  const flight=hypot(x-b.x,z-b.z)/speed
  if(chip&&over)height+=(Math.random()-.5)*(1.5+.05*far)
  height+=(random()-.5)*2*(chip?.34+.027*far:low?.1:.16+far*(finesse?.014:.008+.026*q*q))
- // Air drag makes a long ball drop slightly less far than it would in a vacuum.
- const vy=low?min(2.2,4.905*flight):clamp((max(.15,height)-b.y)/flight+4.905*flight,0,12.5)
- // Start outside the target and bend back in. Undo the drift at launch.
+ // It starts outside the target and bends back in.
  const curl=finesse?-sign(z)*min(9,1.5*8/(flight*flight*4)):0
- return {z,speed,vy,curl,flight}
+ return {z,speed,curl,flight,height:max(.15,height),low,back:chip?8:finesse?0:q>.75?-10:6}
+}
+// Off the foot, with the spin that goes with it.
+export function launch(b,x,{z,flight,height,curl,back,low}){
+ if(low)return push(b,{x,z},flight,.9)
+ const vx=(x-b.x)/flight
+ spin(b,vx,(z-b.z)/flight,back,-curl/(.0058*vx))
+ aim(b,{x,z,y:height},flight)
 }

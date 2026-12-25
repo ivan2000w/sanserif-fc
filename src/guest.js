@@ -97,11 +97,11 @@ export class GuestMotion{
    if(p.skill)p.skill.t=Math.min(1,p.skill.t+drift/skills[p.skill.kind].time)
    p.ang+=angle(p.ang,q.ang)*(local?1:blend)
    tick(p,drift)
-   const rate=stepRate(Math.hypot(q.vx,q.vz),p===m.owner&&!!p.slot)
+   const rate=stepRate(p,Math.hypot(q.vx,q.vz),p===m.owner)
    p.phase+=rate*drift
    p.phase+=angle(p.phase,q.phase+rate*t)*k
   }
-  if(m.owner&&!m.delay){m.follow();return}
+  if(m.owner&&!m.delay){m.follow(dt);return}
   for(const key of ['x','y','z']){
    const velocity=this.ball['v'+key]
    const x=m.b[key]+velocity*(age>95?0:dt)

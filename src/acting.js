@@ -396,7 +396,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  const ax=jump||!dt?0:(p.vx-(o.vx??p.vx))/dt,az=jump||!dt?0:(p.vz-(o.vz??p.vz))/dt
  const across=clamp(ax*c-az*n,-18,18),gain=clamp(ax*n+az*c,-20,18)
  o.vx=p.vx;o.vz=p.vz;o.x=p.x;o.z=p.z
- const rushed=stepRate(speed,hasBall&&!!p.slot)/(cadence(speed)||1);quick=o.quick=jump?rushed:mix(o.quick??rushed,rushed,1-exp(-dt*10))
+ const rushed=stepRate(p,speed,hasBall)/(cadence(speed)||1);quick=o.quick=jump?rushed:mix(o.quick??rushed,rushed,1-exp(-dt*10))
  // Side and back steps while the body faces the ball.
  let way=speed>.4?atan2(vl,vf):0
  const m=o.step,back=abs(way)>(o.back?1.5:1.9),swap=back!==o.back
@@ -661,7 +661,7 @@ function tap(s,p,o,speed,dt,x,y,z){
  const last=o.touch;if(last)last.t+=dt
  // The one before stays until the boot is through with it.
  // On a sharp turn the ball is taken at once, whatever the stride does.
- if(due?.now&&!o.due?.now)o.touch={t:0,side:due.now}
+ if(due?.now&&(!o.due?.now||due.half!==o.due.half))o.touch={t:0,side:due.now}
  else if(o.due&&due&&due.half!==o.due.half)o.touch={t:max(0,since(o.due.half)),side:o.due.side}
  o.due=due?{...due}:null
  const nearest=Math.round((p.phase-played)/PI)
