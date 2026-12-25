@@ -67,3 +67,12 @@ const own=(m,p,x,z)=>{Object.assign(p,{x,z,ang:m.dir(p.side)*Math.PI/2});m.claim
  console.log('time on the ball '+mid.toFixed(2)+' s, blocks per match '+blocks/4)
  assert(mid>.6&&mid<2);assert(blocks>=4);assert.equal(still,0)}
 console.log('ball ok')
+{
+ // A ball that comes to rest on the line is still in play: somebody takes it.
+ for(const [x,z] of [[52.57,20],[-52.57,-20],[10,34.07],[-10,-34.07]]){
+  const m=new Match(structuredClone(squad),{seconds:180,skill:1,fouls:0,loose:0},()=>{});m.dead=null;m.wait=false
+  m.owner=null;m.last=m.teams[0][8];Object.assign(m.b,{x,z,y:.205,vx:0,vy:0,vz:0,sx:0,sy:0,sz:0})
+  m.travel={kind:'loose',p:m.last,age:3,target:null,through:false,lead:null,land:null};Object.assign(m.teams[1][4],{x:x*.95,z:z*.95})
+  let n=0;while(!m.owner&&n++<240)m.update(1/60,[0,0],false,0);assert(m.owner,'taken on the line at '+x+' '+z)
+ }
+}
