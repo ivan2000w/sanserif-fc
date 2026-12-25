@@ -10,12 +10,13 @@ import {jumpFor,landing} from './aerial.js'
 import {begin,packActs,readActs,validActs,SLIDE} from './acts.js'
 import {pace} from './character.js'
 import {steerKeeper} from './roam.js'
+import {pointed,sendRun} from './orders.js'
 import {coming,gait,chaser,heading,queue,reliefs,receive as collect} from './feel.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
 export const neutral=()=>({move:[0,0],run:false,press:false,out:false})
-export const commands=['Space','KeyX','KeyC','KeyV','Skill','Feint','Cheer']
+export const commands=['Space','KeyX','KeyC','KeyV','Skill','Feint','Cheer','Switch','Run']
 export function input(data){
  if(!Array.isArray(data)||data.length!==6&&data.length!==9||!data.every(Number.isFinite))return
  const [x,z,r,c,t,power,mod=0,ax=0,az=0]=data,d=Math.max(1,Math.hypot(x,z))
@@ -94,6 +95,13 @@ export class SharedMatch extends Match{
   m=heading(m)
   let h=this.humans[index],p=this.owner,a=h.p
   if(this.throwIn){if(a===p)beginThrow(this,k,m,power);return}
+  if(k==='Run'){if(a===p&&p.slot&&!this.free&&!this.corner&&!this.dead)sendRun(this,p,m,q=>!!this.own(q));return}
+  if(k==='Switch'){
+   if(p?.side===h.side||coming(this,a)||a===this.travel?.target)return
+   const q=pointed(this,a,aim||m,q=>!!this.own(q))
+   if(q){h.passed=a;h.p=q;h.manual=2.2}
+   this.active=this.local;return
+  }
   if(a===p){
    this.play(p,k,m,power,mod,aim)
   }else if(k==='Space'){
