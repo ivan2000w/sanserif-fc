@@ -58,8 +58,9 @@ function touch(b,c,p){
   T=(((contact-p.phase)%PI+PI)%PI)/rate
   if(T<step*.5)T+=step
   T+=step*(abs(turn)>.5?0:n-1)
-  // Coming round at speed takes longer than a step.
-  for(const need=.75*hypot((p.wx??p.vx)-p.vx,(p.wz??p.vz)-p.vz)/legs;T<need;)T+=step
+  // Coming round at speed takes longer than a step. A sharp turn needs the
+  // ball again before that.
+  if(abs(turn)<1)for(const need=.75*hypot((p.wx??p.vx)-p.vx,(p.wz??p.vz)-p.vz)/legs;T<need;)T+=step
   timed=true
  }
  const half=round((p.phase+rate*T-contact)/PI),to=spot(p,T,way+(timed?(c.turn||0)*T:0),far,half,c.turn),x=to.x-b.x,z=to.z-b.z,d=hypot(x,z)
@@ -81,6 +82,10 @@ export function carry(b,c,p,dt){
   // Out of reach: drawn gently to the place in front of the player.
   const to=spot(p,.3,wanted(p)+(c.turn||0)*.3,near,c.foot,c.turn),k=min(1,20*dt*min(1,(gap-reach)/.25))
   c.vx+=((to.x-b.x)/.3-c.vx)*k;c.vz+=((to.z-b.z)/.3-c.vz)*k
+ }else if(c.t>.18&&gap<.95&&abs(z*sin(wanted(p))-x*cos(wanted(p)))>.45){
+  // Drifting off to the side of the run: brought back with the nearer foot.
+  const side=x*cos(p.ang)-z*sin(p.ang)>0?1:-1
+  touch(b,c,p);p.tap={...p.tap,now:side}
  }else if(c.half===undefined?c.t>=c.T:p.phase>=contact+c.half*PI||c.t>c.T*1.5+.1)touch(b,c,p)
  else if(c.t>.05&&gap<.85){
   const left=max(0,c.T-c.t),v=hypot(c.vx,c.vz),d=max(0,v-slows(v)*left/2)*left,to=spot(p,left,wanted(p)+(c.turn||0)*left,c.far,c.foot,c.turn)
