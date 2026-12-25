@@ -1,5 +1,6 @@
 // The seconds between the whistle and the restart. Nobody freezes: players
 // slow down to a walk, the ball rolls on, and a missed chance hurts.
+import {goReady} from './ready.js'
 import {fly} from './flight.js'
 import {cadence} from './motion.js'
 import {begin,doing,REGRET,SLIDE,TRIP,DIVE} from './acts.js'
@@ -20,6 +21,7 @@ export function linger(m,dt){
  // After a goal the scene moves the players and the ball itself.
  if(m.restart?.type==='goal')return
  roll(m.b,dt)
+ if(goReady(m,dt))return
  for(const p of m.p){
   if(p.off||p===m.fallen)continue
   const v=hypot(p.vx,p.vz),down=p.slide>0||doing(p,SLIDE,TRIP,DIVE)
