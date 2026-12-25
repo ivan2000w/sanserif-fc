@@ -25,8 +25,7 @@ export function drive(p,dx,dz,speed,dt,keen=1){
  if(need<1e-6)return
  const along=v>.3?(ax*p.vx+az*p.vz)/(need*v):1,k=along*along
  const most=(along>0?gain*(1-.66*min(1,v/9.4)**1.6):brake)*k+swerve*(1-k)
- // A goalkeeper only covers a few metres, on quick feet.
- const change=min(need*(1-Math.exp(-dt*(keen>1.5?22:12))),(keen>1.5?min(limit,most*keen):most*(p.slot?keen:1.7))*dt)/need
+ const change=min(need*(1-Math.exp(-dt*(keen>1.5?22:12))),(keen>1.5?min(limit,most*keen):most*keen)*dt)/need
  p.vx+=ax*change;p.vz+=az*change
 }
 // Where the body turns to: the way it runs, and already towards where it wants

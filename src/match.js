@@ -1,3 +1,4 @@
+import {face,shuffle} from './guard.js'
 import {comeOut,reacts,stretch,smother,between} from './keeper.js'
 import {decide} from './decide.js'
 import {deflect,astray} from './deflect.js'
@@ -339,7 +340,7 @@ export class Match{
  speed=spent(p,speed)*(p.block>0?.13:doing(p,SLIDE)&&p.act.t<1?.5:p.boost>this.elapsed?1.13:1)
  // Whoever is steered by hand answers a little quicker than the rest.
  {const d=length(dx,dz)||1;p.wx=dx/d*speed;p.wz=dz/d*speed}
- drive(p,dx,dz,speed,dt,this.steered(p)&&(this.humans||!p.side)?1.6:sharp(p)*(p.easy||1));p.easy=0
+ drive(p,dx,dz,speed,dt,this.steered(p)&&(this.humans||!p.side)?1.6:(p.slot?sharp(p):1.7)*(p.easy||1));p.easy=0
  p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
  let vel=length(p.vx,p.vz)
  if(vel>.6||p!==this.owner){
@@ -364,7 +365,7 @@ export class Match{
  if(p===o&&this.dead?.kind==='kickoff'){takeKickOff(this);return}
  if(p===o){
  if(!p.slot&&atFeet(this,p)){buildUp(this,p,dt);return}
- if(!p.slot){if(canRelease(this,p,p.side?.85:2.2)&&!doing(p,DIVE)&&!(p.tale&&wild(this)&&longClear(this,p)))this.fire('pass',this.passTarget(p,[0,0]));else if(!doing(p,DIVE)){this.move(p,0,0,0,dt);p.ang=dir*Math.PI/2}return}
+ if(!p.slot){if(canRelease(this,p,p.side?.85:2.2)&&!doing(p,DIVE)&&!(p.tale&&wild(this)&&longClear(this,p)))this.fire('pass',this.passTarget(p,[0,0]));else if(!doing(p,DIVE)){const {ang,veer,faced}=p;this.move(p,0,0,0,dt);Object.assign(p,{ang,veer,faced});face(this,p,dt,true)}return}
  if(p.tale&&wild(this)&&express(this,p,dt))return
  decide(this,p,dt);return}
  if(!p.slot){
@@ -386,7 +387,9 @@ export class Match{
  // back and for anything behind the defence.
  const up=range(threat*.06,0,4)+(o&&attack?range((threat-18)*.25,0,11):0)
  const x=shot?p.x:near&&!this.travel?b.x:dir*(-51+up),z=near&&!this.travel?b.z:dest
- this.walk(p,x,z,(length(p.x-x,p.z-z)>7?6.6:4.35)*g,dt);p.ang=dir*Math.PI*.5;return}
+ const speed=(length(p.x-x,p.z-z)>7?6.6:4.35)*g,flying=this.travel?.kind==='shot'||doing(p,DIVE)
+ if(flying){const {ang,veer,faced}=p;this.walk(p,x,z,speed,dt);Object.assign(p,{ang,veer,faced})}else shuffle(this,p,x,z,speed,dt)
+ face(this,p,dt,flying);return}
  if(!o&&contest(this,p,dt))return
  if(this.corner&&holdCorner(this,p,dt))return
  if(!o&&p===hunter&&this.travel?.kind==='loose'){const at=meet(this,p,7.6);this.walk(p,at.x,at.z,8.2*g,dt);return}
