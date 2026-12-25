@@ -443,7 +443,7 @@ for(const half of [1,2])for(const side of [0,1]){
  m.start(side);m.dead=null
  const dir=m.dir(side)
  let runner,startX,first=65
- for(let i=0;i<310;i++){
+ for(let i=0;i<340;i++){
   // The team-mate who shows short may need a moment longer.
   if(i===first&&i<95&&!m.p.some(p=>p.call===1))first++
   if(i===first||i===170){

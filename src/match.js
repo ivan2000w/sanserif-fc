@@ -1,3 +1,4 @@
+import {thread} from './lane.js'
 import {face,shuffle} from './guard.js'
 import {comeOut,reacts,stretch,smother,between} from './keeper.js'
 import {decide} from './decide.js'
@@ -195,7 +196,9 @@ export class Match{
  if(kind==='pass'){
  s.tries++;let dt=Math.min(1,D(p,target)/19)
  x=range(target.x+target.vx*dt*.68+(through?dir*(2+6*q):0),-50,50);z=range(target.z+target.vz*dt*.65,-32,32)
- speed=passSpeed(range(length(x-b.x,z-b.z)*.55+12,14,31),q);if(driven)speed=Math.min(37,speed*1.27)
+ const pace=d=>{const v=passSpeed(range(d*.55+12,14,31),q);return driven?Math.min(37,v*1.27):v}
+ if(through===true&&p.slot&&(this.humans||!p.side)&&this.opts.lane!==0)({x,z}=thread(this,p,target,x,z,pace))
+ speed=pace(length(x-b.x,z-b.z))
  }else{
  const penaltyKick=!!this.free?.penalty
  s.shots++;this.mark(p,'shots');x=dir*52.6
@@ -517,8 +520,9 @@ export class Match{
  if(p===t.p&&(t.kind==='throw'||t.fresh||t.age<.45)||p.block>0)continue
  if(t.kind==='shot'&&t.p.side===p.side&&t.age<1.45)continue
  if(tooClose(t,p)||beaten(this,t,p))continue
- // A team-mate standing beside the passer lets the ball go by.
- if(t.kind==='pass'&&t.target&&t.target!==p&&p!==t.p&&t.p.side===p.side&&t.age<.22)continue
+ // A team-mate standing beside the passer lets the ball go by, and so does
+ // anybody on the way of a through ball meant for a runner.
+ if(t.kind==='pass'&&t.target&&t.target!==p&&p!==t.p&&t.p.side===p.side&&(t.age<.22||t.lead&&(this.humans||!p.side)&&length(b.vx,b.vz)>8))continue
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
  // Outside his area a goalkeeper has only his feet.
  const feet=p.slot||!hands(this,p,b)
