@@ -81,7 +81,8 @@ export class Match{
  const previous=(q||this.travel?.p)
  endSkill(q);delete p.go;p.held=0
  const turnover=previous&&previous.side!==p.side
- p.grip=previous?.side!==p.side&&hands(this,p,this.b)
+ // Hands on everything but what a team-mate plays to him on purpose.
+ p.grip=hands(this,p,this.b)&&(previous?.side!==p.side||!q&&!['pass','throw'].includes(this.travel?.kind))
  this.touched(p,q);touched(this,p)
  if(turnover)this.counterTime=2.65
  for(const player of this.p)delete player.challengeAt
@@ -266,7 +267,8 @@ export class Match{
  this.walk(p,dir*Math.min(49,dir*p.x+9),p.z*.96,8.9,dt)
  return true
  }
- canTackle(p){return this.guard<=.08&&!protectedFrom(this,p)}
+ // Never out of a goalkeeper's hands, nor before a restart has been taken.
+ canTackle(p){return this.guard<=.08&&atFeet(this,this.owner)&&!protectedFrom(this,p)}
  action(key,m,power,mod,aim){
  if(this.delay||this.over||this.interval)return
  m=heading(m)
@@ -317,7 +319,7 @@ export class Match{
  p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
  const o=this.owner
  if(!o)late(this,p)
- else if(o.side!==p.side&&D(p,o)<1.88&&this.guard<=.1&&!this.called){
+ else if(o.side!==p.side&&D(p,o)<1.88&&this.guard<=.1&&!this.called&&atFeet(this,o)){
   const open=o.shield||!protectedFrom(this,p)
   // One verdict per slide.
   if(p.judged!==this.touch&&(open||D(p,o)<1.15)){p.judged=this.touch;if(judge(this,p,o,'slide'))return}
