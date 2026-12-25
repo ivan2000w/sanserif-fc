@@ -19,7 +19,7 @@ import {setupPK,pick,advancePK} from './penalties.js'
 import{Match}from'./match.js'
 import {formations,standard,spotsOf,refit,readTactic} from './formations.js'
 import{view}from'./scene.js'
-import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,advance,matchFacts,topScorers,otherResults} from './cup.js'
+import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,won,advance,matchFacts,topScorers,otherResults} from './cup.js'
 import {Duo,devices,connected,halves} from './duo.js'
 import {Reel,format,keep,possible} from './reel.js'
 import {beyond,verdictText} from './offside.js'
@@ -29,6 +29,7 @@ import {clockText} from './clock.js'
 import {Replay} from './replay.js'
 import {Coach,keyName} from './coach.js'
 import {Film} from './film.js'
+import {captainOf,scenes} from './ceremony.js'
 import {lines,cards} from './lineup.js'
 import {Contacts,contactSound,shaker} from './contact.js'
 import {best} from './report.js'
@@ -423,6 +424,13 @@ function duoTeams(teams){
  const first=()=>prepare({side:0,bans:[],title:(versus?'J1':'À deux')+' &nbsp; / &nbsp; Sanserif FC',cta:versus?'Au tour de J2':'Coup d’envoi',go:versus?second:go,back:showDuo})
  first()
 }
+// Once per match, before the ceremony, so that a closed page loses no cup.
+function recordCup(){
+ if(match.recorded)return
+ const score=finalScore(match)
+ match.road=[...cup.results,score];match.round=cup.round
+ match.recorded=advance(cup,score,matchFacts(match));cup=match.recorded.cup;saveCup()
+}
 function fullTime(){
  const score=finalScore(match),[a,b]=score.goals,draw=!score.pens&&a===b
  const wasCup=cupMatch,round=cup.round
@@ -431,10 +439,7 @@ function fullTime(){
  if(wasCup){
   if(draw){note='Match nul. La place se joue aux tirs au but.';next='Tirs au but';go=shootout}
   else{
-   if(!match.recorded){
-    match.recorded=advance(cup,score,matchFacts(match));match.round=round
-    cup=match.recorded.cup;saveCup()
-   }
+   recordCup()
    const {state}=match.recorded
    note={out:'Éliminé en '+rounds[match.round].name.toLowerCase()+'. La coupe recommence au premier tour.',
     through:'Qualifié ! Prochain tour : '+rounds[cup.round].name.toLowerCase()+' contre '+rivals[rounds[cup.round].rival].name+'.',
@@ -462,9 +467,10 @@ function fullTime(){
  if(move)html+='<div class="advice"><span>'+move+'</span><button id="level">Passer en automatique</button></div>'
  html+=relevel()
  html+=statLines()+goalLines()+clipRow()+'<div class="actions"><button id="cont" class="go">'+next+'</button>'+
-  (draw&&!wasCup&&!leagueMatch&&!duo?'<button id="decide">Tirs au but</button>':'')+'<button id="quit">Accueil</button></div>'
+  (draw&&!wasCup&&!leagueMatch&&!duo?'<button id="decide">Tirs au but</button>':'')+(crowned()?'<button id="again">Revoir la cérémonie</button>':'')+'<button id="quit">Accueil</button></div>'
  modal(html,'pause')
  if(move)bind('level',()=>{opts.skill=0;save();$('level').textContent='C’est noté';$('level').disabled=true})
+ if($('again'))bind('again',()=>{resume();crown(true)})
  bindClips(fullTime);bind('quit',home);bind('cont',go);if($('decide'))bind('decide',shootout)
 }
 function statLines(){
@@ -507,7 +513,7 @@ function goalLines(){
 }
 const talkLabel=()=>'Commentaires : '+(opts.voice?'oui':'non')
 function shootout(){
- unlock();setupPK(match);duelLayout();$('home').hidden=true;$('hud').hidden=false;ttl=0;goal=false;resume();stadium.begin(match);paint(2)
+ unlock();closed=null;setupPK(match);duelLayout();$('home').hidden=true;$('hud').hidden=false;ttl=0;goal=false;resume();stadium.begin(match);paint(2)
 }
 const trophy='<div class="trophy" aria-hidden="true"><svg viewBox="0 0 120 120"><g fill="none" stroke="#f2c14e" stroke-width="7"><path d="M34 26H16c0 24 8 34 24 36M86 26h18c0 24-8 34-24 36"/></g><path fill="#f7d774" d="M32 14h56v28c0 22-12 34-28 34S32 64 32 42Z"/><path fill="#fff3c0" d="M40 20h8v24c0 10 3 17 8 22-10-3-16-12-16-26Z"/><path fill="#e0a92f" d="M54 74h12v16H54ZM40 90h40v8H40Z"/><path fill="#8a5a1c" d="M34 98h52v10H34Z"/></svg>'+Array.from({length:22},(_,i)=>'<i style="left:'+(i*37%100)+'%;animation-delay:'+(i*13%20)/10+'s;background:'+['#f7d774','#97d7ff','#fff','#1b4567'][i%4]+'"></i>').join('')+'</div>'
 function scorerLine(scorers,before=''){
@@ -626,6 +632,7 @@ function captions(){
  el.innerHTML=(name==='stadium'?'<div class="title"><small>'+title+'</small><strong>Sanserif FC</strong><i>contre</i><strong>'+match.rival.name+'</strong></div>'
   :name==='tunnel'?'<div class="title low"><small>'+title+'</small><strong>L’entrée des équipes</strong></div>'
   :lines[name]?lineCaption(name)
+  :scenes[name]?galaCaption(name)
   :'<div class="title low"><small>'+(name==='half'?'Mi-temps':'Coup de sifflet final')+'</small><strong>Sanserif FC &nbsp;'+a.goals+' − '+b.goals+'&nbsp; '+match.rival.name+'</strong></div>')+skip
 }
 // The names under the presented players, in the colours of their team.
@@ -637,6 +644,16 @@ function lineCaption(name){
  if(cast.length===1){const [c]=cast;return head+'<div class="solo" style="'+late(c)+'"><b>'+c.p.no+'</b><span>'+(def[c.p.id]?.full||c.p.name)+'</span></div>'}
  return head+cast.map(c=>'<div class="mark" style="left:'+c.left.toFixed(1)+'%;'+late(c)+'"><b>'+c.p.no+'</b><span>'+c.p.name+'<small>'+c.p.post.pos+'</small></span></div>').join('')
 }
+// Words over the trophy ceremony.
+function galaCaption(name){
+ const {second,captain}=film.who,low=(small,strong)=>'<div class="title low"><small>'+small+'</small><strong>'+strong+'</strong></div>'
+ if(name==='honours')return low('Coupe &nbsp; / &nbsp; Finale','Haie d’honneur pour les champions')
+ if(name==='cup')return low('Le trophée','À toi, '+(def[captain.id]?.full||captain.name))
+ if(name==='share')return low(best(match)?.id===second.id?'Homme de la finale':'À son tour',def[second.id]?.full||second.name)
+ if(name==='lift')return '<div class="champions" style="animation-delay:'+(scenes.lift.at+.15)+'s"><small>Vainqueur de la coupe</small><strong>Champions !</strong></div>'
+ const road=match.road||[]
+ return '<i class="flash"></i><div class="road"><small>Sanserif FC &nbsp; · &nbsp; '+label(cup.titles,'coupe gagnée','coupes gagnées')+'</small>'+road.map((r,i)=>'<span><b>'+rounds[i].name+'</b>'+rivals[rounds[i].rival].name+'<em>'+scoreText(r)+'</em></span>').join('')+'</div>'
+}
 function skipFilm(){if(!film.playing)return false;film.stop();endFilm();return true}
 function endFilm(){
  captions()
@@ -645,6 +662,24 @@ function endFilm(){
 }
 function breather(){rested=match;film.rest(match);captions()}
 // The last picture of a match. Without a winner of ours it stays sober.
+const crowned=()=>cupMatch&&!!match?.over&&(match.recorded?match.recorded.state==='champion':cup.round===rounds.length-1&&won(finalScore(match)))
+// The cup is won: podium, trophy and team picture. After a shoot-out, or when
+// it is watched again, it starts at once.
+function crown(again=false){
+ closed=match;recordCup()
+ const star=best(match),field=match.teams[0].filter(p=>!p.off),captain=captainOf(match),of=id=>field.find(p=>p.id===id&&p!==captain)
+ const second=of(star?.id)||topScorers({scorers:match.recorded.scorers}).map(s=>of(s.id)).find(Boolean)
+ film.crown(match,field.find(p=>p.slot&&p.id===star?.id)||field.at(-1),second,again||!!match.pk);moment='';captions()
+}
+let moment=''
+// Sounds that belong to a scene of the ceremony, each once.
+function applaud(){
+ if(film.kind!=='crown'||!scenes[film.name])return
+ const now=film.name==='lift'?film.clock>=scenes.lift.at?'burst':'':film.name
+ if(!now||now===moment)return
+ moment=now;stadium.ceremony(now,anthem.chosen)
+ if(now==='burst'){shake('goal');if(opts.sound)anthem.play(sound,goalDelay)}
+}
 function finale(){
  closed=match
  const [a,b]=match.stats,star=best(match),field=match.teams[0].filter(p=>p.slot&&!p.off)
@@ -655,7 +690,7 @@ function playFilm(dt){
  $('pointer').hidden=$('receiver').hidden=$('coach').hidden=true
  const going=film.step(match,dt,innerWidth/innerHeight,(scene,ball,active,fresh)=>draw(ball,active,fresh?2:dt,1,labels,scene))
  document.body.classList.toggle('celebrate',going&&!!draw.celebration)
- if(going)captions();else endFilm()
+ if(going){captions();applaud()}else endFilm()
 }
 const meter=gauge($('power'))
 function resetKeys(){duo?.clear();meter.cancel();keys.clear();letGo();touch.clear();ball=null}
@@ -1069,7 +1104,7 @@ function tick(t){
  else for(let i=0;i<n;i++)if(match.pk)advancePK(match,dt/n);else if(duo){duo.step(match);match.onlineUpdate(dt/n);match.active=match.local}else{if(match.follows)balance(match,dt/n);match.update(dt/n,move(),sprinting(),pressing())}
  if(!online.playing&&!match.pk)replay.record(match)
  if(!match.pk)feelContacts()
- stadium.tick(dt);paint(dt);teach(dt);if(!online.playing&&(match.interval||match.over)){if(match.over&&!match.pk&&opts.walk&&closed!==match)finale();else if(match.interval&&opts.walk&&rested!==match)breather();else pause()}}
+ stadium.tick(dt);paint(dt);teach(dt);if(!online.playing&&(match.interval||match.over)){if(crowned()&&closed!==match&&!matchMedia('(prefers-reduced-motion:reduce)').matches)crown();else if(match.over&&!match.pk&&opts.walk&&closed!==match)finale();else if(match.interval&&opts.walk&&rested!==match)breather();else pause()}}
  requestAnimationFrame(tick)}
 requestAnimationFrame(tick)
 

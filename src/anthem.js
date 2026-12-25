@@ -122,7 +122,7 @@ export function goalMusic(){
    })
   }
  }
- return {play,stop,configure}
+ return {play,stop,configure,get chosen(){return !!saved}}
 }
 
 export const songControls=`<section class="goalMusic">

@@ -213,6 +213,17 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
   },
   effect:(kind,code)=>announcer.effect(kind,code),
   replay:()=>announcer.replay(),
+  // The stand during the trophy ceremony. `music` leaves room for the goal music.
+  ceremony(moment,music=false){
+   crowd.mood({honours:.6,cup:.35,burst:1,share:.9,photo:.8}[moment]??mood)
+   if(moment==='honours')crowd.cue('applause')
+   else if(moment==='cup')crowd.cue('swell')
+   else if(moment==='burst'){
+    crowd.cue('roar')
+    const token=this.token;if(!music)setTimeout(()=>{if(this.token===token&&on())crowd.cue('song')},2600)
+   }else if(moment==='share')crowd.cue('cheer')
+   else if(moment==='photo')crowd.cue('chant')
+  },
   // The crowd for a goal video, and its sound for the recorder. The player's
   // own goal music stays out of it.
   reel:{

@@ -6,6 +6,7 @@ import {goalDelay,soloLead} from './celebrations.js'
 import {begin,tick,REGRET} from './acts.js'
 import {habit} from './pause.js'
 import {lines,staged} from './lineup.js'
+import {scenes,show,cast as ceremony,staged as honoured} from './ceremony.js'
 
 const {sin,cos,atan2,hypot,min,max,PI,sign}=Math
 const clamp=(v,a,b)=>max(a,min(b,v)),mix=(a,b,k)=>a+(b-a)*k
@@ -35,7 +36,7 @@ export const walkOut=(full=true)=>full?['stadium','tunnel',...Object.keys(lines)
 
 export class Film{
  constructor(){this.clear()}
- clear(){this.list=null;this.at=0;this.clock=0;this.kind='';this.name=''}
+ clear(){this.list=this.who=null;this.at=0;this.clock=0;this.kind='';this.name=''}
  get playing(){return !!this.list}
  // Before the match.
  open(m,full=true){
@@ -45,6 +46,11 @@ export class Film{
  close(m,won,hero){
   this.clear();this.kind=won?'won':'lost';this.hero=hero;this.list=[this.kind];this.stage(m)
  }
+ // After a won cup final: the same, then the ceremony. `second` is the next
+ // one to lift the cup, `again` leaves out the first scene.
+ crown(m,hero,second,again=false){
+  this.clear();this.kind='crown';this.hero=hero;this.who=ceremony(m,second);this.list=again?[...show]:['won',...show];this.stage(m)
+ }
  // Half-time: everyone heads for the dressing rooms.
  rest(m){this.clear();this.kind='half';this.list=['half'];this.stage(m)}
  stop(){this.clear()}
@@ -52,7 +58,7 @@ export class Film{
   const name=this.name=this.list[this.at]
   this.clock=0;this.fresh=true
   this.cast=m.p.map(p=>({phase:p.phase,...Object.fromEntries(fields.map(k=>[k,p[k]]))}))
-  if(shots[name])return
+  if(shots[name]||scenes[name])return
   if(name==='half'){
    // Two loose groups on their way to the tunnel, talking it over.
    const sides=[0,0]
@@ -79,14 +85,14 @@ export class Film{
  // Draws one picture. Returns false once the scene is over.
  step(m,dt,aspect,draw){
   if(!this.list)return false
-  const shot=shots[this.name],length=shot?shot.time:this.kind==='won'?4.75:this.kind==='half'?3.4:4.2
+  const shot=shots[this.name]||scenes[this.name],length=shot?shot.time:this.name==='won'?4.75:this.kind==='half'?3.4:4.2
   if(this.clock>=length){
    if(++this.at>=this.list.length){this.clear();return false}
    this.stage(m);return this.step(m,0,aspect,draw)
   }
   const t=this.clock,fresh=this.fresh
   this.clock+=dt;this.fresh=false
-  let film=null,view,eyes=null
+  let film=null,view,eyes=null,gala=this.who?{}:null
   const teams=m.teams.map(order),cast=this.cast.filter((q,i)=>!m.p[i].off)
   if(lines[this.name]){
    const set=staged(m,this.name,t,aspect)
@@ -96,6 +102,14 @@ export class Film{
    }
    film=set.film;eyes=set.eyes
    view={active:m.teams[film.set][0],last:m.last,restart:null,delay:0}
+  }else if(scenes[this.name]){
+   const set=honoured(m,this.name,t,aspect,this.who)
+   for(const [p,place] of set.places){
+    const q=this.cast[m.p.indexOf(p)],on=hypot(place.vx,place.vz)
+    Object.assign(q,quiet,{act:null,raised:0,medal:false},place);q.phase+=cadence(on)*dt
+   }
+   film=set.film;gala=set.gala
+   view={active:this.who.captain,last:m.last,restart:null,delay:0}
   }else if(shot){
    teams.forEach((team,side)=>team.forEach((p,i)=>{
     const q=this.cast[m.p.indexOf(p)],phase=q.phase
@@ -115,7 +129,7 @@ export class Film{
     q.x=clamp(q.x+q.vx*dt,-52,52);q.z=clamp(q.z+q.vz*dt,-33.5,33.5);q.phase+=cadence(hypot(q.vx,q.vz))*dt
     tick(q,dt)
    }
-   if(this.kind==='won')view={active:this.hero,last:this.hero,restart:{type:'goal'},delay:goalDelay-soloLead-1-t}
+   if(this.name==='won')view={active:this.hero,last:this.hero,restart:{type:'goal'},delay:goalDelay-soloLead-1-t}
    else{
     // One of ours in the foreground, the pitch emptying behind.
     const p=this.hero,q=this.cast[m.p.indexOf(p)],a=mix(-.7,.35,smooth(t/length)),r=wide(aspect)?6.4:5
@@ -124,27 +138,29 @@ export class Film{
     view={active:p,last:m.last,restart:null,delay:0}
    }
   }
-  const end=this.kind==='won'?m.dir(0):1
+  const end=this.name==='won'?m.dir(0):1
   const scene=Object.create(m,Object.fromEntries(Object.entries({
-   owner:null,throwIn:null,throwAim:null,travel:null,free:null,corner:null,wait:false,shot:null,film,closing:this.kind==='won',
+   owner:null,throwIn:null,throwAim:null,travel:null,free:null,corner:null,wait:false,shot:null,pk:null,film,gala,closing:this.name==='won',
    elapsed:fresh?0:1,...view
   }).map(([k,value])=>[k,{value,writable:true}])))
   // Out of the way: on the centre spot, in a net, or where everyone is looking.
   // In the line-up they look into the camera.
-  const ball=eyes?{x:eyes[0],y:eyes[1],z:eyes[2],vx:0,vy:0,vz:0}:this.kind==='won'?{x:end*49,y:.205,z:0,vx:0,vy:0,vz:0}:{x:this.kind==='lost'?-49:0,y:.205,z:this.kind==='half'?-41:0,vx:0,vy:0,vz:0}
+  const ball=eyes?{x:eyes[0],y:eyes[1],z:eyes[2],vx:0,vy:0,vz:0}:this.name==='won'?{x:end*49,y:.205,z:0,vx:0,vy:0,vz:0}:{x:this.kind==='lost'?-49:0,y:.205,z:this.kind==='half'||scenes[this.name]?-41:0,vx:0,vy:0,vz:0}
   const live=m.p.map(p=>[fields.map(k=>p[k]),p.act,p.skill,p.throwPhase])
   try{
    m.p.forEach((p,i)=>{
     const q=this.cast[i]
     for(const k of fields)p[k]=q[k]
     if(q.act)p.act=q.act;else delete p.act
-    delete p.skill;delete p.throwPhase
+    p.raised=q.raised;p.medal=q.medal
+     delete p.skill;delete p.throwPhase
    })
    draw(scene,ball,view.active,fresh)
   }finally{
    m.p.forEach((p,i)=>{
     const [values,act,skill,phase]=live[i]
     fields.forEach((k,j)=>p[k]=values[j])
+    delete p.raised;delete p.medal
     if(act)p.act=act;else delete p.act
     if(skill)p.skill=skill
     if(phase!==undefined)p.throwPhase=phase

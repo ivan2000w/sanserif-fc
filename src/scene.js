@@ -12,6 +12,7 @@ import {officials} from './officials.js'
 import {perform,writeBones} from './acting.js'
 import {reflections} from './reflections.js'
 import {backdrop} from './backdrop.js'
+import {podium} from './podium.js'
 import * as T from 'three'
 const PI=Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 export function view(root,people,roster){
@@ -86,6 +87,7 @@ export function view(root,people,roster){
  if(!small)setTimeout(()=>newHead.prepare(people.filter(p=>!p.side&&!p.tale).map(p=>p.id)),2500)
  const referees=officials({scene,tex,flat,dark,rig,farRig,perform,writeBones,small})
  const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small,perform,writeBones})
+ const gala=podium({scene,tex,small})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
  let chase=null,netActive=false,near=0,setPiece=0,skipped=0
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
@@ -183,6 +185,7 @@ export function view(root,people,roster){
  if(held?.shift){const {x,y,z}=held.shift;orb.position.x+=x;orb.position.y=Math.max(radius,orb.position.y+y);orb.position.z+=z;shadow.position.x+=x;shadow.position.z+=z}
  else if(held){orb.position.set(held.x,held.y,held.z);shadow.position.set(held.x,.019,held.z)}
  turn(b,radius,dt)
+ gala(m.gala,squad.grasp,dt,cam)
  // An upright video stays closer to the scorer.
  lines(m.shot)
  cam.zoom=fixed&&hero&&!view?1.35:1

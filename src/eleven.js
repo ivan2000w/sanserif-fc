@@ -11,7 +11,9 @@ import {celebrate,choices,KNEE_SLIDE,kneesAt} from './celebrations.js'
 import {looks} from './looks.js'
 import {heads,readDistant} from './head.js'
 import {react,around,embrace} from './group.js'
-import {KNEES,ARMS} from './acts.js'
+import {KNEES,ARMS,CUP} from './acts.js'
+import {LIFT,PRIZE} from './ceremony.js'
+import {medal} from './podium.js'
 import {isParty,rolling,BOWLING,SELFIE,SHIRT,FRIEND} from './parties.js'
 import {holding} from './stunts.js'
 import {jersey,printVest} from './jersey.js'
@@ -158,14 +160,16 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   // Celebrations and hugs are drawn by motion.js. All the rest
   // comes from acting.js, and the two are blended where they meet.
   if(planned){animate(bones,m);readBones(bones,posed,m.hip,m.shift||0)}
-  const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,joy,ready:track||afterGoal?null:v.ready,other:posed,otherWeight:planned,calm:player.act?.k===ARMS,
+  const s=perform(player,v,dt,clock,ball,p===owner,v.size,{signal:m.signal,wave:m.wave,arms:wings,joy,ready:track||afterGoal?null:v.ready,other:posed,otherWeight:planned,calm:player.act?.k===ARMS||player.act?.k===CUP,
    coming:!p.slot&&!owner&&!p.off&&drift?arrival(p,ball,drift):null,still:!!track,thrown,strike:track||afterGoal&&scored?null:boot.swing(p),touching,meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
   v.cocked=p.windup>.05&&!p.act?v.acting.leg:0
   if(v.fist!==s.fist||v.wide!==v.drawn){v.fist=s.fist;v.drawn=v.wide;v.detail(v.wide,v.fist)}
   const c=Math.cos(ang),n=Math.sin(ang),rx=s.root[0]*v.size[0],rz=s.root[2]*v.size[2]
   const px=x+rx*c+rz*n,pz=z-rx*n+rz*c
-  body.position.set(px,s.root[1]*ht+(p.act?0:p.lift||0)+(m.jump||0),pz)
+  // On the podium the grass is a little higher.
+  const floor=p.raised||0
+  body.position.set(px,floor+s.root[1]*ht+(p.act?0:p.lift||0)+(m.jump||0),pz)
   body.rotation.set(0,ang,0)
   if(p.grip&&p===owner||boot.carried(p)){
    // The ball a goalkeeper holds is drawn in the hands.
@@ -198,10 +202,17 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const phone=joy?.style===SELFIE&&!joy.role&&joy.t>-.4
   if(phone&&!v.phone){v.phone=new T.Mesh(new T.BoxGeometry(.076,.15,.01),new T.MeshStandardMaterial({color:0x11151d,roughness:.35}));bones[7].add(v.phone);v.phone.position.set(.02,-.12,.03)}
   if(v.phone)v.phone.visible=!!phone
-  v.shadow.position.set(px,.012,pz)
+  v.shadow.position.set(px,.012+floor,pz)
+  if(p.medal&&!v.medal){v.medal=medal(tex);bones[2].add(v.medal)}
+  if(v.medal)v.medal.visible=!!p.medal
+  if(player.act?.k===CUP&&(player.act.h===LIFT||player.act.h===PRIZE)){
+   const [w,h,d]=v.size,world=(q,out)=>out.set(x+q.x*w*c+q.z*d*n,floor+q.y*h,z-q.x*w*n+q.z*d*c)
+   world(palms(s,hands,[7]),right);world(palms(s,hands,[13]),left)
+   squad.grasp={right,left,ang,up:player.act.h===LIFT?Math.min(1,Math.max(0,(player.act.at+.08)/.42)):0}
+  }
  }
- return (team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null,dead=null,style=null)=>{
-  colours=rival;held=null
+ const squad=(team,shootout,dt,ball,owner,hero,elapsed,styles=choices,afterGoal=0,group=null,camera=null,rival=rivals.rouges,scored=null,dead=null,style=null)=>{
+  colours=rival;held=null;squad.grasp=null
   if(cloth)cloth.group.visible=false
   if(!group)friend=null
   clock+=Math.min(dt,.1)
@@ -223,4 +234,5 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   before={x:ball.x,y:ball.y,z:ball.z};last=held||before
   return held||(shift?{shift}:null)
  }
+ return squad
 }

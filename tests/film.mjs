@@ -5,6 +5,7 @@ import {Film,walkOut} from '../src/film.js'
 import {lines,presented,staged,cards} from '../src/lineup.js'
 import {formations} from '../src/formations.js'
 import {ARMS} from '../src/acts.js'
+import {show,captainOf,LIFT,PRIZE} from '../src/ceremony.js'
 
 const squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url)))
 const solo=()=>new Match(squad,{seconds:90,skill:1,fouls:0},()=>{})
@@ -18,7 +19,7 @@ const watch=(film,m,aspect=1.7,each=()=>{})=>{
   for(const p of m.p)if(p.off)assert(Math.abs(p.x)>99,'sent off means gone')
   if(scene.film)assert([...scene.film.at,...scene.film.to,scene.film.fov].every(Number.isFinite))
   each(scene)
- })){time+=1/30;assert(time<30,'every scene ends');assert.equal(picture(m),before,'the match is untouched')}
+ })){time+=1/30;assert(time<35,'every scene ends');assert.equal(picture(m),before,'the match is untouched')}
  assert.equal(picture(m),before);assert(!film.playing);return {names,time}
 }
 {
@@ -58,5 +59,24 @@ for(const formation of Object.keys(formations))for(const aspect of [.46,1.33,1.7
   for(const {p} of cast){const q=places.get(p);assert(q.act.k===ARMS&&q.act.t>1.2,'time to see the arms crossed');assert(q.vz<.3)}
  }
  assert.equal(shown.length,22);assert.equal(new Set(shown).size,22)
+}
+for(const [aspect,pk] of [[1.78,false],[.46,true]]){
+ // The trophy ceremony, also with players sent off on both sides.
+ const m=solo();for(const p of [m.teams[0][3],m.teams[1][6]])Object.assign(p,{off:true,x:300,z:300})
+ const film=new Film(),captain=captainOf(m),holders=new Set(),bursts=[]
+ film.crown(m,m.teams[0][9],captain,pk)
+ const seen=watch(film,m,aspect,scene=>{
+  if(!scene.gala.name)return
+  assert.equal(scene.pk,null)
+  const on=m.p.filter(p=>!p.off)
+  for(const a of on)for(const b of on)if(a!==b)assert(Math.hypot(a.x-b.x,a.z-b.z)>.6,scene.gala.name+': room between players')
+  for(const p of on)assert.equal(!!p.medal,!p.side,'medals for the winners')
+  const holds=on.filter(p=>[LIFT,PRIZE].includes(p.act.h))
+  assert.equal(holds.length,['honours','cup'].includes(scene.gala.name)?0:1,'one cup');holds.forEach(p=>holders.add(p))
+  if(scene.gala.burst>=0)bursts.push(scene.gala.name)
+ })
+ assert.deepEqual(seen.names,[...pk?[]:['won'],...show]);assert(seen.time<32)
+ assert.equal(holders.size,2,'two of them lift it');assert(holders.has(captain));assert(bursts.includes('lift'))
+ assert(m.p.every(p=>!('raised'in p)&&!('medal'in p)),'nothing stays behind')
 }
 console.log('film ok')
