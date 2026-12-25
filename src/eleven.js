@@ -102,9 +102,15 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const v=vs[i],{body,bones}=v
   body.visible=v.shadow.visible=show
   if(!show)return
-  const player=track||(afterGoal&&scored?react(p,afterGoal,scored):boot.body(runUp(v,p,dead,dt,boot.behind(p)),p))
+  let player=track||(afterGoal&&scored?react(p,afterGoal,scored):boot.body(runUp(v,p,dead,dt,boot.behind(p)),p))
+  // Nobody faces another way from one picture to the next: a header or a sudden
+  // start turns the body as fast as a kick does, no faster.
+  if(!track&&!afterGoal&&!p.preview&&dt>0&&dt<.1&&v.shown!==undefined&&Math.hypot(player.x-v.atX,player.z-v.atZ)<1){
+   const by=Math.atan2(Math.sin(player.ang-v.shown),Math.cos(player.ang-v.shown)),most=22*dt
+   if(Math.abs(by)>most+.001)player={...player,ang:v.shown+Math.sign(by)*most}
+  }
   const {ang,x,z,side,id:k,no,tale}=player
-  v.shown=ang
+  v.shown=ang;v.atX=x;v.atZ=z
   const look=tale||looks[k],{skin,height:ht,width}=look
   const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:homeShirt
   // Whoever shows their own shirt wears a white one underneath.

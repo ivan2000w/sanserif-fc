@@ -22,4 +22,12 @@ for(const side of [0,1]){
  for(let i=0;i<27;i++){m.elapsed+=1/90;Object.assign(m.b,{x:-dir*24,z:-20,vx:0,vz:0});m.bot(k,1/90,null)}
  assert(Math.abs(turn(k.ang,front))<.12,`square: ${turn(k.ang,front)}`)
 }
+// A tipped ball doesn't turn a diving goalkeeper round in mid-air, and he flies on.
+for(const side of [0,1]){
+ const m=new Match(structuredClone(squad),{seconds:900,skill:1,fouls:0},()=>{}),k=m.teams[side][0],dir=m.dir(side),front=dir*Math.PI/2
+ m.wait=false;m.dead=null;m.elapsed=9;m.owner=null;Object.assign(k,{x:-dir*51,z:0,vx:0,vz:4,ang:front,act:{k:7,t:.1,s:1,h:.4}})
+ m.travel={kind:'parry',p:m.teams[1-side][9],age:0};let far=0
+ for(let i=0;i<60;i++){m.elapsed+=1/90;k.act.t+=1/90;Object.assign(m.b,{x:-dir*50,z:3+i*.1,vx:0,vz:6,y:.3});m.bot(k,1/90,null);far=Math.max(far,Math.abs(turn(k.ang,front)))}
+ assert(far<.01,`turned by ${far}`);assert(k.z>.9&&k.z<2.4,`flew ${k.z}`)
+}
 console.log('guard ok')
