@@ -81,7 +81,7 @@ export function finish(m,p,height){
  b.vy-=(height-b.y)/flight;b.y=height
  if(header&&!doing(p,HEADER)){begin(p,HEADER);p.act.t=.3}
  // A header, or any finish with a marker close by, is much harder to place.
- const spread=(header?3.2:1.6)+(foe<1.8?3:0)
+ const spread=(header?4.2:1.6)+(foe<1.8?3.6:0)+(v.untold?2:0)
  b.vz+=(Math.random()-.5)*2*spread/flight
  b.vy+=Math.random()*(header?1.5:.9)*(foe<1.8?1.5:1)/flight
 }

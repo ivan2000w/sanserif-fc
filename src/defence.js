@@ -135,7 +135,7 @@ export function defend(m,p,dt){
    }
    // Getting up to speed takes time, so run to where the carrier will be.
    const lead=clamp(d*(.052+.016*level)+Math.max(0,.06-(p.side?.45*ease(m):0)),.06,.78+.19*level)
-   const speed=8.23-(p.side?.55*mild(m):0)+.7*level+burst-(p.side?.35*ease(m):0)
+   const speed=8.23-(p.side?0.55*mild(m):0)+.7*level+burst-(p.side?.35*ease(m):0)
    // Come round a stationary player shielding the ball.
    if(d<2.6&&d>distance(p,o)+.18&&Math.hypot(o.vx,o.vz)<2.5){
     const side=Math.sign((p.x-o.x)*(b.z-o.z)-(p.z-o.z)*(b.x-o.x))||1
@@ -180,7 +180,7 @@ export function challenge(m,p){
  // of a foot. Up to Standard also from behind, or beginners never get it.
  if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+.16*mild(m)+trait(m,p).tackle-shield&&(helped(m,p)>.4||distance(b,p)<(p.contain?1.35:1.15))
  const d=distance(o,p),ball=distance(b,p)
- const level=pace(m,p.side),reach=trait(m,p).tackle-shield-(p.side?.36*mild(m):0)
+ const level=pace(m,p.side),reach=trait(m,p).tackle-shield-(p.side?0.22*mild(m):0)
  if(p.challengeAt!==undefined){
   if(m.elapsed<p.challengeAt)return false
   delete p.challengeAt
