@@ -160,6 +160,8 @@ export function organiseSupport(m){
 export function supportRun(m,p,dt){
  const run=m.support?.runs.find(r=>r.p===p)
  if(!run||!eligible(m,p))return false
+ // Team-mates ease into the space instead of darting after every new idea.
+ p.easy=run.told?1:run.role===2?.8:.6
  m.walk(p,run.x,run.z,run.speed,dt)
  return true
 }
