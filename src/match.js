@@ -1,4 +1,4 @@
-import {face,shuffle} from './guard.js'
+import {face,shuffle,soar} from './guard.js'
 import {comeOut,reacts,stretch,smother,between} from './keeper.js'
 import {decide} from './decide.js'
 import {deflect,astray} from './deflect.js'
@@ -375,8 +375,7 @@ export class Match{
  decide(this,p,dt);return}
  if(!p.slot){
  if(guess(this,p,dt))return
- // On the ground after a dive.
- if(doing(p,DIVE)&&p.act.t>.36&&p.act.t<1.05){this.move(p,0,0,0,dt);p.ang=dir*Math.PI*.5;return}
+ if(doing(p,DIVE)&&soar(this,p,dt))return
  if(!o&&this.travel?.target===p&&attack){receive(this,p,6.6,dt);return}
  const out=comeOut(this,p)
  if(out){this.walk(p,out.x,out.z,out.speed*g,dt);p.ang=Math.atan2(b.x-p.x,b.z-p.z);return}
