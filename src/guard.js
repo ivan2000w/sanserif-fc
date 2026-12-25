@@ -30,3 +30,13 @@ export function shuffle(m,p,x,z,speed,dt){
  }
  p.ang=ang;p.veer=veer;p.faced=faced
 }
+// A dive takes its course, also when the ball has been tipped away: nobody
+// turns round or sets off in mid-air. Then he lies on the ground for a moment.
+export function soar(m,p,dt){
+ const {t}=p.act
+ if(t>=1.05||t<=.36&&m.travel?.kind==='shot')return false
+ if(t>.36)m.move(p,0,0,0,dt)
+ else{p.x=clamp(p.x+p.vx*dt,-52.38,52.38);p.z=clamp(p.z+p.vz*dt,-33.94,33.94)}
+ p.ang=m.dir(p.side)*PI/2;p.veer=0;p.faced=p.ang
+ return true
+}
