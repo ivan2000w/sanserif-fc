@@ -3,6 +3,7 @@
 // is needed, which keeps the memory use low on phones.
 // Pack: uint32 header length, JSON {name:[offset,bytes,seconds]}, then MP3 data.
 import {Commentator} from './commentary.js'
+import {speakers} from './volume.js'
 
 export function readPack(buffer){
  const size=new DataView(buffer).getUint32(0,true),base=4+size
@@ -24,7 +25,7 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
   if(!c||bus)return !!bus
   bus=c.createDynamicsCompressor();bus.threshold.value=-10;bus.ratio.value=5
   // Loud moments keep some headroom, also with goal music on top.
-  out=c.createGain();out.gain.value=.68;bus.connect(out);out.connect(c.destination)
+  out=c.createGain();out.gain.value=.68;bus.connect(out);out.connect(speakers(c))
   crowdBus=c.createGain();crowdBus.connect(bus)
   voiceBus=c.createGain();voiceBus.gain.value=1.1;voiceBus.connect(bus)
   // A light noise bed until the recorded crowd has arrived, or without network.
@@ -238,6 +239,8 @@ export function atmosphere(ctx,settings,url=name=>name+'.bin'){
   },
   leave(){this.token=null;announcer.stop();this.pause(false)},
   mute(){silence()},
+  // Sound switched on in the middle of a match: fetch what was skipped.
+  wake(){if(live&&setup()){this.prepare();level()}},
   get voiceReady(){return !!pack('voix')}
  }
 }

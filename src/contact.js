@@ -1,6 +1,7 @@
 // The sound and the feel of boot, ball and grass. What happened is read from
 // the match picture by picture, so host, guests and solo hear the same.
 import {SLIDE,TACKLE} from './acts.js'
+import {speakers} from './volume.js'
 
 const {hypot,min,max}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
@@ -38,7 +39,7 @@ export function contactSound(ctx,on){
   const c=ctx()
   if(!c||!on()||c.state!=='running')return null
   if(!bus){
-   bus=c.createGain();bus.gain.value=.9;bus.connect(c.destination)
+   bus=c.createGain();bus.gain.value=.9;bus.connect(speakers(c))
    noise=c.createBuffer(1,c.sampleRate,c.sampleRate)
    const a=noise.getChannelData(0)
    for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1

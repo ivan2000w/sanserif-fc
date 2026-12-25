@@ -69,7 +69,7 @@ Le public suit aussi le match : il se lève sur une occasion, applaudit un tir m
 
 Un commentateur suit le match en français : occasions, arrêts, buts, séances de tirs au but et fins de match serrées. Il connaît les 32 joueurs et le onze des contes. Le public monte quand Sanserif approche du but, gronde, applaudit, tape des mains au corner et chante quand le jeu se calme. Après un but de Sanserif, le speaker lance le prénom du buteur et la tribune répond avec son nom, trois fois.
 
-Le bouton **Commentaires** du menu pause coupe la voix. **Réglages → Commentaires** fait la même chose avant le match, et **Son du match** coupe tout. Les sons se chargent au premier match, après l’affichage du jeu. En ligne, chaque appareil garde son propre choix. Les coups dans le ballon, les tacles et les filets ont leur propre son. **Réglages → Vibrations** coupe les vibrations du téléphone ou de la manette.
+Le bouton **Commentaires** du menu pause coupe la voix. **Réglages → Commentaires** fait la même chose avant le match, et **Son du jeu** règle le volume ou coupe tout. Le haut-parleur en haut à droite et la touche **M** coupent aussi le son à tout moment. À la manette, dans le menu pause, □ (ou X) coupe le son et les flèches gauche et droite règlent le volume. Le choix reste enregistré. Les sons se chargent au premier match, après l’affichage du jeu. En ligne, chaque appareil garde son propre choix. Les coups dans le ballon, les tacles et les filets ont leur propre son. **Réglages → Vibrations** coupe les vibrations du téléphone ou de la manette.
 
 La voix est inventée et les phrases sont originales. Les bruits de foule sont des enregistrements du domaine public. Les sources, les licences et la méthode pour ajouter une phrase sont dans [tools/commentary](tools/commentary/README.md).
 
@@ -77,7 +77,7 @@ La voix est inventée et les phrases sont originales. Les bruits de foule sont d
 
 Dans [Réglages](https://ivan2000w.github.io/sanserif-fc/#musique), choisis un fichier audio local, règle le début du refrain en secondes, puis clique sur **Écouter** et **Enregistrer**. Pour un morceau nommé « Pilé », le jeu propose 19,5 secondes. Ajuste ce repère selon ta version. Seul l’extrait reste dans ce navigateur. **Retirer** puis **Enregistrer** le supprime.
 
-La musique accompagne les buts de Sanserif pendant la célébration, jusqu’à 6,45 secondes. Elle suit aussi les tirs au but réussis, avec une durée réduite. En ligne, chaque participant choisit son extrait sur son appareil. Couper le son du match désactive la musique de but.
+La musique accompagne les buts de Sanserif pendant la célébration, jusqu’à 6,45 secondes. Elle suit aussi les tirs au but réussis, avec une durée réduite. En ligne, chaque participant choisit son extrait sur son appareil. Couper le son du jeu désactive la musique de but.
 
 ## Modèles 3D
 
