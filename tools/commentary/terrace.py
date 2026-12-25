@@ -59,7 +59,7 @@ def answers():
   save(f'hey{i}',fades(norm(wide(y,rng,.38),-15),.02,1.3))
 # The club's own song, by Ivan: the lines a whole group sings, in its three choruses.
 beat=60/129.2;first=22.94;choruses=(0,37.373,67.965)
-lines={'allez':(22.78,24.68,choruses),'nous':(24.6,26.66,choruses),'oh':(30.3,32.14,choruses),'reste':(33.8,35.05,choruses[:2])}
+lines={'allez':(22.78,24.68,choruses),'nous':(24.6,26.66,choruses),'oh':(30.3,32.14,choruses)}
 def sung(line):
  a,b,at=lines[line];t=[]
  for o in at:
@@ -71,9 +71,8 @@ def sung(line):
 songs={
  'chant0':dict(parts=[(0,'allez'),(4,'nous')],claps=[1,3,5,7],bar=8,rounds=3),
  'chant1':dict(parts=[(0,'allez'),(4,'nous'),(8,'oh'),(12,'oh')],claps=[1,3,5,7,9,11,13,15],bar=16,rounds=2),
- 'chant2':dict(parts=[(0,'reste')],claps=[3,3.5],bar=4,rounds=6),
  'song0':dict(parts=[(0,'oh')],claps=[1,3],bar=4,rounds=7)}
-offset={'allez':22.78-first,'nous':24.6-first-4*beat,'oh':30.3-first-16*beat,'reste':33.8-first-24*beat}
+offset={'allez':22.78-first,'nous':24.6-first-4*beat,'oh':30.3-first-16*beat}
 def song(name):
  c=songs[name];rng=np.random.default_rng(len(name)*10+int(name[-1]));T={l:sung(l) for _,l in c['parts']}
  n=int((1+c['bar']*c['rounds']*beat+2)*SR);dry=np.zeros((n,2));clap=np.zeros((n,2))
