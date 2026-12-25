@@ -4,7 +4,7 @@
 // reaches for the ball and the eyes follow it.
 import * as T from 'three'
 import moves from './moves.sfc'
-import {cadence} from './motion.js'
+import {cadence,stepRate} from './motion.js'
 import {trick,brace} from './skills.js'
 import {grip} from './throwin.js'
 import {reach} from './boot.js'
@@ -138,6 +138,9 @@ const gaits=[['walk',1.6],['jog',3],['run',4.6],['sprint',8]].map(([k,speed])=>(
 const S=blank(),A=blank(),B=blank(),L=blank()
 // `pace` picks the gait and follows the real speed with a short delay, as
 // arms and hips do in life.
+// How quick the steps are of the player being drawn. Quicker with the ball.
+let quick=1
+const stepping=speed=>cadence(speed)*quick
 function locomotion(p,pace,speed,phase,alert,clock){
  sample(clips.stand,.1,S);S.feet=3
  if(alert>0)blend(S,sample(clips.ready,(.5+.5*sin(clock*1.3+(p.id||0)))*.6,A),alert)
@@ -150,7 +153,7 @@ function locomotion(p,pace,speed,phase,alert,clock){
  let stride=g.stride
  if(low){sample(low.clip,phase,A,false,true);blend(A,B,k);copy(B,A);stride=mix(low.stride,g.stride,k)}
  blend(S,B,low?1:ease(pace/g.speed))
- return clamp(2*PI*speed/(cadence(speed)*stride)*(low?1:1/max(.3,ease(pace/g.speed))),.3,1.5)
+ return clamp(2*PI*speed/(stepping(speed)*stride)*(low?1:1/max(.3,ease(pace/g.speed))),.3,1.5)
 }
 
 // Ankles of the loops and how fast they move against the hips, for the search
@@ -166,10 +169,10 @@ function footAt(g,phase,i,a){
  return mix(g.ankles[j*6+i*3+a],g.ankles[(j+1)%n*6+i*3+a],k)
 }
 function loopFeet(o,phase,speed){
- const pace=max(o.pace,.05),dir=o.back?-1:1,beat=cadence(speed)/(2*PI)*dir
+ const pace=max(o.pace,.05),dir=o.back?-1:1,beat=stepping(speed)/(2*PI)*dir
  let n=0;while(n<gaits.length-1&&pace>gaits[n].speed)n++
  const g=gaits[n],low=gaits[n-1]||g,k=low===g?1:clamp((pace-low.speed)/(g.speed-low.speed)),calm=low===g?ease(pace/g.speed):1
- const stride=mix(low.stride,g.stride,k),q=clamp(2*PI*speed/(cadence(speed)||1)/stride/max(.3,calm),.3,1.5),u=dir*phase/(2*PI),c=cos(o.yaw),s=sin(o.yaw)
+ const stride=mix(low.stride,g.stride,k),q=clamp(2*PI*speed/(stepping(speed)||1)/stride/max(.3,calm),.3,1.5),u=dir*phase/(2*PI),c=cos(o.yaw),s=sin(o.yaw)
  const at=(i,a,u)=>mix(a===1?.08:a?-.02:(i?.1:-.1),mix(footAt(low,u,i,a),footAt(g,u,i,a),k),calm)
  for(const i of [0,1]){
   const x=at(i,0,u),z=at(i,2,u)*q,e=.02
@@ -199,7 +202,7 @@ function legs(p,o,out,dt,speed,way,alert,clock,later){
   }
   turn(out,0,0,u*.42,0);turn(out,1,0,-u*.22,0);turn(out,2,0,-u*.2,0);solve(out)
  }else{
-  const phase=p.phase+m.shift+later*cadence(speed)*dt
+  const phase=p.phase+m.shift+later*stepping(speed)*dt
   const q=locomotion(p,o.pace,speed,(o.back?-1:1)*phase/(2*PI),alert,clock)||1
   copy(out,S);solve(out);m.lean=null
   for(const i of [0,1]){
@@ -393,6 +396,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  const ax=jump||!dt?0:(p.vx-(o.vx??p.vx))/dt,az=jump||!dt?0:(p.vz-(o.vz??p.vz))/dt
  const across=clamp(ax*c-az*n,-18,18),gain=clamp(ax*n+az*c,-20,18)
  o.vx=p.vx;o.vz=p.vz;o.x=p.x;o.z=p.z
+ const rushed=stepRate(p,speed,hasBall)/(cadence(speed)||1);quick=o.quick=jump?rushed:mix(o.quick??rushed,rushed,1-exp(-dt*10))
  // Side and back steps while the body faces the ball.
  let way=speed>.4?atan2(vl,vf):0
  const m=o.step,back=abs(way)>(o.back?1.5:1.9),swap=back!==o.back
@@ -436,9 +440,9 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  const may=!jump&&!spun&&!ready?.h&&dt>0&&!p.preview&&!calm&&!still&&!joy&&!extraKey&&thrown===undefined&&!(otherWeight>0)&&!p.grip&&!(o.sole>0)
  const steady=pull<2.5&&(speed<.8||abs(course)<.5)&&abs(m.turn)*speed<4
  const tied=hasBall&&p.slot?3:0
- let changed=choose(m,{dt,clock,keeper:!p.slot,vx:vl,vz:vf,wantX:wx*c-wz*n,wantZ:wx*n+wz*c,open:p.open||abs(course)>.7&&speed>.7,may,busy:w>=.35||!p.slot&&!!coming,phase:p.phase,tied,steady,easy:p.slot?5*ease((hypot(ball.x-p.x,ball.z-p.z)-9)/9):0,loop:u=>loopFeet(o,p.phase+u-dt*cadence(speed),speed)})
+ let changed=choose(m,{dt,clock,keeper:!p.slot,vx:vl,vz:vf,wantX:wx*c-wz*n,wantZ:wx*n+wz*c,open:p.open||abs(course)>.7&&speed>.7,may,busy:w>=.35||!p.slot&&!!coming,phase:p.phase,tied,steady,easy:p.slot?5*ease((hypot(ball.x-p.x,ball.z-p.z)-9)/9):0,loop:u=>loopFeet(o,p.phase+u-dt*stepping(speed),speed)})
  if(swap&&m.at<0&&!jump){if(may)changed=true;else start(o)}
- if(m.at<0)m.shift-=clamp(m.shift,-1,1)*min(1,dt*(tied?.4:.2)*cadence(speed)/max(.05,min(1,abs(m.shift))))*min(1,abs(m.shift)*8)
+ if(m.at<0)m.shift-=clamp(m.shift,-1,1)*min(1,dt*(tied?.4:.2)*stepping(speed)/max(.05,min(1,abs(m.shift))))*min(1,abs(m.shift)*8)
  legs(p,o,s,dt,speed,course,alert,clock,0)
  let next=null
  for(const i of [0,1])for(const a of [0,1,2])soles[i*3+a]=goals[i].getComponent(a)
@@ -574,6 +578,10 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   }
  }
  if(strike&&w>0)meet(s,strike,p,size,c,n,w)
+ const taps=hasBall&&p.slot&&!w&&!extraKey&&!jump&&!joy&&!windup&&!p.preview&&!(o.sole>0)
+ if(!taps)o.due=o.touch=null
+ if(taps||o.tapped>0)tap(s,p,o,jump?0:taps?speed:-1,dt,lx,ball.y,lz)
+ if(jump)o.tapped=0
  // Eyes on the ball. Not while rolling over the grass.
  if(o.act?.k===ARMS)gazing(lend,s,o.act,id)
  const gaze=p.preview||joy||o.act?.k===ARMS?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:o.act?.k===REGRET?.12:.25)
@@ -598,7 +606,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(o.fresh){same(o.was.q,s.q);o.fresh=false}
  // Over by the time a boot has to be at the ball.
  if(o.mixing>0){o.mixing=max(0,o.mixing-(strike&&strike.t<0?max(dt/.13,o.mixing*dt/max(dt,-strike.t)):dt/.13));settle(s,o.was,ease(o.mixing))}
- if(!jump&&m.gap>0&&!(strike&&w>.3))bendable(s,o.last,dt)
+ if(!jump&&(m.gap>0||o.tapped>0)&&!(strike&&w>.3))bendable(s,o.last,dt)
  plant(s,o,p,dt,size,c,n,jump||still)
  // While the legs change over, no knee may swing out to the side.
  knees(s,rest*(joy?0:1),w||joy?1.7:.8)
@@ -643,6 +651,38 @@ function meet(s,{t,x,y,z,way,side,pass},p,size,c,n,w){
  turn(s,i+2,pass?-.12*k:.3*k*(1-ease(after/.1)),clamp(rel+side*(pass?.95:.12),-1.15,1.15)*min(k,w*ease((t+.115)/.14)),0)
  // Hips and shoulders open towards the target.
  turn(s,1,0,clamp(rel,-.7,.7)*.3*k,0);turn(s,2,0,clamp(rel,-.7,.7)*.25*k,0)
+}
+// Running with the ball: a touch comes as the front foot reaches its furthest,
+// at the same point of the stride at which match.js plays the ball on. The boot
+// goes to where the ball really is, toes down, pushes it and lands. `p.tap`
+// names the half turn and the foot of the next touch. Replays don't know it,
+// there every step takes the ball that is within reach.
+const played=2.647
+function tap(s,p,o,speed,dt,x,y,z){
+ // Off the ball or into a kick: only the way back.
+ const due=speed>0?p.tap:null,since=half=>(p.phase-played-half*PI)/(stepping(speed)||1),which=half=>half%2?1:-1
+ const last=o.touch;if(last)last.t+=dt
+ // The one before stays until the boot is through with it.
+ // On a sharp turn the ball is taken at once, whatever the stride does.
+ if(due?.now&&(!o.due?.now||due.half!==o.due.half))o.touch={t:0,side:due.now,late:1}
+ else if(o.due&&due&&due.half!==o.due.half)o.touch={t:max(0,since(o.due.half)),side:o.due.side}
+ o.due=due?{...due}:null
+ const nearest=Math.round((p.phase-played)/PI)
+ let t=due?since(due.half):since(nearest),side=due?due.side:which(nearest)
+ if(o.touch&&(o.touch.t>(o.touch.late?.16:.1)||!due))o.touch=null
+ if(o.touch&&t<-.06){t=o.touch.t;side=o.touch.side;if(o.touch.late)t=max(0,t-.06)}
+ const k=ease(speed-.8)*ease(1+(t<0?t/.11:-t/.09))*ease((1.02-z)/.2)*ease((z-.2)/.15)*ease((.42-abs(x))/.15)*ease((.5-y)/.2)
+ // A boot on its way finishes what it began, also when a kick interrupts it.
+ const before=o.tapped||0,same=side===o.tapSide
+ if(k>=before||same&&speed>0){if(same||before<.05){o.tapSide=side;o.tapped=min(k,before+dt/.06);(o.tapAt??=new T.Vector3()).set(x-side*.02,.125,z-.27+max(0,t)*.8)}else o.tapped=max(0,before-dt/.1)}
+ else o.tapped=max(0,before-dt/.1)
+ const w=o.tapped,q=o.tapSide
+ if(w<.01)return
+ const i=q<0?8:14
+ solve(s)
+ // Behind the ball with the laces, and a little through it afterwards.
+ limb(s,i,foot.copy(P[i+2]).lerp(o.tapAt,w),[0,0,1]);turn(s,i+2,.3*w,-q*.1*w,0)
+ s.feet&=q<0?2:1
 }
 // Close to a straight leg, a small change of reach is a large one of the knee.
 // Between two recorded steps the foot rather comes a little late.
