@@ -162,6 +162,14 @@ export function tempo(m,p){
  // After winning the ball the first idea is the quick one.
  return m.counterTime>0?1:p.rhythm.k
 }
+// Nobody passes like a machine. Computer opponents miss by a little, by more
+// over a distance or with somebody on them, and less on the harder levels.
+export function wayward(m,p,far){
+ if(!p.side||m.humans||m.corner||m.free||m.dead||m.opts.loose===0)return [0,0]
+ const close=m.teams[0].some(q=>q.slot&&!q.off&&hypot(q.x-p.x,q.z-p.z)<2.6)
+ const by=clamp(1-((m.opts.skill??1)-1)*4.4,.3,2.2)*(.12+.035*far+(close?.55:0)),n=()=>Math.random()+Math.random()+Math.random()-1.5
+ return [n()*by*1.6,n()*by*1.6]
+}
 // Holding a position: walk when it is close, run when it is far.
 export const stroll=(gap,speed)=>min(speed,1.1+gap*1.15)
 
