@@ -243,3 +243,11 @@ console.log('Verified that a ball past the goalkeeper is not caught.')
  assert(Math.abs(p.x-14)<.8,'and goes when the play has moved on')
  console.log('Verified players off the ball: facing the play and holding their place.')
 }
+// Off the ball the body comes round without whirling, and keeps to one side of
+// the choice between watching the play and running face first for a moment.
+{
+ const m=new Match(structuredClone(squad),{seconds:900,skill:1,fouls:0},()=>{}),p=m.teams[1][5];m.wait=false;m.dead=null;m.owner=null;m.travel=null
+ Object.assign(m.b,{x:0,z:0});Object.assign(p,{x:20,z:0,vx:3.2,vz:0,ang:Math.PI/2,open:false});let most=0,changes=0
+ for(let i=0;i<360;i++){m.elapsed+=1/90;const a=p.ang,o=!!p.open;m.move(p,1,0,3.4+.8*Math.sin(i/9),1/90);most=Math.max(most,Math.abs(Math.atan2(Math.sin(p.ang-a),Math.cos(p.ang-a)))*90);changes+=o!==!!p.open;if(p.x>40)p.x=20}
+ assert(most<6.1,`turns at ${most}`);assert(changes<=2,`changes ${changes}`)
+}
