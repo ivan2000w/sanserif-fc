@@ -16,7 +16,7 @@ function place(m){
  let d=m.pk,side=d.turn%2
  for(const p of m.p){delete p.skill;delete p.act}
  d.stage='aim';d.felt=false;d.net=0;d.time=0;d.kicker=order(m.teams[side],Math.floor(d.turn/2));d.keeper=m.teams[1-side][0]
- m.active=side?d.keeper:d.kicker;m.owner=null;m.last=d.kicker;m.wait=false
+ m.active=side?d.keeper:d.kicker;m.owner=null;m.last=d.kicker;m.wait=false;m.dead=null
  Object.assign(d.kicker,{x:38.9,z:-.79,ang:1.30,vx:0,vz:0,kick:0,dive:0})
  Object.assign(d.keeper,{x:52.1,z:0,ang:-Math.PI/2,vx:0,vz:0,lift:0,dive:0,kick:0})
  Object.assign(m.b,{x:41.5,z:0,y:.205,vx:0,vz:0,vy:0})

@@ -38,14 +38,24 @@ export function sweeps(m,k){
  const {b,travel:t}=m,dir=m.dir(k.side)
  if(m.owner||!t||t.kind==='shot'||t.kind==='throw'||b.y>2||m.corner||t.kind==='pass'&&t.p.side===k.side)return null
  const at=meet(m,k,6.4),x=52.5+at.x*dir
- if(x>15.5||abs(at.z)>18.5||x<.4)return null
+ if(x>21||abs(at.z)>18.5||x<.4)return null
  const mine=max(0,far(k,at.x,at.z)-1.1)/6.2+.12
  for(const q of m.teams[1-k.side])if(q.slot&&!q.off&&!(q.block>.4)&&max(0,far(q,at.x,at.z)-.9)/8<mine)return null
  return at
 }
+// His own side calls him out, with the button held: straight at the ball, as
+// far as it takes. Never for a shot that is already on its way.
+function called(m,k){
+ const {owner:o,travel:t,b}=m
+ if(!m.out?.[k.side]||m.free||m.corner||m.dead||m.throwIn||(o?o.side===k.side||!o.slot:!t||t.kind==='shot'||t.kind==='throw'&&!t.entered||t.kind==='pass'&&t.p.side===k.side))return null
+ const lead=o?min(.45,far(k,b.x,b.z)*.05):0,at=o?{x:b.x+o.vx*lead,z:b.z+o.vz*lead}:meet(m,k,7),dir=m.dir(k.side)
+ return {x:dir*(clamp(52.5+at.x*dir,.6,40)-52.5),z:at.z,speed:7.9}
+}
 // The place to go to this moment, or null for the usual spot on the line.
 export function comeOut(m,k){
- const cross=claims(m,k),ball=cross||sweeps(m,k)
+ const cross=claims(m,k),sent=!cross&&called(m,k)
+ if(sent){k.brave=1;return sent}
+ const ball=cross||sweeps(m,k)
  if(ball)return {x:ball.x,z:ball.z,speed:cross?.speed||6.9}
  // Beginners meet goalkeepers who think twice.
  const late=k.side?ease(m)*.5:0

@@ -124,7 +124,7 @@ export function duel(m){
  if(!high(m)||b.vy>=0||b.y>glove||b.y<1.45||t.age<.35||t.settled||m.opts.air===0)return false
  const gone=[]
  for(const p of m.p){
-  if(p===t.p&&t.age<.6||p.off||p.block>.1)continue
+  if(p===t.p&&(t.fresh||t.age<.6)||p.off||p.block>.1)continue
   const d=far(p,b.x,b.z)
   if(!p.slot?p.side!==t.p.side&&d<1.45&&52.5+p.x*m.dir(p.side)<16.5:b.y<brow&&d<1.75&&fit(p)&&(p===t.target||jumps(m,p)||trait(m,p).leap>1.6&&d<1))gone.push(p)
  }

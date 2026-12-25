@@ -7,7 +7,7 @@ export function cadence(speed){
  return Math.min(speed*4.9,5.6+speed*.93)
 }
 // With the ball at the feet the steps are shorter and quicker.
-export const stepRate=(p,speed,hasBall)=>cadence(speed)*(hasBall&&p.slot?1+.12*clamp((speed-1)/2):1)
+export const stepRate=(p,speed,hasBall)=>cadence(speed)*(hasBall&&(p.slot||!p.grip)?1+.12*clamp((speed-1)/2):1)
 export function pose(p,previous,dt,clock,ball,hasBall,identity=p){
  const speed=hypot(p.vx,p.vz),run=clamp(speed/6.6),sprint=clamp((speed-5)/4)
  const a=p.phase,turn=previous.angle===undefined?0:atan2(sin(p.ang-previous.angle),cos(p.ang-previous.angle))

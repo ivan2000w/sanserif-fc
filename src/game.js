@@ -7,6 +7,7 @@ import {cheerFor,pickCheer,pages,freeRun,deaf} from './cheer.js'
 import {gauge} from './power.js'
 import {moveLabel} from './moves.js'
 import {skills} from './skills.js'
+import {shoots} from './roam.js'
 import {thumbs} from './thumbs.js'
 import {showPlayer} from './studio.js'
 import {SharedMatch,neutral} from './multiplayer.js'
@@ -185,8 +186,7 @@ function prompt(m,a){
  if(m.corner)return 'Corner · Maintiens '+lob+' pour centrer, puis '+shot+' pour reprendre'
  if(m.free?.direct)return name+(a!==m.owner?' · '+(m.owner.side?m.rival.name.slice(4):'Sanserif'):' · Vise, maintiens '+shot+' puis relâche')
  if(name)return name+' · Vise et maintiens '+pass
- if(opts.zoom===2)return 'Coup d’envoi · Cours vers le haut ↑ ou fais une passe'
- return 'Coup d’envoi · Cours vers '+(m.dir(a.side)>0?'la droite →':'la gauche ←')+' ou fais une passe'
+ return 'Coup d’envoi · Vise un partenaire, puis '+pass
 }
 // Someone who has never played sees the solo match first, with friends after.
 function welcome(){
@@ -398,8 +398,8 @@ const keyList=t=>t.split(',').map(q=>{const [k,name]=q.split(' ');return '<span>
 const seatText=(d,i)=>d.kind==='pad'?['Manette '+(connected().length>1?i+1:''),'Mêmes boutons qu’en solo']:
  d.kind==='touch'?[(i?'Moitié droite':'Moitié gauche')+' de l’écran','Pouce gauche pour courir, pouce droit pour jouer']:
  d.map==='whole'?['Clavier','Mêmes touches qu’en solo']:
- d.map==='left'?['Clavier, à gauche',keyList('ZQSD courir,Maj sprint,F passe,G tir,R lob,T profondeur,V dribble')]:
- ['Clavier, à droite',keyList('←↑↓→ courir,Maj sprint,K passe,L tir,O lob,I profondeur,J dribble')]
+ d.map==='left'?['Clavier, à gauche',keyList('ZQSD courir,Maj sprint,F passe,G tir,R lob,T profondeur,V dribble,E gardien')]:
+ ['Clavier, à droite',keyList('←↑↓→ courir,Maj sprint,K passe,L tir,O lob,I profondeur,J dribble,U gardien')]
 function seatCards(){
  return devices(connected(),touching).map((d,i)=>{const [name,text]=seatText(d,i);return '<div class="seat j'+(i+1)+'"><b>J'+(i+1)+'</b><div><strong>'+name+'</strong><p>'+text+'</p></div></div>'}).join('')
 }
@@ -719,9 +719,11 @@ const steps={ArrowRight:[1,0],KeyD:[1,0],ArrowLeft:[-1,0],KeyA:[-1,0],ArrowDown:
 let ball=null
 // When the finger or key moved, even if a slow frame handled it late.
 const stamp=()=>window.event?.timeStamp||performance.now()
-const carrying=()=>!!match&&!match.pk&&!match.throwIn&&!match.delay&&match.owner===match.active&&!!match.active.slot
+const carrying=()=>!!match&&!match.pk&&!match.throwIn&&!match.delay&&match.owner===match.active&&(!!match.active.slot||!match.wait)
+// Holding this without the ball sends the own goalkeeper out.
+const guarding=()=>!!match&&!match.pk&&(match.owner||match.last)?.side!==match.active.side
 const shielding=()=>down('KeyG')&&(!carrying()||!!ball&&performance.now()-ball.at>230)
-const pressing=()=>shielding()?2:down('KeyC')?1:0
+const pressing=()=>(shielding()?2:down('KeyC')?1:0)+(down('KeyE')&&guarding()?4:0)
 function dribble(aim){
  if(state!=='game'||!carrying())return
  const close=down('KeyG')&&!!ball&&stamp()-ball.at>300
@@ -742,8 +744,9 @@ function hit(k){
   }
   return
  }
- const label={Space:'Passe',KeyX:match.active.slot?'Frappe':'Relance',KeyC:'Profondeur',KeyV:'Lob'}[k]
+ const label={Space:'Passe',KeyX:shoots(match,match.active)?'Frappe':'Relance',KeyC:'Profondeur',KeyV:'Lob'}[k]
  if(!match.throwIn){
+  if(k==='KeyG'&&carrying()&&match.active.grip)return execute('Skill',.5)
   if(k==='KeyG'){ball=carrying()?{at:stamp(),used:false}:null;return}
   if(k==='Skill')return dribble([0,0])
   if(steps[k]&&down('KeyG'))return dribble(world(...steps[k]))
@@ -820,7 +823,7 @@ window.addEventListener('blur',()=>{resetKeys();if(state==='game'){if(online.pla
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='game'){if(online.playing)online.halt();else pause()}})
 const touch=thumbs($('pad'),$('petals'),{
  // The sprint button dribbles while you have the ball; the stick still sprints.
- key:key=>key==='ShiftLeft'&&match&&carrying()?'KeyG':key,
+ key:key=>key!=='ShiftLeft'||!match?key:carrying()?'KeyG':guarding()?'KeyE':key,
  // Variations exist only for the player on the ball.
  slides:key=>key==='KeyG'?'skill':['Space','KeyX','KeyC','KeyV'].includes(key)&&carrying()&&(key==='KeyX'?'shot':'pass'),
  name:(key,mod)=>mod===4?'Feinte':moveLabel(match,match.active,key,mod),
@@ -934,7 +937,7 @@ function mark(m,a,up){
  el.style.transform='translate('+pos[0]+'px,'+pos[1]+'px) translate(-50%,-135%)'
 }
 function teach(dt){
- const el=$('coach'),tip=online.playing||duo||match.pk?null:coach.tick(match,dt,{move:move(),run:sprinting(),press:pressing()})
+ const el=$('coach'),tip=online.playing||duo||match.pk?null:coach.tick(match,dt,{move:move(),run:sprinting(),press:pressing()&3,out:pressing()>3})
  el.hidden=!tip||ttl>0&&goal
  if(!tip)return
  const device=controller?playstation?'ps':'xbox':touching?'touch':'keys'
@@ -1004,8 +1007,8 @@ function paint(dt){
  const passKey=controller?(playstation?'✕':'A'):navigator.maxTouchPoints?'Courte':'Espace'
  const longKey=controller?(playstation?'□':'X'):navigator.maxTouchPoints?'Longue':'V'
  const throwHelp='Vise · Maintiens puis relâche<br>'+passKey+' &nbsp; Courte &nbsp; · &nbsp; '+longKey+' &nbsp; Longue'
- put('tips',taking?throwHelp:controller?playstation?'✕ Passe / Changer · ○ Tir / Tacle<br>□ Lob / Glissé · △ Profondeur / Presse · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe / Changer &nbsp; · &nbsp; B &nbsp; Tir / Tacle<br>X &nbsp; Lob / Glissé &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
- let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir',m.owner===a&&a.slot?'Dribble':'Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
+ put('tips',taking?throwHelp:controller?off?playstation?'✕ Changer · ○ Tacle · □ Glissé<br>△ Presse · L2 Contenir · R2 Sprint<br>L1 maintenu &nbsp; Faire sortir le gardien':'A &nbsp; Changer &nbsp; · &nbsp; B &nbsp; Tacle &nbsp; · &nbsp; X &nbsp; Glissé<br>Y &nbsp; Presse &nbsp; · &nbsp; LT &nbsp; Contenir &nbsp; · &nbsp; RT &nbsp; Sprint<br>LB maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?playstation?'Stick &nbsp; Marcher avec le ballon<br>✕ Relance courte · □ Dégagement<br>L2 &nbsp; Poser le ballon au pied':'Stick &nbsp; Marcher avec le ballon<br>A &nbsp; Relance courte &nbsp; · &nbsp; X &nbsp; Dégagement<br>LT &nbsp; Poser le ballon au pied':playstation?'✕ Passe · ○ Tir<br>□ Lob · △ Profondeur · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe &nbsp; · &nbsp; B &nbsp; Tir<br>X &nbsp; Lob &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir &nbsp; · &nbsp; E maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?'Flèches &nbsp; Marcher avec le ballon<br>Espace &nbsp; Relance courte &nbsp; · &nbsp; V &nbsp; Dégagement<br>G &nbsp; Poser le ballon au pied':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
+ let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir',m.owner===a&&carrying()?a.grip?'Au pied':'Dribble':off?'Gardien':'Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
  let txt=ttl>0?toast:m.wait?duo?duoPrompt(m):prompt(m,a):''
  if(m.throwIn){
   const side=m.owner.side?m.rival.name.slice(4):'Sanserif'

@@ -116,11 +116,14 @@ Avec le ballon, maintiens puis relâche pour doser. La puissance augmente jusqu�
 | Passement de jambes | G | R3 | RS |
 | Autres dribbles | G + direction | Stick droit | Stick droit |
 | Protéger le ballon / contenir | G maintenu | L2 | LT |
+| Faire sortir ton gardien, sans le ballon | E maintenu | L1 maintenu | LB maintenu |
 | Sprint | Maj | R2 | RT |
 | Caméra | F | Create / Share | View |
 | Pause | Échap | Options | Menu |
 
-Les gestes sont décrits dans **Commandes**. Les variantes de passe et de tir sont dans `src/moves.js`, les dribbles dans `src/skills.js`. Sur mobile, garde un bouton enfoncé et glisse le pouce pour changer de geste. Le bouton **Dribble** remplace **Sprint** quand tu as le ballon.
+Les gestes sont décrits dans **Commandes**. Les variantes de passe et de tir sont dans `src/moves.js`, les dribbles dans `src/skills.js`. Sur mobile, garde un bouton enfoncé et glisse le pouce pour changer de geste. Le bouton **Dribble** remplace **Sprint** quand tu as le ballon, et **Gardien** quand tu défends.
+
+Le gardien se dirige comme les autres quand il a le ballon : il peut marcher, poser le ballon (G, L2 ou LT) et quitter sa surface, où il n’a plus droit aux mains. Au coup d’envoi, il faut passer ou tirer, et le tireur attend qu’un autre touche le ballon. Le code est dans `src/roam.js`.
 
 Connecte une manette compatible en USB ou en Bluetooth, ouvre **Commandes** et teste les boutons. Sur mobile, pose le pouce gauche n’importe où à gauche pour te déplacer, et pousse jusqu’au bord du cercle pour sprinter. Le jeu marche dans les deux sens, et le mode paysage montre plus de terrain. Sur iPhone, **Partager → Sur l’écran d’accueil** ouvre le jeu en plein écran. Le match solo et les tirs au but se jouent sans salon.
 

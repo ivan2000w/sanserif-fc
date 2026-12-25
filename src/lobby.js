@@ -233,7 +233,7 @@ export function lobby({modal,home,play,getMatch,status,voice,refresh,stop,progre
   if(!room?.started||paused)return
   const m=getMatch()
   if(room.host){
-   Object.assign(m.humans[0],{move,run,press})
+   Object.assign(m.humans[0],{move,run,press:press&3,out:!!(press&4)})
    if(key)m.control(0,key,move,power,mod,aim)
   }else{
    const seq=guest.record(performance.now(),move,run,press)

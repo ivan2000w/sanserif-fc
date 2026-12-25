@@ -9,18 +9,19 @@ import {firstTime} from './rebound.js'
 import {jumpFor,landing} from './aerial.js'
 import {begin,packActs,readActs,validActs,SLIDE} from './acts.js'
 import {pace} from './character.js'
+import {steerKeeper} from './roam.js'
 import {gait,chaser,heading,queue,reliefs,receive as collect} from './feel.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
-export const neutral=()=>({move:[0,0],run:false,press:false})
+export const neutral=()=>({move:[0,0],run:false,press:false,out:false})
 export const commands=['Space','KeyX','KeyC','KeyV','Skill','Feint','Cheer']
 export function input(data){
  if(!Array.isArray(data)||data.length!==6&&data.length!==9||!data.every(Number.isFinite))return
  const [x,z,r,c,t,power,mod=0,ax=0,az=0]=data,d=Math.max(1,Math.hypot(x,z))
  if(power<0||power>1||!Number.isInteger(t)||t< -1||t>=commands.length||!(commands[t]==='Cheer'?real.includes(mod):validMod(mod)))return
  const a=Math.max(1,Math.hypot(ax,az))
- return {power,mod,aim:[ax/a,az/a],move:[x/d,z/d],run:!!r,press:c===2?2:!!c,key:commands[t]}
+ return {power,mod,aim:[ax/a,az/a],move:[x/d,z/d],run:!!r,press:(c&3)===2?2:!!(c&3),out:!!(c&4),key:commands[t]}
 }
 
 // Only the host advances physics. Assign each human one distinct player.
@@ -112,7 +113,7 @@ export class SharedMatch extends Match{
   this.active=this.local
  }
  humanStep(p,h,dt){
-  if(!p.slot){if(this.time>3)this.fire('pass',this.passTarget(p,[0,0]));return}
+  if(!p.slot){p===this.owner?steerKeeper(this,p,h.move,h.run,h.press,dt):this.bot(p,dt);return}
   if(this.receiveRun(p,dt))return
   let t=this.travel
   if(t?.target===p&&(t.land||t.age<1.5&&dist(p,this.b)<14))collect(this,p,8.6,dt)
@@ -132,7 +133,8 @@ export class SharedMatch extends Match{
  onlineUpdate(dt){
   this.hurry(dt)
   if(this.throwIn){super.update(dt,[0,0],false,false);this.active=this.local;return}
-  if(this.wait&&!this.corner&&!this.free&&this.owner?.slot&&this.own(this.owner)?.move.some(Boolean))this.wait=false
+  if(this.wait&&!this.corner&&!this.free&&!this.dead&&this.owner?.slot&&this.own(this.owner)?.move.some(Boolean))this.wait=false
+  this.out=[0,1].map(side=>this.humans.some(h=>h.side===side&&!h.away&&h.out))
   for(let side of [0,1]){
    let team=this.humans.filter(h=>h.side===side&&!h.away)
    for(let h of team)h.manual-=dt
