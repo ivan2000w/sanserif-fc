@@ -118,7 +118,9 @@ export class Match{
   return
  }
  const far=reaching(p)
- if(atFeet(this,p)&&!far&&(dt||this.roll?.coming)){
+ // A ball placed for a corner lies still.
+ const placed=this.corner?.p===p
+ if(atFeet(this,p)&&!placed&&!far&&(dt||this.roll?.coming)){
   if(dt)carry(b,this.roll||(this.roll={p,vx:p.vx,vz:p.vz,vy:0,t:0,T:0}),p,dt)
   still(b)
   if(!this.roll.coming)this.settle=null
@@ -126,7 +128,7 @@ export class Match{
  }
  // Held by a goalkeeper or by a leg on the ground, or placed.
  const rate=p.kick?0:Math.min(1,length(p.vx,p.vz)/7),lead=Math.max(.55+rate*.12,far)
- const x=p.x+lead*Math.sin(p.ang),z=p.z+lead*Math.cos(p.ang),k=dt&&atFeet(this,p)?1-Math.exp(-16*dt):1
+ const x=p.x+lead*Math.sin(p.ang),z=p.z+lead*Math.cos(p.ang),k=dt&&atFeet(this,p)&&!placed?1-Math.exp(-16*dt):1
  this.roll=null;this.settle=null;still(b)
  b.x+=(x-b.x)*k;b.z+=(z-b.z)*k;b.y+=(.205-b.y)*k
  }
@@ -193,7 +195,7 @@ export class Match{
  // Turn first: the ball leaves from the foot, not from where it was rolling.
  p.ang=Math.atan2(x-p.x,-p.z);this.roll=null;this.follow()
  shot=strike(b,x,p.z>0?-1:1,move[1],q,style,style==='chip'?between(this,this.teams[1-p.side][0],b,x,0):0)
- if(p.side&&!penaltyKick)shot.z+=(Math.random()-.5)*(3.4*ease(this)+2*mild(this))
+ if(p.side&&!penaltyKick)shot.z+=(Math.random()-.5)*(3.4*ease(this)+3*mild(this))
  ;({z,speed}=shot)
  const power=trait(this,p).shot
  // Faster, to the same spot.
@@ -239,7 +241,7 @@ export class Match{
  }
  // A keeper covers less ground against a faster shot.
  reach(t,p){
- const extra=p?trait(this,p).reflex-(p.side?.24*mild(this):0):0
+ const extra=p?trait(this,p).reflex-(p.side?.34*mild(this):0):0
  return t.kind==='shot'?1.28-.022*range((t.pace||0)-24,0,14)+extra-(t.near?trait(this,t.p).finish:0):1.28
  }
  // Who gets the ball for this button and direction.

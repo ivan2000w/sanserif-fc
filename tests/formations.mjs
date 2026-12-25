@@ -57,4 +57,14 @@ for(const key of keys){
  const line=k=>{const r=mean.filter((_,i)=>o.p[i].post.line===k);return r.reduce((a,b)=>a+b)/r.length/n}
  assert(line(1)<line(2)&&line(2)<line(3),'shape held in '+key)
 }
+// The ball of a corner lies inside the lines and still, and comes into the box.
+for(const side of [0,1])for(const end of [-33.65,33.65]){
+ const m=new Match(structuredClone(squad),{seconds:180,skill:1},()=>{});m.dead=null;m.wait=false
+ m.stop('Corner',side,m.dir(side)*51.85,end);m.delay=0;m.resumePlay()
+ const taken=m.corner,x=m.b.x,z=m.b.z;assert(Math.abs(x)<52&&Math.abs(z)<33.7,x+' '+z)
+ for(let i=0;i<60;i++){m.update(1/60,[0,0]);assert(Math.hypot(m.b.x-x,m.b.z-z)<.02,[side,end,i,x,z,m.b.x,m.b.z,m.owner?.slot].join(' '))}
+ if(!side)m.action('KeyV',[0,0],.45)
+ let near=99;for(let i=0;i<150&&!m.delay;i++){m.update(1/60,[0,0]);near=Math.min(near,Math.abs(m.b.z))}
+ assert(taken.taken&&near<16,'corner not delivered '+[side,end,taken.taken,near])
+}
 console.log('Six formations, kick-offs, corners, line-up changes and full matches passed.')

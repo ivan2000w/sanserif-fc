@@ -80,7 +80,7 @@ export const jumps=(m,p)=>!!ready(m,p)||m.air?.travel===m.travel&&m.air.men.incl
 function claimOf(m,p,b){
  const d=far(p,b.x,b.z),t=m.travel,foe=p.side!==t.p.side
  const force=p.slot?(trait(m,p).leap-1.25)*.7:.85
- const press=p.up?.until>m.elapsed?.25+.55*p.up.skill:mine(m,p)&&foe?-.45:0
+ const press=p.up?.until>m.elapsed?.1+.4*p.up.skill:mine(m,p)&&foe?-.45:0
  const level=p.side?clamp(((m.opts.skill??1)-1)*1.2,-.3,.3)-.35*ease(m):0
  return force+press+level-.5*d+(foe?0:.1)+Math.random()*1.1
 }
@@ -144,7 +144,11 @@ export function duel(m){
  if(win.side===t.p.side){
   // He gets there first: heads at goal if asked to, else brings it down with
   // somebody on his back.
-  if(!ready(m,win)){win.heavy=.8;return false}
+  if(!ready(m,win)){
+   // In front of goal he heads for it by himself, only less well than when told.
+   if(t.through!==2||win.x*m.dir(win.side)<39||abs(win.z)>9.5){win.heavy=.8;return false}
+   win.volley={until:m.elapsed+.5,move:[0,0],untold:true}
+  }
   if(win.up){win.volley={until:win.up.until,move:win.up.move};delete win.up}
   t.hurried=true
   return false

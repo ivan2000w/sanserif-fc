@@ -20,6 +20,8 @@ export function setCorner(m,p,side,x,z){
  box.forEach(([,out,wide],i)=>spot(foes[markers[i]],out-1.35,wide+.7))
  for(const [slot,out,wide] of rest)spot(foes[slot],out,wide)
  for(const [q,at] of spots)Object.assign(q,at,{vx:0,vz:0,kick:0,slide:0,block:0,dive:0,ang:Math.atan2(x-at.x,z-at.z)})
+ // Facing the box, so that the ball in front of him is inside the lines.
+ p.ang=Math.atan2(-.35*end,-across)
  m.corner={p,spots,box:box.map(([q])=>q),taken:false}
  m.restartName='Corner'
 }
