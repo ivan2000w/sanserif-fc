@@ -39,4 +39,19 @@ for(const run of [false,true])for(const w of [.8,1.2,2,3]){
   if(t<1)continue;const x=m.b.x-p.x,z=m.b.z-p.z;least=Math.min(least,x*Math.sin(p.ang)+z*Math.cos(p.ang));most=max(most,hypot(x,z));since+=1/60;if(p.tap!==last){last=p.tap;longest=max(longest,since);since=0}}
  assert(least>.2&&most<1.2&&longest<.9,`bend ${w} ${run}: ${least} ${most} ${longest}`)
 }
+{
+ // A hard pass is killed near the feet, whichever way the player runs and wants to go.
+ const {take,carry}=await import('../src/dribble.js'),{stepRate}=await import('../src/motion.js'),hot=[]
+ for(let k=0;k<24;k++)for(const turn of [-1.9,-1.4,0,1.4,1.9])for(const run of [-1.5,0,1.5]){
+  const p={x:0,z:0,vx:4*Math.sin(turn+run),vz:4*Math.cos(turn+run),wx:4.4*Math.sin(turn),wz:4.4*Math.cos(turn),ang:0,phase:k*Math.PI/12}
+  const b={x:.1,y:.11,z:1.5,vx:0,vy:0,vz:-14+p.vz},c=take(b,p),d=1/60
+  for(let i=0;i<20&&c.coming;i++){
+   p.vx+=(p.wx-p.vx)*.15;p.vz+=(p.wz-p.vz)*.15;p.x+=p.vx*d;p.z+=p.vz*d;p.phase+=stepRate(p,Math.hypot(p.vx,p.vz),true)*d
+   carry(b,c,p,d)
+  }
+  hot.push(Math.hypot(c.vx,c.vz)>7.5)
+ }
+ const share=hot.filter(Boolean).length/hot.length
+ assert(share<.2,`the first touch is soft (${(share*100).toFixed(0)}% too hard)`)
+}
 console.log('roll ok')
