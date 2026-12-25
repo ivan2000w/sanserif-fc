@@ -95,11 +95,21 @@ export function station(m,p,X,Z,speed,dt,hurry=1){
 // The fastest anyone can still go and stop within d metres.
 export const arrive=d=>min(d*3.2,Math.sqrt(22*d))
 
+// A ball from the own side is on its way to somebody: a shot asked for too far
+// from goal is no tackle, or it would run on past the receiver.
+export const coming=(m,p)=>{const t=m.travel;return !m.owner&&!!t&&t.p.side===p.side&&(t.kind==='pass'||t.kind==='throw'||t.kind==='shot')}
+// A loose ball that is nearly his: closer to him than to anybody else.
+const free=new Set(['loose','rebound','parry'])
+function first(m,p){
+ if(!free.has(m.travel?.kind))return false
+ const gap=far(p,m.b)
+ return gap<4.5&&p.block<=0&&!m.p.some(q=>q!==p&&!q.off&&!(q.block>.2)&&far(q,m.b)<gap)
+}
 // A pass asked for while the ball is on its way is played first time.
 const early=.9
 export function queue(m,p,key,move,mod=0){
  const t=m.travel
- if(m.owner||t?.kind!=='pass'||t.target!==p||t.p.side!==p.side||!p.slot)return false
+ if(m.owner||!p.slot||!(t?.kind==='pass'&&t.target===p&&t.p.side===p.side||key!=='KeyV'&&first(m,p)))return false
  p.next={key,move:[...move],mod,until:m.elapsed+early}
  return true
 }
@@ -180,6 +190,14 @@ export function tempo(m,p){
  if(p.rhythm?.touch!==m.touch)p.rhythm={touch:m.touch,k:1.15+Math.random()*.65}
  // After winning the ball the first idea is the quick one.
  return m.counterTime>0?1:p.rhythm.k
+}
+// Nobody passes like a machine. Computer opponents miss by a little, by more
+// over a distance or with somebody on them, and less on the harder levels.
+export function wayward(m,p,far){
+ if(!p.side||m.humans||m.corner||m.free||m.dead||m.opts.loose===0)return [0,0]
+ const close=m.teams[0].some(q=>q.slot&&!q.off&&hypot(q.x-p.x,q.z-p.z)<2.6)
+ const by=clamp(1-((m.opts.skill??1)-1)*4.4,.3,2.2)*(.12+.035*far+(close?.55:0)),n=()=>Math.random()+Math.random()+Math.random()-1.5
+ return [n()*by*1.6,n()*by*1.6]
 }
 // Holding a position: walk when it is close, run when it is far.
 export const stroll=(gap,speed)=>min(speed,1.1+gap*1.15)

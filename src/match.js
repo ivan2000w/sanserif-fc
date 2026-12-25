@@ -4,7 +4,7 @@ import {deflect,astray} from './deflect.js'
 import {judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
 import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
-import {resetPress,organise,defend,challenge} from './defence.js'
+import {resetPress,helped,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
 import {gifts} from './gifts.js'
 import {strength,passSpeed} from './power.js'
@@ -30,7 +30,7 @@ import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFre
 import {makeRoom,jostle} from './bodies.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,PUNCH,contact} from './acts.js'
-import {gait,meet,drive,facing,comeRound,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,pokeLoose,firstTouch,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
+import {gait,meet,drive,facing,comeRound,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,wayward,coming,pokeLoose,firstTouch,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -60,7 +60,7 @@ export class Match{
  this.support=null;this.corner=null;this.free=null;this.called=null;this.fallen=null;this.setup=null
  resetPress(this)
  this.throwIn=null;this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
- for(let p of this.p){for(const k of ['throwPhase','out','lean','up','volley','next','skill','skillAt','trickAt','boost','go','shield','contain','act','grip'])delete p[k];p.fall=0;let {x,z}=p.post,dir=this.dir(p.side)
+ for(let p of this.p){for(const k of ['throwPhase','out','lean','up','volley','next','skill','skillAt','trickAt','boost','go','shield','contain','act','grip','stab'])delete p[k];p.fall=0;let {x,z}=p.post,dir=this.dir(p.side)
  Object.assign(p,{x:dir*(!p.slot?-50.5:p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
  if(p.side===side&&p.slot===formations[this.shapes[side]].second){p.x=-5*dir;p.z=(z<0?-3:3)*dir}
  // Leave the centre circle open in front of the kick-off.
@@ -201,6 +201,7 @@ export class Match{
  if(through===2){
  x=range(target.x+target.vx*.6+(style==='lofted'?dir*(4+6*q):0),-51,51);z=range(target.z+target.vz*.6,-33,33)
  }
+ if(kind==='pass'){const [ex,ez]=wayward(this,p,length(x-b.x,z-b.z));x+=ex;z+=ez}
  let [dx,dz]=unit(x-b.x,z-b.z)
  p.ang=Math.atan2(dx,dz);p.kick=1;p.windup=0;if(!shot){this.roll=null;this.follow()}
  if(through===2){
@@ -280,12 +281,12 @@ export class Match{
  if(best){this.passed=a;this.active=best;this.manual=1.8}
  }else if((key==='KeyV'||key==='KeyC')&&queue(this,a,key,m,mod)){
  return
- }else if(key==='KeyV'&&a.block<=0){
+ }else if(key==='KeyV'&&a.block<=0&&!coming(this,a)){
  let [dx,dz]=(m[0]||m[1])?unit(...m):unit(this.b.x-a.x,this.b.z-a.z)
  a.vx=dx*10.9;a.vz=dz*10.9;a.ang=Math.atan2(dx,dz);a.slide=.57;a.block=.84;begin(a,SLIDE)
  }else if(key==='KeyX'&&(jumpFor(this,a,m)|firstTime(this,a,m))){
  return
- }else if(key==='KeyX'&&a.block<=0){
+ }else if(key==='KeyX'&&a.block<=0&&!coming(this,a)){
  a.kick=1;let [dx,dz]=unit(this.b.x-a.x,this.b.z-a.z)
  a.vx=dx*11;a.vz=dz*11
  this.lunge(a)
@@ -293,12 +294,22 @@ export class Match{
  }
  // The defender that Change would pick now.
  relief(){return reliefs(this,0,q=>q===this.active||q===this.passed&&this.manual>.9)[0]}
- // A standing tackle at the end of a short burst.
+ // A standing tackle: a short burst at the ball. Whether it is won shows when
+ // the foot gets there, see stab().
  lunge(a){
  begin(a,TACKLE,this.sideOf(a))
- const o=this.owner
- if(o&&D(o,a)<2.55+trait(this,a).tackle&&this.canTackle(a)&&!(D(o,a)<1.9&&judge(this,a,o,'lunge'))){if(!pokeLoose(this,a,o,false,.2+.55*range((D(this.b,a)-1.1)/1.2,0,1)))this.claim(a)}
- else a.block=.36
+ if(this.owner&&this.owner.side!==a.side)a.stab=0
+ }
+ stab(p,dt){
+ const o=this.owner,b=this.b,t=p.stab+=dt
+ if(!o||o.side===p.side||p.off){delete p.stab;return}
+ const d=D(b,p),{tackle}=trait(this,p),help=helped(this,p)
+ if(t<.15&&d>.5){const [x,z]=unit(b.x+o.vx*.06-p.x,b.z+o.vz*.06-p.z);p.vx=x*11;p.vz=z*11}
+ if(t>.06&&d<1.02+.45*help+tackle&&d<D(o,p)+.3+.5*help&&this.canTackle(p)){
+  delete p.stab
+  if(D(o,p)<1.9&&judge(this,p,o,'lunge'))return
+  if(!pokeLoose(this,p,o,false,.15+.5*range((d-.5)/.6,0,1)))this.claim(p)
+ }else if(t>.27){delete p.stab;p.block=.36-.2*help}
  }
  move(p,dx,dz,speed,dt){
  if(p.slide>0){
@@ -529,13 +540,15 @@ export class Match{
  }
  // While defending, change player only when another one is clearly better
  // placed, and not again straight away. The passes of the other side alone
- // never take the controls from someone who is still in the play.
+ // never take the controls from someone who is still in the play, and least of
+ // all while the stick is steering that player.
  relieve(p,q,dt,seat=0){
  const calm=(this.calm??=[]);calm[seat]=Math.max(0,(calm[seat]||0)-dt)
- if(!q||p===q)return false
- const gap=D(p,this.b)-D(q,this.b),behind=(this.b.x-p.x)*this.dir(1-p.side)>3
- const change=!p.slot||p.block>.4||gap>13||!calm[seat]&&gap>(behind?3.5:6)
- if(change)calm[seat]=1.1
+ // Nor in the middle of a tackle: whoever went in sees it through.
+ if(!q||p===q||p.slide>0||p.stab!==undefined)return false
+ const gap=D(p,this.b)-D(q,this.b),behind=(this.b.x-p.x)*this.dir(1-p.side)>3,steering=!!this.stick(p)?.some(Boolean)
+ const change=!p.slot||p.block>.4||gap>(steering?17:13)||!calm[seat]&&gap>(behind?4:steering?11:8)
+ if(change)calm[seat]=1.6
  return change
  }
  minute(){const {seconds}=this.opts;if(this.elapsed>seconds)return this.half*45+'+'+Math.ceil(45*(this.elapsed/seconds-1));return Math.floor((this.half-1)*45+45*this.elapsed/this.opts.seconds)}
@@ -580,6 +593,7 @@ export class Match{
  }else if(!this.humans&&p===this.active&&p===this.owner)steerKeeper(this,p,m,run,press,dt)
  else this.bot(p,dt,hunters[p.side])
  }
+ for(const p of this.p)if(p.stab!==undefined)this.stab(p,dt)
  shoulders(this,dt);jostle(this,dt);makeRoom(this,dt)
  this.ball(dt)
  whistle(this);flag(this)
