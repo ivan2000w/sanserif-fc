@@ -1,4 +1,5 @@
 import {goalDelay} from './celebrations.js'
+import {speakers} from './volume.js'
 
 // The restart goes to the team that conceded, even after a change of ends
 // or an own goal. During a shoot-out, the shooter is given by the turn.
@@ -50,7 +51,7 @@ export function playClip(ctx,clip,limit){
  level.gain.linearRampToValueAtTime(.45,start+Math.min(.045,duration*.1))
  level.gain.setValueAtTime(.45,end-Math.min(.48,duration*.35))
  level.gain.linearRampToValueAtTime(0,end)
- source.connect(level);level.connect(ctx.destination)
+ source.connect(level);level.connect(speakers(ctx))
  source.onended=()=>{source.disconnect();level.disconnect()}
  source.start(start,0,duration)
  return source

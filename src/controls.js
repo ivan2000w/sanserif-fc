@@ -7,7 +7,9 @@ const groups=[
   ['Se déplacer et viser','Flèches · ZQSD / WASD','Stick gauche','Stick gauche'],
   ['Sprinter','Maj','R2','RT'],
   ['Changer de caméra','F','Create / Share','View'],
-  ['Pause','Échap','Options','Menu']]],
+  ['Pause','Échap','Options','Menu'],
+  ['Couper ou remettre le son','M','Pause, puis □','Pause, puis X'],
+  ['Régler le volume','Menu pause ou Réglages','Pause, puis ← →','Pause, puis ← →']]],
  ['Passes et centres',[
   ['Passe au sol','Espace','✕','A'],
   ['Passe tendue','R + Espace','R1 + ✕','RB + A'],
@@ -57,6 +59,7 @@ export const guideHTML=`
  ['Pouce gauche','Pose-le n’importe où à gauche pour te déplacer et viser. Pousse jusqu’au bord du cercle pour sprinter.'],
  ['Passe · Tir · Lob · Appel','Maintiens plus longtemps pour plus de force, puis relâche.'],
  ['Glisse le pouce','Garde le bouton enfoncé et glisse hors du bouton pour changer de geste. Les choix s’affichent autour, puis relâche.'],
+ ['Son','Le haut-parleur en haut à droite coupe ou remet le son. Le volume se règle dans la pause et dans les Réglages.'],
  ['En défense','Changer de joueur, tacle debout, tacle glissé, sprint. Maintiens Presse pour aller chercher le ballon.']
  ])+'<h3>Passes et centres</h3>'+cards([
  ['Passe','← Tendue : plus rapide. ↑ Une-deux : le passeur part en profondeur.'],

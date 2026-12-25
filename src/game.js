@@ -34,7 +34,8 @@ import {COACH} from './bench.js'
 import {tales} from './tales.js'
 import {breathe,wind} from './wind.js'
 import {atmosphere} from './atmosphere.js'
-const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:0,zoom:1,weather:0,sound:1,voice:1,replay:1,shake:1,walk:1}
+import {loudness,setLoudness,shown,slide,soundRow,speakerIcon,speakers} from './volume.js'
+const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:0,zoom:1,weather:0,sound:1,volume:100,voice:1,replay:1,shake:1,walk:1}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
 // Two sides can be set up: the club squad, and the fairy-tale eleven for
 // whoever captains it online.
@@ -120,7 +121,35 @@ function feelContacts(){
  for(const {kind,force,mine} of contacts.look(match)){touchSound[kind](force);if(mine)shake(kind,force)}
 }
  function beep(f,to,t,gain){if(!sound||!opts.sound)return
- let osc=sound.createOscillator(),g=sound.createGain(),s=sound.currentTime;osc.frequency.value=f;osc.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.value=gain;g.gain.exponentialRampToValueAtTime(.0001,s+t);osc.connect(g);g.connect(sound.destination);osc.start(s);osc.stop(s+t)}
+ let osc=sound.createOscillator(),g=sound.createGain(),s=sound.currentTime;osc.frequency.value=f;osc.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.value=gain;g.gain.exponentialRampToValueAtTime(.0001,s+t);osc.connect(g);g.connect(speakers(sound));osc.start(s);osc.stop(s+t)}
+// Mute and volume act at once, on every sound and in every menu.
+function applySound(){
+ const value=shown(opts),label=opts.sound?'Couper le son':'Remettre le son'
+ setLoudness(sound,loudness(opts))
+ document.querySelectorAll('.reel video').forEach(v=>{v.volume=loudness(opts);v.muted=!opts.sound})
+ document.querySelectorAll('.speaker').forEach(b=>{b.classList.toggle('off',!opts.sound);b.title=label+' (M)';b.setAttribute('aria-label',label)})
+ if($('volume')){$('volume').value=value;$('volume').style.setProperty('--at',value+'%');$('volumeNow').textContent=opts.sound?value+' %':'Coupé'}
+}
+function changeSound(value,done=true){
+ const was=opts.sound
+ slide(opts,value);applySound()
+ if(was&&!opts.sound)stadium.mute()
+ else if(!was&&opts.sound)stadium.wake()
+ if(!done)return
+ save()
+ // The match is silent behind a menu, so let the new level be heard.
+ if(opts.sound&&state!=='game'){unlock();beep(880,660,.14,.16)}
+}
+function toggleSound(){
+ changeSound(opts.sound?0:opts.volume)
+ if(state==='game'&&!(goal&&ttl>0)){toast=opts.sound?'Son activé':'Son coupé';ttl=1.4;goal=false}
+}
+function bindSound(){
+ bind('mute',toggleSound)
+ $('volume').oninput=e=>changeSound(+e.target.value,false)
+ $('volume').onchange=e=>changeSound(+e.target.value)
+ applySound()
+}
 function fx(type,msg,cue=type==='goal'?goalCue(match):0){
  online.effect(type,cue)
  if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'"><b>'+msg+'</b><em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'"><b>'+msg+'</b>';ttl=goal?(match.delay||goalDelay):1.65}
@@ -170,16 +199,19 @@ function guide(){
  bind('lessons',()=>{coach.restart();$('lessons').textContent='Les conseils reviendront dans ton prochain match solo.';$('lessons').disabled=true})
 }
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
- for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['walk','Entrée des équipes',{1:'Activée',0:'Coupée'}],['sound','Son du match',{1:'Activé',0:'Coupé'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
+ for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['walk','Entrée des équipes',{1:'Activée',0:'Coupée'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
  html+='<label class="line">'+name+'<select id="'+id+'">'+Object.entries(choices).map(([v,l])=>'<option value="'+v+'" '+(+v===opts[id]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'}
- modal(html+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div><small class="credit">Tête d’Ivan Weiss d’après un modèle créé avec Meshy, CC BY 4.0</small>','setup')
+ modal(html+soundRow()+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div><small class="credit">Tête d’Ivan Weiss d’après un modèle créé avec Meshy, CC BY 4.0</small>','setup')
+ bindSound()
  bind('chooseSong',()=>$('songFile').click())
  const commitMusic=anthem.configure($('modal'),()=>{unlock();return sound})
+ $('listen').addEventListener('click',()=>{if(!opts.sound)changeSound(opts.volume,false)})
  bind('keep',async()=>{
   const task=commitMusic()
   if(task&&(await task)===false)return
   if(state!=='setup')return
- for(let i of Object.keys(opts))opts[i]=+$(i).value;save();close()})
+ for(const i of Object.keys(opts))if($(i)?.matches('select'))opts[i]=+$(i).value
+ save();close()})
 }
 const roleName={GB:'Gardien',DG:'Arrière gauche',DD:'Arrière droit',DC:'Défenseur central',MC:'Milieu central',MOC:'Milieu offensif',MDC:'Milieu défensif',AG:'Ailier gauche',AD:'Ailier droit',BU:'Attaquant'}
 const groupOf=p=>p.role==='GB'?'GB':p.role[0]==='D'?'DEF':p.role[0]==='M'?'MIL':'ATT'
@@ -461,7 +493,7 @@ async function showClip(clip,back){
  if(!file?.size){note.textContent='La vidéo n’a pas pu être créée sur cet appareil.';return}
  link=URL.createObjectURL(file)
  const video=Object.assign(document.createElement('video'),{src:link,controls:true,loop:true,playsInline:true})
- $('reelView').replaceChildren(video);video.play().catch(()=>{})
+ $('reelView').replaceChildren(video);applySound();video.play().catch(()=>{})
  const share=!!navigator.canShare?.({files:[file]})
  note.textContent=(share?'Prête à envoyer dans le chat de l’équipe.':'Télécharge-la, puis envoie-la dans le chat de l’équipe.')+(/avc1/.test(format())?'':' Ce navigateur crée un format que certains téléphones ne lisent pas.')
  $('reelActions').innerHTML=(share?'<button id="send" class="go">Partager</button>':'')+'<a id="saveClip" class="button'+(share?'':' go')+'" href="'+link+'" download="'+file.name+'">Télécharger</a>'
@@ -534,10 +566,10 @@ function pause(){if(online.playing){online.halt();return}hush()
  }else msg+=statLines()
  if(match.interval)msg+='<p class="ends">Changement de côté &nbsp; · &nbsp; ← Sanserif FC &nbsp; &nbsp; '+match.rival.name+' →</p>'
  msg+=goalLines()+clipRow()
- modal(msg+'<div class="actions"><button id="cont" class="go">'+(match.interval?'Deuxième mi-temps':'Reprendre')+'</button>'+(match.pk?'':'<button id="sub">Effectif</button><button id="look">Fiches 26–27</button><button id="help">Commandes</button>')+'<button id="talk">'+talkLabel()+'</button><button id="quit">Accueil</button></div>'+smoothness(),'pause')
+ modal(msg+soundRow(controller?playstation?'□ · ← →':'X · ← →':'')+'<div class="actions"><button id="cont" class="go">'+(match.interval?'Deuxième mi-temps':'Reprendre')+'</button>'+(match.pk?'':'<button id="sub">Effectif</button><button id="look">Fiches 26–27</button><button id="help">Commandes</button>')+'<button id="talk">'+talkLabel()+'</button><button id="quit">Accueil</button></div>'+smoothness(),'pause')
  if(!match.pk){bind('look',()=>{fromCard='pause';profile(match.active.id)});bind('sub',()=>{prep=null;base=null;sel=-1;showRoster()});bind('help',guide)}
  bind('talk',()=>{opts.voice=+!opts.voice;save();if(!opts.voice)stadium.mute();$('talk').textContent=talkLabel()})
- bindClips(pause);bind('quit',home);bind('cont',()=>{if(match.interval){match.second();fx('start',opts.zoom===2?'2ᵉ mi-temps · Changement de côté · Attaque ↑':'2ᵉ mi-temps · Sanserif attaque vers la gauche ←')}resume()})
+ bindSound();bindClips(pause);bind('quit',home);bind('cont',()=>{if(match.interval){match.second();fx('start',opts.zoom===2?'2ᵉ mi-temps · Changement de côté · Attaque ↑':'2ᵉ mi-temps · Sanserif attaque vers la gauche ←')}resume()})
 }
 // The last words and the applause go on over the half-time and full-time screens.
 function hush(){anthem.stop();stadium.pause(!!match&&(match.interval||match.over))}
@@ -653,8 +685,14 @@ let axes=[0,0],was=[],flicked=false,controller=false,playstation=false
  else if(i===0&&state==='netpause'&&online.host)online.continueGame()
  else if(i===0&&state==='online'&&$('startNet')&&!$('startNet').disabled)$('startNet').click()
  else if(i===0&&(state==='pause'||state==='cup'||state==='roster'&&prep))$('cont').click()
+ else if(i===2&&state==='pause'&&$('volume'))toggleSound()
  }else if(!on(i)&&was[i]){if(controller)release(key);else{keys.delete(key);meter.abort(key)}}
  was[i]=on(i)
+ }
+ // The arrows of the controller set the volume in the pause menu.
+ for(const [i,step] of [[14,-10],[15,10]]){
+  if(on(i)&&!was[i]&&state==='pause'&&$('volume'))changeSound(shown(opts)+step)
+  was[i]=on(i)
  }
  }
  function move(){
@@ -737,6 +775,8 @@ function release(key){
 }
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
+ // By letter, not by place: M sits elsewhere on a French keyboard.
+ if(e.key?.toLowerCase()==='m'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.matches?.('input:not([type=range]),textarea,select')){toggleSound();return}
  if(e.code==='Escape'){if(state==='studio')return $('back').click();if(state==='online')return online.leave();if(state==='netpause'){if(online.host)online.continueGame();return}if(state==='profile'){return backFromCard()}if(state==='roster'&&prep)return prep.back();if(state==='game'){if(replay.playing)replay.stop();else pause()}else if(state==='pause'&&!match.interval&&!match.over)resume();else if(state!=='pause'&&state!=='home'){match?.lineup();close()}return}
  if(state==='game'){e.preventDefault();if(skipFilm()&&!/^(Arrow|Key[WASDZQ]$)/.test(e.code))return;if(duo&&!replay.playing){duo.key(match,e.code,true);return}hit(e.code)}
 })
@@ -784,6 +824,7 @@ if(document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches){
  $('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'});p?.catch?.(()=>{})}
 }
 bind('two',showDuo);bind('play',()=>{before='home';beforeMatch()});bind('cup',showCup);bind('league',showLeague);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop();skipFilm()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';prep=null;base=null;sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
+$('sound').innerHTML=speakerIcon;bind('sound',()=>{unlock();toggleSound();$('sound').blur()});applySound()
 function flatView(){
  let cv=document.createElement('canvas'),c=cv.getContext('2d');$('field').replaceChildren(cv)
  function render(b,a,dt,zoom){
