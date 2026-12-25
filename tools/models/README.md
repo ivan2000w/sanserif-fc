@@ -7,6 +7,7 @@ The game does not need them to run or build.
 pip install bpy numpy scipy scikit-image pillow && pip install --no-deps anny
 python cloth.py    # shapes the shirt and shorts, a few seconds
 python make.py     # writes body.sfc and body-far.sfc; copy both to src/
+node close.mjs ../../src/body.sfc ../../src/body-far.sfc   # closes holes in the sides of the shirt
 python crowd.py crowd.png && python sheet.py crowd.png ../../assets/crowd.webp
 ```
 
