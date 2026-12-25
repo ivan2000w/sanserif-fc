@@ -671,7 +671,9 @@ function tap(s,p,o,speed,dt,x,y,z){
  let t=due?since(due.half):since(nearest),side=due?due.side:which(nearest)
  if(o.touch&&(o.touch.t>(o.touch.late?.16:.1)||!due))o.touch=null
  if(o.touch&&t<-.06){t=o.touch.t;side=o.touch.side;if(o.touch.late)t=max(0,t-.06)}
- const k=ease(speed-.8)*ease(1+(t<0?t/.11:-t/.09))*ease((1.02-z)/.2)*ease((z-.2)/.15)*ease((.42-abs(x))/.15)*ease((.5-y)/.2)
+ // Only a foot on that side reaches out for a ball beside the run.
+ const wide=o.touch?.late&&side*x>0
+ const k=ease(speed-.8)*ease(1+(t<0?t/.11:-t/.09))*ease((1.02-z)/.2)*ease((z-(wide?.05:.2))/.15)*ease(((wide?.68:.42)-abs(x))/.15)*ease((.5-y)/.2)
  // A boot on its way finishes what it began, also when a kick interrupts it.
  const before=o.tapped||0,same=side===o.tapSide
  if(k>=before||same&&speed>0){if(same||before<.05){o.tapSide=side;o.tapped=min(k,before+dt/.06);(o.tapAt??=new T.Vector3()).set(x-side*.02,.125,z-.27+max(0,t)*.8)}else o.tapped=max(0,before-dt/.1)}
