@@ -76,11 +76,21 @@ export function station(m,p,x,z,speed,dt){
 // The fastest anyone can still go and stop within d metres.
 export const arrive=d=>min(d*3.2,Math.sqrt(22*d))
 
+// A ball from the own side is on its way to somebody: a shot asked for too far
+// from goal is no tackle, or it would run on past the receiver.
+export const coming=(m,p)=>{const t=m.travel;return !m.owner&&!!t&&t.p.side===p.side&&(t.kind==='pass'||t.kind==='throw'||t.kind==='shot')}
+// A loose ball that is nearly his: closer to him than to anybody else.
+const free=new Set(['loose','rebound','parry'])
+function first(m,p){
+ if(!free.has(m.travel?.kind))return false
+ const gap=far(p,m.b)
+ return gap<4.5&&p.block<=0&&!m.p.some(q=>q!==p&&!q.off&&!(q.block>.2)&&far(q,m.b)<gap)
+}
 // A pass asked for while the ball is on its way is played first time.
 const early=.9
 export function queue(m,p,key,move,mod=0){
  const t=m.travel
- if(m.owner||t?.kind!=='pass'||t.target!==p||t.p.side!==p.side||!p.slot)return false
+ if(m.owner||!p.slot||!(t?.kind==='pass'&&t.target===p&&t.p.side===p.side||key!=='KeyV'&&first(m,p)))return false
  p.next={key,move:[...move],mod,until:m.elapsed+early}
  return true
 }

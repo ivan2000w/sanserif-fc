@@ -30,7 +30,7 @@ import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFre
 import {makeRoom,jostle} from './bodies.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,PUNCH,contact} from './acts.js'
-import {gait,meet,drive,facing,comeRound,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,wayward,stroll,pokeLoose,firstTouch,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
+import {gait,meet,drive,facing,comeRound,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,wayward,coming,stroll,pokeLoose,firstTouch,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -281,12 +281,12 @@ export class Match{
  if(best){this.passed=a;this.active=best;this.manual=1.8}
  }else if((key==='KeyV'||key==='KeyC')&&queue(this,a,key,m,mod)){
  return
- }else if(key==='KeyV'&&a.block<=0){
+ }else if(key==='KeyV'&&a.block<=0&&!coming(this,a)){
  let [dx,dz]=(m[0]||m[1])?unit(...m):unit(this.b.x-a.x,this.b.z-a.z)
  a.vx=dx*10.9;a.vz=dz*10.9;a.ang=Math.atan2(dx,dz);a.slide=.57;a.block=.84;begin(a,SLIDE)
  }else if(key==='KeyX'&&(jumpFor(this,a,m)|firstTime(this,a,m))){
  return
- }else if(key==='KeyX'&&a.block<=0){
+ }else if(key==='KeyX'&&a.block<=0&&!coming(this,a)){
  a.kick=1;let [dx,dz]=unit(this.b.x-a.x,this.b.z-a.z)
  a.vx=dx*11;a.vz=dz*11
  this.lunge(a)
@@ -299,7 +299,6 @@ export class Match{
  lunge(a){
  begin(a,TACKLE,this.sideOf(a))
  if(this.owner&&this.owner.side!==a.side)a.stab=0
- else a.block=.36
  }
  stab(p,dt){
  const o=this.owner,b=this.b,t=p.stab+=dt
@@ -545,7 +544,8 @@ export class Match{
  // all while the stick is steering that player.
  relieve(p,q,dt,seat=0){
  const calm=(this.calm??=[]);calm[seat]=Math.max(0,(calm[seat]||0)-dt)
- if(!q||p===q)return false
+ // Nor in the middle of a tackle: whoever went in sees it through.
+ if(!q||p===q||p.slide>0||p.stab!==undefined)return false
  const gap=D(p,this.b)-D(q,this.b),behind=(this.b.x-p.x)*this.dir(1-p.side)>3,steering=!!this.stick(p)?.some(Boolean)
  const change=!p.slot||p.block>.4||gap>(steering?17:13)||!calm[seat]&&gap>(behind?4:steering?11:8)
  if(change)calm[seat]=1.6

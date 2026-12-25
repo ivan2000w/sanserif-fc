@@ -10,7 +10,7 @@ import {jumpFor,landing} from './aerial.js'
 import {begin,packActs,readActs,validActs,SLIDE} from './acts.js'
 import {pace} from './character.js'
 import {steerKeeper} from './roam.js'
-import {gait,chaser,heading,queue,reliefs,receive as collect} from './feel.js'
+import {coming,gait,chaser,heading,queue,reliefs,receive as collect} from './feel.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
@@ -104,7 +104,7 @@ export class SharedMatch extends Match{
    // Played first time as well.
   }else if(!this.wait&&k==='KeyX'&&(jumpFor(this,a,m)|firstTime(this,a,m))){
    // The strike happens when the ball arrives.
-  }else if(!this.wait&&p?.side!==h.side&&a.block<=0&&(k==='KeyX'||k==='KeyV')){
+  }else if(!this.wait&&p?.side!==h.side&&a.block<=0&&!coming(this,a)&&(k==='KeyX'||k==='KeyV')){
    let [x,z]=k==='KeyV'&&(m[0]||m[1])?m:[this.b.x-a.x,this.b.z-a.z],d=Math.hypot(x,z)||1
    a.vx=x*11/d;a.vz=z*11/d;a.ang=Math.atan2(x,z)
    if(k==='KeyV'){a.slide=.57;a.block=.84;begin(a,SLIDE)}

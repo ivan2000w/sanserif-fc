@@ -179,7 +179,7 @@ export function view(root,people,roster){
  const k=q*((small?.7:.77)*(1-.14*near)+setPiece*(narrow?.2:.3))
  // Upright screens look down more, so the pitch fills them and not the stands.
  if(narrow){cam.position.set(cx*.8,28*k,cz*.9+34*k);cam.lookAt(cx,.8,cz+3.4)}
- else{cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-1.25)}}
+ else{cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-.4)}}
  }
  const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last,ran:m.cheer?.ran,chase:!hero&&chase}:null,goal||m.shot?null:deadBall(m),style)
  if(held?.shift){const {x,y,z}=held.shift;orb.position.x+=x;orb.position.y=Math.max(radius,orb.position.y+y);orb.position.z+=z;shadow.position.x+=x;shadow.position.z+=z}
