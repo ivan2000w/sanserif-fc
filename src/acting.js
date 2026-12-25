@@ -578,8 +578,10 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   }
  }
  if(strike&&w>0)meet(s,strike,p,size,c,n,w)
- if(hasBall&&p.slot&&!w&&!extraKey&&!jump&&!joy&&!windup&&!p.preview&&!(o.sole>0))tap(s,p,o,speed,dt,lx,ball.y,lz)
- else o.due=o.touch=null
+ const taps=hasBall&&p.slot&&!w&&!extraKey&&!jump&&!joy&&!windup&&!p.preview&&!(o.sole>0)
+ if(!taps)o.due=o.touch=null
+ if(taps||o.tapped>0)tap(s,p,o,jump?0:taps?speed:-1,dt,lx,ball.y,lz)
+ if(jump)o.tapped=0
  // Eyes on the ball. Not while rolling over the grass.
  if(o.act?.k===ARMS)gazing(lend,s,o.act,id)
  const gaze=p.preview||joy||o.act?.k===ARMS?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:o.act?.k===REGRET?.12:.25)
@@ -604,7 +606,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(o.fresh){same(o.was.q,s.q);o.fresh=false}
  // Over by the time a boot has to be at the ball.
  if(o.mixing>0){o.mixing=max(0,o.mixing-(strike&&strike.t<0?max(dt/.13,o.mixing*dt/max(dt,-strike.t)):dt/.13));settle(s,o.was,ease(o.mixing))}
- if(!jump&&m.gap>0&&!(strike&&w>.3))bendable(s,o.last,dt)
+ if(!jump&&(m.gap>0||o.tapped>0)&&!(strike&&w>.3))bendable(s,o.last,dt)
  plant(s,o,p,dt,size,c,n,jump||still)
  // While the legs change over, no knee may swing out to the side.
  knees(s,rest*(joy?0:1),w||joy?1.7:.8)
@@ -657,25 +659,30 @@ function meet(s,{t,x,y,z,way,side,pass},p,size,c,n,w){
 // there every step takes the ball that is within reach.
 const played=2.647
 function tap(s,p,o,speed,dt,x,y,z){
- const due=p.tap,since=half=>(p.phase-played-half*PI)/(stepping(speed)||1),which=half=>half%2?1:-1
+ // Off the ball or into a kick: only the way back.
+ const due=speed>0?p.tap:null,since=half=>(p.phase-played-half*PI)/(stepping(speed)||1),which=half=>half%2?1:-1
  const last=o.touch;if(last)last.t+=dt
  // The one before stays until the boot is through with it.
  // On a sharp turn the ball is taken at once, whatever the stride does.
- if(due?.now&&(!o.due?.now||due.half!==o.due.half))o.touch={t:0,side:due.now}
+ if(due?.now&&(!o.due?.now||due.half!==o.due.half))o.touch={t:0,side:due.now,late:1}
  else if(o.due&&due&&due.half!==o.due.half)o.touch={t:max(0,since(o.due.half)),side:o.due.side}
  o.due=due?{...due}:null
  const nearest=Math.round((p.phase-played)/PI)
  let t=due?since(due.half):since(nearest),side=due?due.side:which(nearest)
- if(o.touch&&(o.touch.t>.1||!due))o.touch=null
- if(o.touch&&t<-.06){t=o.touch.t;side=o.touch.side}
+ if(o.touch&&(o.touch.t>(o.touch.late?.16:.1)||!due))o.touch=null
+ if(o.touch&&t<-.06){t=o.touch.t;side=o.touch.side;if(o.touch.late)t=max(0,t-.06)}
  const k=ease(speed-.8)*ease(1+(t<0?t/.11:-t/.09))*ease((1.02-z)/.2)*ease((z-.2)/.15)*ease((.42-abs(x))/.15)*ease((.5-y)/.2)
- if(k<.01)return
- const i=side<0?8:14
+ // A boot on its way finishes what it began, also when a kick interrupts it.
+ const before=o.tapped||0,same=side===o.tapSide
+ if(k>=before||same&&speed>0){if(same||before<.05){o.tapSide=side;o.tapped=min(k,before+dt/.06);(o.tapAt??=new T.Vector3()).set(x-side*.02,.125,z-.27+max(0,t)*.8)}else o.tapped=max(0,before-dt/.1)}
+ else o.tapped=max(0,before-dt/.1)
+ const w=o.tapped,q=o.tapSide
+ if(w<.01)return
+ const i=q<0?8:14
  solve(s)
  // Behind the ball with the laces, and a little through it afterwards.
- ankleTo.set(x-side*.02,.125,z-.27+max(0,t)*.8)
- limb(s,i,foot.copy(P[i+2]).lerp(ankleTo,k),[0,0,1]);turn(s,i+2,.3*k,-side*.1*k,0)
- s.feet&=side<0?2:1
+ limb(s,i,foot.copy(P[i+2]).lerp(o.tapAt,w),[0,0,1]);turn(s,i+2,.3*w,-q*.1*w,0)
+ s.feet&=q<0?2:1
 }
 // Close to a straight leg, a small change of reach is a large one of the knee.
 // Between two recorded steps the foot rather comes a little late.
