@@ -13,6 +13,8 @@ const passes={
 const onlineLead=3.2
 const fields=['x','z','ang','phase','vx','vz','kick','slide','dive']
 const ballFields=['x','y','z']
+// The celebration that was picked, without the run before it.
+export const shown=c=>c?{p:c.p,style:c.style,on:false,ran:0}:null
 const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k
 const capture=(m,t=m.elapsed)=>({t,half:m.half,owner:m.owner,
  p:m.p.map(p=>fields.map(k=>p[k])),b:ballFields.map(k=>m.b[k]),s:m.p.map(p=>p.skill&&{...p.skill}),
@@ -45,11 +47,13 @@ export function strike(frames){
 }
 export class Replay{
  constructor(){this.clear()}
- clear(){this.proof=null;this.frames=[];this.clock=null;this.done=false;this.pass=0}
+ clear(){this.proof=this.goal=null;this.frames=[];this.clock=null;this.done=false;this.pass=0}
  get playing(){return this.clock!==null}
  record(m,t=m.elapsed){
   if(m.delay||m.wait||m.interval||m.over||m.throwIn){
    if(!m.delay)this.clear()
+   // The scorer runs on, so keep where everyone was when it went in.
+   else if(m.cheer&&!this.goal)this.goal=capture(m)
    return
   }
   if(this.done)this.clear()
@@ -64,7 +68,7 @@ export class Replay{
  }
  start(m,online=false){
   const end=this.frames.at(-1).t
-  this.frames.push({...capture(m,Math.max(online?0:m.elapsed,end+.001)),owner:null})
+  this.frames.push({...(this.goal||capture(m)),t:Math.max(online?0:m.elapsed,end+.001),owner:null})
   // The visitors score at the end Sanserif defends.
   this.passes=passes[online?'online':m.attackingSide(m.b.x)?'theirs':'ours']
   this.from=strike(this.frames)
@@ -109,7 +113,7 @@ export class Replay{
   try{show(m,a,b,Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t||1))));draw(scene,f.p,fresh)}finally{show(m,live,live,0)}
   if(k>3.1)this.stop()
  }
- stop(){this.proof=null;this.clock=null;this.done=true;this.frames=[]}
+ stop(){this.proof=this.goal=null;this.clock=null;this.done=true;this.frames=[]}
  // Calls draw with a view of the match at the replayed instant.
  step(m,dt,draw){
   if(this.proof)return this.stepProof(m,dt,draw)
@@ -126,7 +130,7 @@ export class Replay{
   this.scored=over
   const scene=Object.create(m,Object.fromEntries(Object.entries({
    active:scorer,owner:over?null:a.owner,throwIn:null,throwAim:null,travel:null,wait:false,
-   elapsed:fresh?0:1,shot:{view,from:this.from,end:Math.sign(m.b.x)},restart:over?m.restart:null,
+   elapsed:fresh?0:1,shot:{view,from:this.from,end:Math.sign(m.b.x)},restart:over?m.restart:null,cheer:shown(m.cheer),
    // Move the net without starting the celebration again.
    delay:over?(m.last.side===0||m.last.cheers?goalDelay:3.25)-Math.min(.6,t-span):0
   }).map(([k,value])=>[k,{value,writable:true}])))

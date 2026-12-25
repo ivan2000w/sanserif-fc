@@ -33,13 +33,15 @@ export function around(people,{side,scorer}){
 }
 // Everyone outside the scorer's group: the side that conceded comes to a
 // stop, hands on head or hips, the others run to the scorer, arms up.
-export function react(p,time,{side,spots}){
- const out=p.slot?coast(p,time):{...p},own=p.side===side,start=.2+.45*((p.phase*7.3%1+1)%1)
+export function react(p,time,{side,spots,ran=0}){
+ const out=p.slot?coast(p,time):{...p},own=p.side===side,start=ran?0:.2+.45*((p.phase*7.3%1+1)%1)
+ // After the free run everybody already has their arms up.
+ if(ran&&out.act?.k===REGRET)delete out.act
  if(out.act)return out
  const t=time-start
  if(t<=0)return out
  if(!own){
-  if(p.slot%4!==3)out.act={k:REGRET,t:Math.min(t,1.3),s:1,h:p.slot?habit(p):1}
+  if(p.slot%4!==3)out.act={k:REGRET,t:Math.min(t+ran,1.3),s:1,h:p.slot?habit(p):1}
   return out
  }
  const spot=spots?.get(p)
@@ -51,7 +53,7 @@ export function react(p,time,{side,spots}){
    out.vx=v*dx/d;out.vz=v*dz/d
   }
  }
- out.act={k:REGRET,t:Math.min(t,1.3),s:1,h:p.slot%3?3:4}
+ out.act={k:REGRET,t:Math.min(t+ran,1.3),s:1,h:p.slot%3?3:4}
  return out
 }
 

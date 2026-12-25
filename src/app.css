@@ -481,3 +481,24 @@ div.proof{display:inline-block;background:#071228e0;border-left:4px solid #ff3b3
 #volume::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:0}
 #volume:focus-visible{outline:2px solid var(--g);outline-offset:2px;border-radius:6px}
 @media(max-height:480px){#modal.pause .soundRow .speaker{height:30px}#volume{height:26px}}
+
+/* The four celebrations, placed like the buttons of a controller. */
+#cheer{position:absolute;right:3%;bottom:5%;z-index:6;width:min(440px,94vw);text-align:center;color:#fff}
+#cheer[hidden]{display:none}
+#cheer small{display:inline-block;background:#071629e6;color:var(--g);padding:5px 12px;border-radius:4px;font:700 13px Arial;margin-bottom:7px}
+#cheer .four{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"d d" "c b" "a a";gap:7px;justify-items:center}
+#cheer .four button:nth-child(1){grid-area:a}#cheer .four button:nth-child(2){grid-area:b;justify-self:start}
+#cheer .four button:nth-child(3){grid-area:c;justify-self:end}#cheer .four button:nth-child(4){grid-area:d}
+#cheer button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;min-width:150px;padding:6px 14px;border:0;border-radius:23px;background:#071629eb;color:#fff;font:700 16px Arial;touch-action:manipulation;cursor:pointer}
+#cheer button.on{background:var(--g);color:#0b1a33}
+#cheer kbd{flex:none;background:#f4f6fb;color:#0b1a33;border-radius:5px;padding:4px 8px;font:800 14px Arial}
+#cheer .more{margin:8px auto 0;min-height:36px;font-size:13px;font-weight:600;gap:6px}#cheer .more kbd{font-size:12px;padding:3px 6px}
+#cheer>i{display:block;height:4px;width:200px;margin:8px auto 0;border-radius:2px;background:#ffffff40;overflow:hidden}
+#cheer>i i{display:block;height:100%;background:var(--g);transform-origin:left}
+body.cheer #notice.goal{top:auto;bottom:5%;left:4%;width:auto;max-width:50%;text-align:left}
+body.cheer #notice.goal span{font-size:clamp(20px,2.4vw,34px)}
+body.cheer #map,body.cheer #tips,body.cheer #control,body.cheer #pad,body.cheer #coach,body.cheer #receiver,body.cheer #trick{display:none}
+/* The thumb still steers, anywhere on the left. */
+body.cheer #stick{opacity:0}
+@media(max-aspect-ratio:1/1){#cheer{right:3%;left:3%;width:auto;bottom:4%}body.cheer #notice.goal{top:14%;bottom:auto;max-width:92%}}
+@media(max-height:490px){#cheer{width:min(360px,48vw);bottom:3%}#cheer button{min-height:42px;min-width:120px;font-size:14px;padding:4px 11px}#cheer small{margin-bottom:4px}}

@@ -21,6 +21,7 @@ import {breathe,spent,rest} from './wind.js'
 import {hands,atFeet,shoots,letDown,steerKeeper,buildUp,kickOff,takeKickOff,spent as barred} from './roam.js'
 import {crowded,contest,duel,jumpFor,jumps,landing} from './aerial.js'
 import {linger,missed,missDelay} from './pause.js'
+import {cheer,runFree} from './cheer.js'
 import {rivals} from './cup.js'
 import {tales} from './tales.js'
 import {trait,wild,pace,fallen,express,longClear} from './character.js'
@@ -430,10 +431,10 @@ export class Match{
  stoppage(this,type)
  clearCalls(this)
  const group=type==='goal'&&this.last.side!==side&&(!this.last.side||this.last.cheers)
- this.delay=type==='goal'?(group?goalDelay:3.25):type==='foul'?foulDelay:1.04;this.restart={side,x,z,type};this.verdict={kind:type==='restart'?'corner':type,side,card:0};this.fx(type,msg,cue)
+ this.delay=type==='goal'?(group?goalDelay:3.25):type==='foul'?foulDelay:1.04;this.restart={side,x,z,type};this.cheer=group?cheer(this):null;this.verdict={kind:type==='restart'?'corner':type,side,card:0};this.fx(type,msg,cue)
  }
  resumePlay(){
- this.support=null
+ this.support=this.cheer=null
  for(const p of this.p){p.fall=0;delete p.act}
  rest(this.p,.25)
  resetPress(this)
@@ -543,6 +544,7 @@ export class Match{
  this.aimed=m;this.sprints=run;this.presses=press
  if(this.interval||this.over)return
  for(const p of this.p)tick(p,dt)
+ if(this.delay&&runFree(this,dt)){makeRoom(this,dt);return}
  if(this.delay){tumble(this,dt);makeRoom(this,dt);linger(this,dt);this.delay-=dt;if(this.delay<=0){this.delay=0;this.resumePlay()}return}
  if(this.throwIn){updateThrow(this,dt,m,run);return}
  recoverThrow(this,dt)

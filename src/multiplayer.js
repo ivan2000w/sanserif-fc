@@ -1,6 +1,8 @@
 import {beginThrow} from './throwin.js'
 import {Match} from './match.js'
 import {validMod} from './moves.js'
+import {real} from './celebrations.js'
+import {pickCheer,packCheer,validCheer,readCheer} from './cheer.js'
 import {skills,SHIELD,shieldStep,contain} from './skills.js'
 import {formations} from './formations.js'
 import {firstTime} from './rebound.js'
@@ -13,11 +15,11 @@ import {gait,chaser,heading,queue,reliefs,receive as collect} from './feel.js'
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
 export const neutral=()=>({move:[0,0],run:false,press:false,out:false})
-export const commands=['Space','KeyX','KeyC','KeyV','Skill','Feint']
+export const commands=['Space','KeyX','KeyC','KeyV','Skill','Feint','Cheer']
 export function input(data){
  if(!Array.isArray(data)||data.length!==6&&data.length!==9||!data.every(Number.isFinite))return
  const [x,z,r,c,t,power,mod=0,ax=0,az=0]=data,d=Math.max(1,Math.hypot(x,z))
- if(power<0||power>1||!Number.isInteger(t)||t< -1||t>=commands.length||!validMod(mod))return
+ if(power<0||power>1||!Number.isInteger(t)||t< -1||t>=commands.length||!(commands[t]==='Cheer'?real.includes(mod):validMod(mod)))return
  const a=Math.max(1,Math.hypot(ax,az))
  return {power,mod,aim:[ax/a,az/a],move:[x/d,z/d],run:!!r,press:(c&3)===2?2:!!(c&3),out:!!(c&4),key:commands[t]}
 }
@@ -87,6 +89,7 @@ export class SharedMatch extends Match{
   return h&&reliefs(this,h.side,q=>!!this.own(q)||q===h.passed&&h.manual>1.1)[0]
  }
  control(index,k,m,power,mod,aim){
+  if(k==='Cheer'){if(this.cheer?.p.side===this.humans[index].side)pickCheer(this,mod);return}
   if(this.delay||this.interval||this.over)return
   m=heading(m)
   let h=this.humans[index],p=this.owner,a=h.p
@@ -164,6 +167,7 @@ export function packet(m){
  rf:m.verdict&&m.delay?[kinds.indexOf(m.verdict.kind),m.verdict.side,m.verdict.card]:undefined,
  vr:m.verdict?.kind==='offside'&&m.delay?m.evidence:undefined,
  clock:[m.half,m.elapsed,+!!m.wait,m.delay,+!!m.interval,+!!m.over,+(m.restart?.type==='goal'),m.extra],
+ ch:m.delay?packCheer(m):undefined,
  land:m.travel?.land?[m.travel.land.x,m.travel.land.z]:[]}
 }
 // What the referee shows, for guests.
@@ -177,6 +181,7 @@ export function receive(m,data,seat){
  if(!Array.isArray(off)||!off.every(i=>Number.isInteger(i)&&m.p[i])||fk!==undefined&&(!vector(fk,3)||!m.p[fk[0]]))return
  if(!Array.isArray(le)||le.length>4||!le.every(q=>vector(q,3)&&m.p[q[0]]&&Math.abs(q[1])===1&&q[2]>=0&&q[2]<=1))return
  if(!validActs(ac,m.p.length)||!Number.isInteger(gk))return
+ if(data.ch!==undefined&&!validCheer(data.ch,m))return
  if(typeof p==='string')p=unpackPlayers(p)
  if(!vector(calls,2)||!calls.every(i=>Number.isInteger(i)&&i>=-1&&i<22)||!vector(p,22*keys.length)||!vector(b,6)||!vector(s,12)||!vector(clock,8)||!vector(a,m.humans.length)||
     !a.every(i=>Number.isInteger(i)&&m.p[i])||!Number.isInteger(o)||!(o===-1||m.p[o])||!Number.isInteger(last)||!m.p[last])return
@@ -208,7 +213,7 @@ export function receive(m,data,seat){
  }
  m.owner=m.p[o]||null;m.last=m.p[last];m.active=m.humans[seat].p
  ;[m.half,m.elapsed,m.wait,m.delay,m.interval,m.over]=clock
- m.extra=clock[7]
+ m.extra=clock[7];m.cheer=readCheer(data.ch,m)
  m.restart=clock[6]?{type:'goal'}:null
  m.travel=vector(land,2)?{land:{x:land[0],z:land[1]}}:null
  return true

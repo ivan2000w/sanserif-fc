@@ -1,6 +1,7 @@
 import {stick} from './stick.js'
 import {commands,neutral} from './multiplayer.js'
 import {level} from './power.js'
+import {cheerFor} from './cheer.js'
 
 // Two players on one device. Each one has a seat: half of the keyboard, a
 // controller, or half of a touch screen. The match is the online one, without
@@ -12,7 +13,7 @@ export const keymaps={
  left:{...wasd,KeyF:'pass',KeyG:'shot',KeyT:'through',KeyR:'lob',KeyV:'skill',KeyE:'out',ShiftLeft:'sprint'},
  right:{...arrows,KeyK:'pass',KeyL:'shot',KeyI:'through',KeyO:'lob',KeyJ:'skill',KeyU:'out',ShiftRight:'sprint'}
 }
-const buttons={0:'pass',1:'shot',2:'lob',3:'through',4:'out',6:'skill',7:'sprint',11:'skill',12:'up',13:'down',14:'left',15:'right'}
+const buttons={0:'pass',1:'shot',2:'lob',3:'through',4:'out',5:'page1',6:'skill',7:'sprint',11:'skill',12:'up',13:'down',14:'left',15:'right'}
 const TAP=230
 
 // Who plays with what: controllers first go to the second player.
@@ -41,6 +42,12 @@ class Seat{
   if(this.held.has(action))return
   this.held.add(action)
   const key=actions[action]
+  if(m.cheer?.on){
+   // L1 and R1, or the dribble key, for the others.
+   const style=cheerFor(key,+(this.held.has('page1')||this.held.has('skill'))+2*this.held.has('out'))
+   if(style!==undefined)m.control(this.index,'Cheer',[0,0],.5,style)
+   return
+  }
   if(!key||!this.ready(m))return
   const p=m.humans[this.index].p,mine=m.owner===p
   if(m.throwIn){if(mine&&!m.throwIn.target&&key!=='Skill')this.charge={key,action,player:p,at:now};return}
@@ -76,7 +83,7 @@ class Seat{
   const h=m.humans[this.index]
   if(this.charge){if(this.valid(m))this.charge.player.windup=this.power(now);else this.drop()}
   const shield=this.held.has('skill')&&(this.ball===null||now-this.ball>TAP)
-  Object.assign(h,this.ready(m)?{move:this.aim(m),run:this.edge||this.held.has('sprint'),press:shield?2:this.held.has('through')?1:0,out:this.held.has('out')}:neutral())
+  Object.assign(h,this.ready(m)||m.cheer?.on?{move:this.aim(m),run:this.edge||this.held.has('sprint'),press:shield?2:this.held.has('through')?1:0,out:this.held.has('out')}:neutral())
  }
 }
 function turn(m,x,z){

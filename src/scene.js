@@ -87,7 +87,7 @@ export function view(root,people,roster){
  const referees=officials({scene,tex,flat,dark,rig,farRig,perform,writeBones,small})
  const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small,perform,writeBones})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
- let netActive=false,near=0,setPiece=0,skipped=0
+ let chase=null,netActive=false,near=0,setPiece=0,skipped=0
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
  function render(b,active,dt,zoom,labels,m){
  const pk=m.pk,weather=m.opts.weather||0,goal=m.restart?.type==='goal'
@@ -102,10 +102,10 @@ export function view(root,people,roster){
  if(dt<1&&key&&cache===key&&cacheW===innerWidth&&cacheH===innerHeight){skipped=dt;return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]}
  skipped=0;cache=key;cacheW=innerWidth;cacheH=innerHeight
  const scorer=goal&&(!m.last.side||m.last.cheers)&&m.attackingSide(b.x)===m.last.side?m.last:null
- const time=goal?(scorer?goalDelay:3.25)-m.delay:0,elapsed=time-soloLead
+ const free=goal&&m.cheer?.on,time=goal?(scorer?goalDelay:3.25)-m.delay:0,elapsed=time-soloLead,since=time+(goal&&m.cheer?.ran||0)
  const hero=elapsed>=0?scorer:null
- const style=scorer?styleFor(m,scorer):null,group=scorer?goalGroup(people,scorer,time,style):null
- let pulse=pk?pk.net||0:m.closing?0:time
+ const style=scorer?styleFor(m,scorer):null,group=scorer&&!free?goalGroup(people,scorer,time,style):null
+ let pulse=pk?pk.net||0:m.closing?0:since
  let contact=Math.min(1,pulse*9),wobble=pulse?Math.sin((pulse-.06)*14)*Math.exp(-pulse*3.2):0
  if(pulse||netActive)for(let [side,v] of nets){
  for(let i=0;i<v.count;i++){
@@ -120,7 +120,8 @@ export function view(root,people,roster){
  let land=m.travel?.land;target.visible=!!land&&!m.owner&&!m.delay&&b.vy> -11
  if(land){target.position.set(land.x,.025,land.z);target.scale.setScalar(1+b.y*.28)}
  if(m.throwAim){target.visible=true;target.position.set(m.throwAim.x,.025,m.throwAim.z);target.scale.setScalar(1)}
- let mix=dt>1||still||render.celebration||render.replayed||render.free!==!!m.free||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
+ if(!goal||m.shot)chase=null
+ let mix=dt>1||still||render.celebration||render.chase||render.replayed||render.free!==!!m.free||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
  let q=zoom*clamp(1.67/cam.aspect,1,1.55),narrow=cam.aspect<1
  const view=hero&&group.get(hero).view
  if(view){
@@ -137,6 +138,13 @@ export function view(root,people,roster){
   cam.fov=narrow?38:34
   cam.position.set(cx+r*Math.sin(theta),1.21+1.43*wide-1.27*finish,cz+r*Math.cos(theta))
   cam.lookAt(cx,1.44-.49*wide+.37*finish,cz)
+ }else if(goal&&m.cheer&&since>.4&&!m.shot){
+  // Beside the scorer, always from the same side, so the stick keeps its
+  // directions. The run goes on for a moment after the choice.
+  const {p}=m.cheer,on=group?.get(p)||p,u=1-Math.exp(-9*dt)
+  chase=chase?.p===p&&dt<1?{p,x:chase.x+(on.x-chase.x)*u,z:chase.z+(on.z-chase.z)*u}:{p,x:on.x,z:on.z}
+  cx=chase.x;cz=chase.z;cam.fov=narrow?46:36
+  cam.position.set(cx-Math.sign(b.x)*1.6,1.95,cz+(narrow?9.5:7.4));cam.lookAt(cx,1.12,cz)
  }else if(m.film){
   const {at,to,fov}=m.film
   cx=to[0];cz=to[2];cam.fov=fov;cam.position.set(...at);cam.lookAt(...to)
@@ -171,7 +179,7 @@ export function view(root,people,roster){
  if(narrow){cam.position.set(cx*.8,28*k,cz*.9+34*k);cam.lookAt(cx,.8,cz+3.4)}
  else{cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-1.25)}}
  }
- const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last}:null,goal||m.shot?null:deadBall(m),style)
+ const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last,ran:m.cheer?.ran,chase:!hero&&chase}:null,goal||m.shot?null:deadBall(m),style)
  if(held?.shift){const {x,y,z}=held.shift;orb.position.x+=x;orb.position.y=Math.max(radius,orb.position.y+y);orb.position.z+=z;shadow.position.x+=x;shadow.position.z+=z}
  else if(held){orb.position.set(held.x,held.y,held.z);shadow.position.set(held.x,.019,held.z)}
  turn(b,radius,dt)
@@ -182,13 +190,13 @@ export function view(root,people,roster){
  // Phones fetch a detailed head only when it is needed, here before the run to the camera.
  if(small&&group&&style===LENS)newHead.prepare([...group.keys()].filter(p=>!p.tale).map(p=>p.id))
  const come=group&&style===BENCH&&elapsed>0?group.get(hero||scorer):null
- bench(people,m,b,dt,goal?time:-1,cam,come&&{x:come.x,z:come.z,t:come.party.t,caught:come.party.caught})
- referees(people,m,b,dt,goal?time:-1,cam)
+ bench(people,m,b,dt,goal?since:-1,cam,come&&{x:come.x,z:come.z,t:come.party.t,caught:come.party.caught})
+ referees(people,m,b,dt,goal?since:-1,cam)
  sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
  lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing,b,goal,pace.level<2)
  if(m.film?.set>=0)present(ren,cam,m.film.set,m.rival,players,dt)
  else ren.render(scene,cam)
- render.half=m.half;render.celebration=!!hero;render.replayed=!!m.shot||!!m.film;render.free=!!m.free
+ render.half=m.half;render.celebration=!!hero;render.chase=!!chase;render.replayed=!!m.shot||!!m.film;render.free=!!m.free
  project.set(active.x,2.13,active.z).project(cam);if(project.z>1)project.y=5
  return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  }
@@ -243,7 +251,7 @@ export function view(root,people,roster){
  }
  const marker=new T.Vector3()
  render.project=p=>{
- if(render.celebration||render.replayed)return
+ if(render.celebration||render.chase||render.replayed)return
  marker.set(p.x,2.06,p.z).project(cam)
  if(Math.abs(marker.x)>.98||Math.abs(marker.y)>.95||marker.z>1)return
  return [(marker.x+1)*innerWidth/2,(1-marker.y)*innerHeight/2]
