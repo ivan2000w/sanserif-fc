@@ -17,6 +17,8 @@ for(const file of ['foule','voix']){
  }
 }
 const voix=seconds.voix,foule=seconds.foule
+// This chant sounded odd and was cut.
+assert(!foule.has('chant2')&&foule.has('chant1'))
 // Every line, every player and every fairy-tale opponent has a recording.
 for(const [kind,list] of Object.entries(lines))list.forEach((_,i)=>assert(voix.has(kind+i),kind+i))
 for(const p of squad)assert(voix.has('g'+p.id)&&voix.has('n'+p.id)&&foule.has('nom'+p.id),p.name)
