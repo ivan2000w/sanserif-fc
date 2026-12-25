@@ -147,7 +147,7 @@ export function defend(m,p,dt){
  if(p===second&&o){
   const beaten=first&&(b.x-first.x)*dir>1.1&&o.vx*dir>2
   const trap=beaten||counter||Math.abs(b.z)>26
-  const near=p.side&&ease(m)<=.1,want=trap?near?2.2:2.5:(near?4.8:5.6)-level*.72
+  const want=trap?2.5:5.6-level*.72
   // Step in and drop off, without hopping between the two.
   const gap=p.cover=m.elapsed-(p.coverAt??-9)>.3?want:p.cover+(want-p.cover)*(1-Math.exp(-dt*5))
   p.coverAt=m.elapsed
