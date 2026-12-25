@@ -3,6 +3,7 @@ import {decide} from './decide.js'
 import {deflect,astray} from './deflect.js'
 import {judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
 import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
+import {pointed,sendRun} from './orders.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
 import {resetPress,helped,mild,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
@@ -60,7 +61,7 @@ export class Match{
  this.support=null;this.corner=null;this.free=null;this.called=null;this.fallen=null;this.setup=null
  resetPress(this)
  this.throwIn=null;this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
- for(let p of this.p){for(const k of ['throwPhase','out','lean','up','volley','next','skill','skillAt','trickAt','boost','go','shield','contain','act','grip','stab'])delete p[k];p.fall=0;let {x,z}=p.post,dir=this.dir(p.side)
+ for(let p of this.p){for(const k of ['throwPhase','out','lean','up','volley','next','skill','skillAt','trickAt','boost','go','shield','contain','act','grip','stab','sent'])delete p[k];p.fall=0;let {x,z}=p.post,dir=this.dir(p.side)
  Object.assign(p,{x:dir*(!p.slot?-50.5:p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
  if(p.side===side&&p.slot===formations[this.shapes[side]].second){p.x=-5*dir;p.z=(z<0?-3:3)*dir}
  // Leave the centre circle open in front of the kick-off.
@@ -276,6 +277,12 @@ export class Match{
  m=heading(m)
  if(this.throwIn){if(this.active===this.owner)beginThrow(this,key,m,power);return}
  let a=this.active,p=this.owner
+ if(key==='Run'){if(p===a&&p.slot&&!this.free&&!this.corner&&!this.dead)sendRun(this,p,m);return}
+ if(key==='Switch'){
+ if(p&&!p.side||coming(this,a))return
+ const q=pointed(this,a,aim||m);if(q){this.passed=a;this.active=q;this.manual=2.2}
+ return
+ }
  if(p&&!p.side){this.play(p,key,m,power,mod,aim);return}
  if(key==='Skill'||key==='Feint')return
  this.wait=false

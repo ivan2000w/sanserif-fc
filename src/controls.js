@@ -17,6 +17,7 @@ const groups=[
   ['Passe en profondeur','C','△','Y'],
   ['Profondeur tendue','R + C','R1 + △','RB + Y'],
   ['Profondeur lobée','E + C','L1 + △','LB + Y'],
+  ['Envoyer un coéquipier en profondeur','E, un appui bref','L1, un appui bref','LB, un appui bref'],
   ['Lob, ou centre depuis l’aile','V','□','X'],
   ['Lob ou centre tendu','R + V','R1 + □','RB + X'],
   ['Centre au sol','E + V','L1 + □','LB + X']]],
@@ -43,6 +44,7 @@ const groups=[
   ['Célébration de sa fiche','Aucune touche','Aucune touche','Aucune touche']]],
  ['Défense',[
   ['Changer de joueur','Espace','✕','A'],
+  ['Choisir le joueur par sa direction','Aucune touche','Stick droit','Stick droit'],
   ['Tacler debout','X','○','B'],
   ['Duel aérien : saute juste avant le ballon','X','○','B'],
   ['Épaule contre épaule : cours à côté du porteur','Pousse vers lui','Pousse vers lui','Pousse vers lui'],
@@ -99,7 +101,7 @@ export const guideHTML=`
  <p><b>Hors-jeu</b> · Le nom du receveur passe au rouge s’il est trop avancé : attends qu’il revienne, ou joue vers un autre. Chaque hors-jeu sifflé est revu au ralenti, avec les deux lignes. Pas de hors-jeu sur une touche, un corner ou une relance du gardien.</p>
  <p><b>En une touche</b> · Appuie sur une passe avant de recevoir le ballon : ton joueur la donne dès qu’il le touche. Une étiquette verte montre qui recevra ta passe. En défense, le triangle blanc montre le joueur que tu vas prendre.</p>
  <p><b>Mini-carte</b> · Toi en jaune, ton équipe en ronds numérotés, l’adversaire en carrés. La ligne pointillée et le nom montrent qui recevra ta passe : change de direction pour choisir quelqu’un d’autre. Taille dans les Réglages.</p>
- <p><b>Appels de balle</b> · Repère la main levée et le cercle vert sur la mini-carte. Sans viser, joue court (Espace, ✕ ou A) ou en profondeur (C, △ ou Y) pour servir le coéquipier qui fait cet appel. Pour choisir un autre joueur, vise dans sa direction.</p>
+ <p><b>Appels de balle</b> · Repère la main levée et le cercle vert sur la mini-carte. Sans viser, joue court (Espace, ✕ ou A) ou en profondeur (C, △ ou Y) pour servir le coéquipier qui fait cet appel. Pour choisir un autre joueur, vise dans sa direction. Tu peux aussi demander l’appel toi-même : un appui bref sur E (L1, LB) envoie un coéquipier vers le but, de préférence dans la direction où tu cours. Attends qu’il parte, puis joue en profondeur.</p>
  <p><b>Corner et reprise</b> · Au corner, le lob (V, □ ou X) envoie un centre dans la surface. Appuie sur le tir (X, ○ ou B) avant l’arrivée du ballon pour reprendre de la tête ou de volée. Le même geste marche sur une passe ou un ballon repoussé.</p>
  <div class="pairbox"><small id="padInfo">Manette · en attente</small><p>Branche la manette en USB ou associe-la en Bluetooth dans les réglages de ton appareil. Sur PS4, manette éteinte, maintiens SHARE + PS jusqu’au clignotement puis sélectionne Wireless Controller. Reviens ici et appuie sur une touche pour tester.</p>
  <div id="testpad" aria-live="polite"></div></div>

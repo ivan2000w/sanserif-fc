@@ -21,9 +21,11 @@ export const lessons=[
  {id:'sprint',when:s=>s.ball&&!foes(s.m,6),key:'sprint',text:'pour sprinter dans l’espace libre. La barre sous ton joueur montre son souffle',done:s=>s.sprinted>1},
  {id:'header',when:s=>!s.ball&&!s.m.owner&&s.m.travel?.land&&s.m.b.y>2&&Math.hypot(s.m.active.x-s.m.travel.land.x,s.m.active.z-s.m.travel.land.z)<8,key:'shot',text:'juste avant que le ballon arrive, pour sauter de la tête',done:s=>s.leapt},
  {id:'through',when:s=>s.ball&&s.m.teams[0].some(q=>q.call===2),key:'through',text:'pour lancer le coureur entouré de vert sur la mini-carte',done:s=>s.used.KeyC},
+ {id:'call',when:s=>s.ball&&!s.touch&&!foes(s.m,4)&&rim(s.m)>26&&!s.m.teams[0].some(q=>q.call===2),key:'out',text:'un appui bref envoie un coéquipier vers le but. Joue ensuite en profondeur',done:s=>s.used.Run},
+ {id:'point',when:s=>s.pad&&!s.ball&&s.close>6,key:'skill',text:'vers un coéquipier pour le diriger',done:s=>s.tried.Switch},
  {id:'skill',when:s=>s.ball&&foes(s.m,3.4),key:'skill',text:'pour dribbler le défenseur devant toi',done:s=>s.used.Skill}
 ]
-const attack=new Set(['move','shot','pass','sprint','through','skill','keeper'])
+const attack=new Set(['move','shot','pass','sprint','through','skill','keeper','call'])
 const reading=9,pause=1.6
 export class Coach{
  constructor(store){this.store=store;this.seen=new Set(store.read());this.reset()}
@@ -36,10 +38,10 @@ export class Coach{
  press(key,ball){if(key==='KeyX'&&!ball&&this.state.m?.travel?.land)this.state.leapt=true;const row=this.state[ball?'used':'tried'];row[key]=(row[key]||0)+1}
  learn(l){this.seen.add(l.id);this.store.write([...this.seen])}
  // Returns {key, text, done} to show, or null.
- tick(m,dt,{move,run,press,out}){
+ tick(m,dt,{move,run,press,out,pad=false,touch=false}){
   if(this.finished&&!this.praise)return null
   const s=this.state
-  s.m=m;s.hold=m.owner===m.active&&!m.active.slot;s.ball=m.owner===m.active&&m.active.slot>0
+  s.pad=pad;s.touch=touch;s.m=m;s.hold=m.owner===m.active&&!m.active.slot;s.ball=m.owner===m.active&&m.active.slot>0
   s.close=m.owner?.side===1?Math.hypot(m.owner.x-m.active.x,m.owner.z-m.active.z):s.hold?3.5:5
   const live=!m.delay&&!m.wait&&!m.throwIn&&!m.free&&!m.corner&&m.owner
   if(live&&move.some(Boolean)){s.moved+=dt;if(run)s.sprinted+=dt}

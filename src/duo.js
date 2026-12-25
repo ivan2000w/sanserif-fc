@@ -48,6 +48,8 @@ class Seat{
    if(style!==undefined)m.control(this.index,'Cheer',[0,0],.5,style)
    return
   }
+  if(action==='out')this.nod=this.owns(m)&&!this.charge?now:null
+  if(key)this.nod=null
   if(!key||!this.ready(m))return
   const p=m.humans[this.index].p,mine=m.owner===p
   if(m.throwIn){if(mine&&!m.throwIn.target&&key!=='Skill')this.charge={key,action,player:p,at:now};return}
@@ -60,6 +62,7 @@ class Seat{
  }
  release(m,action,now){
   this.held.delete(action)
+  if(action==='out'){if(this.nod!==null&&now-this.nod<TAP&&this.owns(m))this.send(m,'Run');this.nod=null;return}
   if(action==='skill'){
    if(this.ball!==null&&now-this.ball<TAP&&this.owns(m))this.send(m,'Skill',.5,0,[0,0])
    this.ball=null;return
@@ -70,7 +73,7 @@ class Seat{
   if(valid)this.send(m,key,level(now-at))
  }
  flick(m,x,z){
-  if(!this.owns(m))return
+  if(!this.owns(m)){if(this.ready(m)&&!m.throwIn)this.send(m,'Switch',.5,0,turn(m,x,z));return}
   const close=this.ball!==null&&this.held.has('skill');this.ball=null
   this.send(m,'Skill',.5,+close,turn(m,x,z))
  }
