@@ -14,6 +14,9 @@ const pace=(m,side)=>side?clamp(((m.opts.skill??1)-1)/.16,-1,1):0
 // tackle reaches further: 1 there, 0 on the levels around it, which have their
 // own measures (see ease in feel.js), and among friends.
 const mild=m=>m.humans?0:clamp(1-Math.abs((m.opts.skill??1)-1)/.12,0,1)
+// How much the feet of the person playing are helped to the ball: nothing among
+// friends and on the hardest level, half a step on Détente.
+export const helped=(m,p)=>m.humans||p.side?0:clamp((1.12-(m.opts.skill??1))/.24,0,1)
 const available=(m,p)=>p.slot&&p.block<=0&&!p.slide&&!controlled(m,p)
 
 export function resetPress(m){
@@ -167,7 +170,9 @@ export function challenge(m,p){
  if(!p.slot)return smother(m,p,o)
  // Level with him it is shoulder against shoulder, see shoulder.js.
  if(m.opts.shoulder!==0&&p.challengeAt===undefined&&(alongside(m,p,o)||p===m.pressPlan?.first&&draws(m,p)))return false
- if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+.16*mild(m)+trait(m,p).tackle-shield
+ // Steered by hand: body against body wins the ball while it is within reach
+ // of a foot. Up to Standard also from behind, or beginners never get it.
+ if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+.16*mild(m)+trait(m,p).tackle-shield&&(helped(m,p)>.4||distance(b,p)<(p.contain?1.35:1.15))
  const d=distance(o,p),ball=distance(b,p)
  const level=pace(m,p.side),reach=trait(m,p).tackle-shield-(p.side?.24*mild(m):0)
  if(p.challengeAt!==undefined){
