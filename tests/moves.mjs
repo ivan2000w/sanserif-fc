@@ -4,7 +4,7 @@ import {Match} from '../src/match.js'
 import {SharedMatch,packet,receive,input,sides,commands} from '../src/multiplayer.js'
 import {GuestMotion} from '../src/guest.js'
 import {skills} from '../src/skills.js'
-import {variant,moveLabel} from '../src/moves.js'
+import {variant,moveLabel,launch} from '../src/moves.js'
 import {pose,stride} from '../src/motion.js'
 import {guideHTML} from '../src/controls.js'
 const squad=JSON.parse(readFileSync('./src/roster.json'))
@@ -119,3 +119,10 @@ for(const bad of [[1,0,1,0,commands.length,.5],[1,0,1,0,1,.5,4,0,0],[1,0,1,0,1,.
 assert.equal(variant('Space',3).style,variant('Space',1).style)
 for(const s of skills)assert(guideHTML.toLowerCase().includes(s.name.toLowerCase()),s.name)
 console.log('Passes, crosses, shots, eight skills, shielding and their online copies passed.')
+{
+ // A bent shot from the goal line itself, or a breath from it, is still a shot.
+ for(const off of [0,1e-9,.01,-.01,.3])for(const curl of [-8,8]){
+  const b={x:52.6+off,z:9,y:.205,vx:0,vy:0,vz:0};launch(b,52.6,{z:2,flight:.4,height:1,curl,back:0})
+  const speed=Math.hypot(b.vx,b.vy,b.vz);assert(speed>5&&speed<45&&Math.abs(b.sy)<330,'from the line: '+speed+' '+b.sy)
+ }
+}

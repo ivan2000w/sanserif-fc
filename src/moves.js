@@ -70,7 +70,9 @@ export function strike(b,x,side,aim,q,style,over=0){
 // Off the foot, with the spin that goes with it.
 export function launch(b,x,{z,flight,height,curl,back,low}){
  if(low)return push(b,{x,z},flight,.9)
+ flight=max(.05,flight)
  const vx=(x-b.x)/flight
- spin(b,vx,(z-b.z)/flight,back,-curl/(.0058*vx))
+ // From beside the goal it hardly travels towards it: no more spin for that.
+ spin(b,vx,(z-b.z)/flight,back,-curl/(.0058*(vx<0?-1:1)*max(5,Math.abs(vx))))
  aim(b,{x,z,y:height},flight)
 }
