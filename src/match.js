@@ -378,7 +378,7 @@ export class Match{
  if(doing(p,DIVE)&&soar(this,p,dt))return
  if(!o&&this.travel?.target===p&&attack){receive(this,p,6.6,dt);return}
  const out=comeOut(this,p)
- if(out){this.walk(p,out.x,out.z,out.speed*g,dt);p.ang=Math.atan2(b.x-p.x,b.z-p.z);return}
+ if(out){const {ang,veer,faced}=p;this.walk(p,out.x,out.z,out.speed*g,dt);Object.assign(p,{ang,veer,faced});comeRound(p,Math.atan2(b.x-p.x,b.z-p.z),dt);return}
  let threat=52.5+dir*b.x,near=threat<9&&Math.abs(b.z)<6&&!attack
  let dest=keeperSpot(b.z,threat)
  if(this.travel?.kind==='shot'&&b.vx*dir<0&&(threat<11||this.travel.age>reacts(this,p)))dest=range(b.z+b.vz*Math.max(0,threat-Math.max(1.8,52.5+dir*p.x))/Math.abs(b.vx),-3.45,3.45)
