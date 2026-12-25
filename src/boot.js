@@ -81,8 +81,19 @@ export function striker(){
    return
   }
   if(!hit.gone){hit.gone=true;hit.lag=shift||{x:0,y:0,z:0};hit.span=catching+hit.wait*.6;hit.left=1}
-  // Somebody else has it already: arrive there now.
-  hit.left=max(0,hit.left-(owner||!hit.on?dt/.07:hit.step/hit.span))
+  const usual=max(0,hit.left-hit.step/hit.span)
+  if(!owner&&hit.on){
+   hit.left=usual
+   const x=ball.x+hit.lag.x*usual-last.x,z=ball.z+hit.lag.z*usual-last.z
+   if(dt)hit.pace=hypot(x,z)/dt
+  }else{
+   // Somebody has it already, but the drawn ball is still on its way: it comes
+   // in at the speed it has, without a spurt over the last metre.
+   const most=max(7,hit.pace||0)*dt,off=k=>hypot(ball.x+hit.lag.x*k-last.x,ball.z+hit.lag.z*k-last.z)
+   let k=hit.left
+   for(let i=0;i<8&&k>0&&off(max(0,k-hit.left/8))<=most;i++)k=max(0,k-hit.left/8)
+   hit.left=k<1e-3?0:min(k,max(0,hit.left-dt/.6))
+  }
   const k=hit.left
   shift=hit.left?{x:hit.lag.x*k,y:hit.lag.y*k,z:hit.lag.z*k}:null
   if(!shift)live=null
