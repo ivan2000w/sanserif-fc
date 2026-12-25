@@ -53,16 +53,21 @@ function safe(m,p,to,speed){
 }
 function passes(m,p,dir){
  const list=[]
+ let pressed
  for(const t of m.teams[p.side]){
-  if(t===p||!t.slot||t.off||t.block>.1||t.slide>0||spotted(m,t))continue
+  if(t===p||t.off||t.block>.1||t.slide>0||spotted(m,t))continue
   const d=hypot(t.x-p.x,t.z-p.z)
-  if(d<4.5||d>32)continue
+  if(d<4.5||d>(t.slot?32:42))continue
+  // Back to the goalkeeper only under pressure, over a clear way. It keeps
+  // the ball and makes the others run.
+  if(!t.slot&&(pressed??=m.teams[1-p.side].some(f=>f.slot&&!f.off&&hypot(f.x-p.x,f.z-p.z)<5.5),!pressed||d<7||p.x*dir>2))continue
   const time=min(1,d/19),to={x:t.x+t.vx*time*.68,z:t.z+t.vz*time*.65}
   if(abs(to.z)>32.5||abs(to.x)>50.5)continue
   const {s,free}=safe(m,p,to,16+d*.25)
+  if(!t.slot&&(s<.88||free<9))continue
   // Long balls along the ground are harder to weigh.
   const ok=s*(1-.006*max(0,d-14))
-  list.push({t,value:ok*worth(m,p.side,to.x*dir,to.z,free)-(1-ok)*cost(p.x*dir),ok})
+  list.push({t,value:(t.slot?0:.03)+ok*worth(m,p.side,to.x*dir,to.z,free)-(1-ok)*cost(p.x*dir),ok})
  }
  return list
 }

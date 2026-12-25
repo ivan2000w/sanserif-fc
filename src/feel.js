@@ -168,7 +168,7 @@ export const stroll=(gap,speed)=>min(speed,1.1+gap*1.15)
 // A duel often leaves the ball loose, a sliding tackle most of all, and a
 // standing one the more the leg has to stretch.
 export function pokeLoose(m,p,o,slide,chance=slide?.5:.3){
- if(m.opts.loose===0||!p.slot||!o.slot||Math.random()>chance)return false
+ if(m.opts.loose===0||!p.slot||o.grip||Math.random()>chance)return false
  const a=Math.atan2(m.b.x-p.x,m.b.z-p.z)+(Math.random()-.5)*2.2,v=slide?8+Math.random()*4:4.5+Math.random()*3
  m.stats[p.side].steals++;m.mark(p,'steals')
  delete o.skill
@@ -197,7 +197,7 @@ export function chaser(m,side){
  let best=null,gap=Infinity
  for(const q of m.teams[side]){
   const d=hypot(q.x-x,q.z-z)+max(0,q.block)*7
-  if(q.slot&&!q.off&&d<gap){gap=d;best=q}
+  if(q.slot&&!q.off&&d<gap&&!(m.travel.fresh&&q===m.travel.p)){gap=d;best=q}
  }
  return best
 }
@@ -205,7 +205,7 @@ export function chaser(m,side){
 // A goalkeeper with the ball gets room. Rivals run back to their shape, and
 // the ball is released once the way out is free.
 const room=9
-export const caught=m=>m.owner&&!m.owner.slot?m.owner:null
+export const caught=m=>m.owner&&!m.owner.slot&&(m.owner.grip||m.dead)?m.owner:null
 export function giveRoom(m,p,dt){
  const k=caught(m)
  if(!k||k.side===p.side||hypot(p.x-k.x,p.z-k.z)>room)return false

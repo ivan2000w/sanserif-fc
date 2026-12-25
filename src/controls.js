@@ -43,7 +43,13 @@ const groups=[
   ['Épaule contre épaule : cours à côté du porteur','Pousse vers lui','Pousse vers lui','Pousse vers lui'],
   ['Tacle glissé','V','□','X'],
   ['Presser','C maintenu','△ maintenu','Y maintenu'],
-  ['Contenir : recule face au porteur','G maintenu','L2 maintenu','LT maintenu']]]
+  ['Contenir : recule face au porteur','G maintenu','L2 maintenu','LT maintenu'],
+  ['Faire sortir ton gardien sur le ballon','E maintenu','L1 maintenu','LB maintenu']]],
+ ['Gardien avec le ballon',[
+  ['Marcher, et sortir de la surface','Flèches · ZQSD / WASD','Stick gauche','Stick gauche'],
+  ['Relance courte','Espace','✕','A'],
+  ['Dégagement','V','□','X'],
+  ['Poser le ballon au pied','G','L2','LT']]]
 ]
 const table=([title,rows])=>'<h3>'+title+'</h3><div class="keyGrid"><strong>Action</strong><strong>Clavier</strong><strong>PS4 / PS5</strong><strong>Xbox</strong>'+
  rows.flatMap(row=>row.map((s,i)=>i?'<kbd>'+s+'</kbd>':'<span>'+s+'</span>')).join('')+'</div>'
@@ -60,7 +66,8 @@ export const guideHTML=`
  ['Passe · Tir · Lob · Appel','Maintiens plus longtemps pour plus de force, puis relâche.'],
  ['Glisse le pouce','Garde le bouton enfoncé et glisse hors du bouton pour changer de geste. Les choix s’affichent autour, puis relâche.'],
  ['Son','Le haut-parleur en haut à droite coupe ou remet le son. Le volume se règle dans la pause et dans les Réglages.'],
- ['En défense','Changer de joueur, tacle debout, tacle glissé, sprint. Maintiens Presse pour aller chercher le ballon.']
+ ['En défense','Changer de joueur, tacle debout, tacle glissé, sprint. Maintiens Presse pour aller chercher le ballon, et Gardien pour le faire sortir de son but.'],
+ ['Ton gardien','Quand il a le ballon, dirige-le avec le pouce gauche. Au pied pose le ballon. Hors de la surface il joue comme les autres, sans les mains.']
  ])+'<h3>Passes et centres</h3>'+cards([
  ['Passe','← Tendue : plus rapide. ↑ Une-deux : le passeur part en profondeur.'],
  ['Appel','Passe devant un coureur. ← Tendue. ↑ Lobée, par-dessus la défense.'],
@@ -92,7 +99,7 @@ export const guideHTML=`
  <div id="testpad" aria-live="polite"></div></div>
  <p class="mini">En vue TV, les bleus attaquent à droite en première mi-temps, puis à gauche après la pause. Les rouges font l’inverse. En vue terrain, attaque vers le haut. Pour viser un tir, oriente ton déplacement vers le côté choisi.</p>
  <p class="mini">Tirs au but en solo · Sélectionne une cible à l’écran ou vise et valide avec Espace, ✕ ou A. Sans direction, tu vises le centre. Le gardien choisit gauche, centre ou droite.</p>
- <p class="mini">En ligne · Le numéro J1, J2, J3 ou J4 indique qui contrôle chaque joueur. Quand ton coéquipier a le ballon, démarque-toi. Espace change de joueur sans prendre celui d’un ami. Les gardiens se placent automatiquement. Pas de hors-jeu.</p></div>
+ <p class="mini">En ligne · Le numéro J1, J2, J3 ou J4 indique qui contrôle chaque joueur. Quand ton coéquipier a le ballon, démarque-toi. Espace change de joueur sans prendre celui d’un ami. Le gardien se place tout seul et se dirige quand il a le ballon. Pas de hors-jeu.</p></div>
  <h3>Le onze des contes</h3><p class="mini">Contre l’ordinateur, chaque adversaire a sa façon de jouer.</p>
  <div class="castGrid">${tales.map(t=>'<div><img alt="" src="portraits/'+t.key+'.webp"><div><strong>'+t.name+'</strong><span>'+traits[t.key].note+'</span></div></div>').join('')}</div>`
 

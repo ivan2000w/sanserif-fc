@@ -439,7 +439,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(wx===undefined||pull>3&&(wx-p.vx)*m.ax+(wz-p.vz)*m.az<0){const u=pull>8?.26:.1;wx=p.vx+m.ax*u;wz=p.vz+m.az*u}
  const may=!jump&&!spun&&!ready?.h&&dt>0&&!p.preview&&!calm&&!still&&!joy&&!extraKey&&thrown===undefined&&!(otherWeight>0)&&!p.grip&&!(o.sole>0)
  const steady=pull<2.5&&(speed<.8||abs(course)<.5)&&abs(m.turn)*speed<4
- const tied=hasBall&&p.slot?3:0
+ const tied=hasBall&&!p.grip?3:0
  let changed=choose(m,{dt,clock,keeper:!p.slot,vx:vl,vz:vf,wantX:wx*c-wz*n,wantZ:wx*n+wz*c,open:p.open||abs(course)>.7&&speed>.7,may,busy:w>=.35||!p.slot&&!!coming,phase:p.phase,tied,steady,easy:p.slot?5*ease((hypot(ball.x-p.x,ball.z-p.z)-9)/9):0,loop:u=>loopFeet(o,p.phase+u-dt*stepping(speed),speed)})
  if(swap&&m.at<0&&!jump){if(may)changed=true;else start(o)}
  if(m.at<0)m.shift-=clamp(m.shift,-1,1)*min(1,dt*(tied?.4:.2)*stepping(speed)/max(.05,min(1,abs(m.shift))))*min(1,abs(m.shift)*8)
@@ -500,7 +500,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(signal>.01)setArm(s,1,[1.35+.1*sin(wave),-.45,-1.44+.15*sin(wave),-.12],signal)
  // On the ball without moving: a sole on top of it, eyes on the game.
  const gx=((ball.x-p.x)*c-(ball.z-p.z)*n)/size[0],gz=((ball.x-p.x)*n+(ball.z-p.z)*c)/size[2]
- o.held=hasBall&&!joy&&!v.dead&&p.slot&&rest>.9&&!p.act&&gz>.2&&hypot(gx,gz)<.68&&ball.y<.3?(o.held||0)+dt:0
+ o.held=hasBall&&!joy&&!v.dead&&!p.grip&&rest>.9&&!p.act&&gz>.2&&hypot(gx,gz)<.68&&ball.y<.3?(o.held||0)+dt:0
  o.sole=jump?0:clamp((o.sole||0)+(o.held>.45?dt/.3:-dt/.14))
  if(o.sole>0){
   const q=o.soleOf=o.sole<=dt/.3+1e-6||!o.soleOf?(gx>=0?1:-1):o.soleOf,k=ease(o.sole),i=q<0?8:14
@@ -578,7 +578,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   }
  }
  if(strike&&w>0)meet(s,strike,p,size,c,n,w)
- const taps=hasBall&&p.slot&&!w&&!extraKey&&!jump&&!joy&&!windup&&!p.preview&&!(o.sole>0)
+ const taps=hasBall&&!p.grip&&!w&&!extraKey&&!jump&&!joy&&!windup&&!p.preview&&!(o.sole>0)
  if(!taps)o.due=o.touch=null
  if(taps||o.tapped>0)tap(s,p,o,jump?0:taps?speed:-1,dt,lx,ball.y,lz)
  if(jump)o.tapped=0

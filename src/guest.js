@@ -30,7 +30,7 @@ export class GuestMotion{
   this.at=-Infinity
  }
  record(now,move,run,press){
-  const sample={seq:++this.sequence,now,move,run,press}
+  const sample={seq:++this.sequence,now,move,run,press:press&3}
   this.history.push(sample)
   if(this.history.length>40)this.history.shift()
   return sample.seq
@@ -83,6 +83,7 @@ export class GuestMotion{
   this.last=now
   if(!dt)return
   const ahead=Math.min(.095,age/1000),blend=1-Math.exp(-dt*22)
+  press&=3
   if(press===2||press&&m.owner?.side!==m.active.side)this.predicted=null
   if(this.predicted)step(m,this.predicted,move,run,Math.min(age,dt*1000))
   for(let i=0;i<m.p.length;i++){

@@ -129,7 +129,7 @@ function signal(m,o){
 export function organiseSupport(m){
  // Start moving while the previous pass is still travelling.
  const o=m.owner||m.travel?.target
- if(!o||!o.slot){
+ if(!o||!o.slot&&(o.grip||m.dead||!m.owner)){
   m.support=null
   return
  }

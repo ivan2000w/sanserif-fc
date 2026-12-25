@@ -363,7 +363,8 @@ assert.throws(()=>excerpt(fakeSong,32,'Invalid'))
 console.log('Goal music verified for both teams, own goals, both halves, penalties and local clip selection.')
 
 import {challenge} from '../src/defence.js'
-const solo=()=>new Match(squad,{seconds:90,skill:1,fouls:0},()=>{})
+// Straight from the kick-off spot, as if the ball had come back there.
+const solo=()=>{const m=new Match(squad,{seconds:90,skill:1,fouls:0},()=>{});m.dead=null;return m}
 let outlets=0
 // One path can slip through by chance, so many are run: hardly any gets near
 // the penalty area.
@@ -380,6 +381,7 @@ for(const half of [1,2])for(const n of [1,2,3,4])for(const [angle,cut] of [[.74,
  const m=n===1?solo():match(true,n)
  m.opts.fouls=m.opts.loose=0
  if(half===2){m.second();m.start(0)}
+ m.dead=null
  const dir=m.dir(0),markers=new Set()
  for(let i=0;i<450&&m.owner?.side===0&&!m.delay;i++){
   const a=i/90<cut?angle:0,move=[dir*Math.cos(a),dir*Math.sin(a)]
@@ -438,7 +440,7 @@ console.log('Verified covering runs, regains, outlets, shielding and counter-pre
 for(const half of [1,2])for(const side of [0,1]){
  const m=side?match(false,2):solo(),guest=side&&match(false,2)
  if(half===2)m.second()
- m.start(side)
+ m.start(side);m.dead=null
  const dir=m.dir(side)
  let runner,startX,first=65
  for(let i=0;i<310;i++){
@@ -478,6 +480,7 @@ for(const half of [1,2])for(const side of [0,1]){
 for(const n of [2,3,4]){
  const m=match(true,n)
  m.humans[0].move=[1,0]
+ m.dead=null
  // Two runners most of the time; a change of runner may take a moment.
  let pair=0
  for(let i=0;i<80;i++){m.onlineUpdate(1/90);pair+=m.support.runs.length>=2}
