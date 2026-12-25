@@ -103,7 +103,7 @@ export function draws(m,p){
  return {x:o.x+fz*side*.6+fx*.12,z:o.z-fx*side*.6+fz*.12}
 }
 // On the easy levels the visitors close down with less bite.
-const unhurried=(m,p)=>p.side&&ease(m)>.1?.75:1
+const unhurried=(m,p)=>p.side&&ease(m)>.1?.62:1
 // Follow a shallow interception angle rather than running at the last touch.
 // The second defender steps in when the carrier beats the first.
 export function defend(m,p,dt){

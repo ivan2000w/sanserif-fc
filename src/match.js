@@ -391,10 +391,13 @@ export class Match{
  const depth=Math.max(dir*c.x,dir*b.x),back=p.post.line===1
  const line=range(depth-(caught(this)?24:15),-46.5,-3)
  const width=back ? .76 : .73
- const x=dir*range(line+p.post.drop,-47,45)
+ // Forwards jog back as far as it helps, and stay up for the next attack.
+ const up=p.post.line===3&&(mild||!p.side||D(p,b)>16)
+ const x=dir*range(line+p.post.drop,up?-17:-47,45)
  const z=range(p.post.z*dir*width+c.z*(back ? .33 : .48),-31,31)
- const pace=(recover?8.24:6.67)+(g-1)*3.7
- station(this,p,x,z,pace,dt,rush?9:recover?1.9:1)
+ const pace=(recover?8.24:6.67)+(g-1)*3.7-(p.side?2.6*ease(this):0)
+ if(up)station(this,p,x,z,5.2,dt)
+ else station(this,p,x,z,pace,dt,rush?9:recover?1.9:1)
  return
  }
  if(supportRun(this,p,dt))return
