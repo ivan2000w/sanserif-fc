@@ -3,7 +3,7 @@
 // or at once when the player wants to go another way and can reach it.
 import {stepRate} from './motion.js'
 import {low,rolling} from './flight.js'
-const {hypot,atan2,sin,cos,PI,min,max,abs,sign,round}=Math
+const {hypot,atan2,sin,cos,PI,min,max,abs,sign,round,ceil,exp}=Math
 const wrap=a=>atan2(sin(a),cos(a))
 // The point of the stride where a foot is at the ball, and how near it is then.
 const contact=2.647,near=.55,reach=1.1,legs=17
@@ -12,10 +12,25 @@ const slows=v=>v>0?1.6*rolling(v):0
 // Takes over a ball that is still on its way, with the speed it has.
 export const take=(b,p)=>({p,vx:b.vx||0,vz:b.vz||0,vy:min(0,b.vy||0),t:0,T:0,coming:true})
 
-// Where the player will be: legs take a while to change a body's speed.
-function coast(p,t){
- const x=(p.wx??p.vx)-p.vx,z=(p.wz??p.vz)-p.vz,gain=x*p.vx+z*p.vz>=0,time=max(.08,hypot(x,z)/(gain?.7*legs:legs)),k=t<time?t*t/2/time:t-time/2
- return {x:p.x+p.vx*t+x*k,z:p.z+p.vz*t+z*k}
+// Where the player will be after t, in a bend of `turn` radians a second: legs
+// take a while to change a body's speed.
+function coast(p,t,turn){
+ let {x,z,vx,vz}=p,ox=p.wx??p.vx,oz=p.wz??p.vz
+ const n=max(1,ceil(t/.05)),dt=t/n,c=cos(turn*dt),s=sin(turn*dt)
+ for(let i=0;i<n;i++){
+  [ox,oz]=[ox*c+oz*s,oz*c-ox*s]
+  const X=ox-vx,Z=oz-vz,k=min(1,(X*vx+Z*vz>0?.7:1)*legs*dt/(hypot(X,Z)||1))
+  x+=(vx+X*k/2)*dt;z+=(vz+Z*k/2)*dt;vx+=X*k;vz+=Z*k
+ }
+ return {x,z}
+}
+// How fast the wanted direction is turning. A flick to another one is no bend.
+function bend(c,p,dt){
+ const x=p.wx??0,z=p.wz??0
+ if(!(dt>0))return
+ const a=hypot(x,z)>1.5?atan2(x,z):null,by=a===null||c.way==null?0:wrap(a-c.way)
+ c.way=a
+ c.turn=abs(by)>.35?0:(c.turn||0)+(max(-4,min(4,by/dt))-(c.turn||0))*(1-exp(-dt/.12))
 }
 function wanted(p){
  const x=.35*p.vx+.65*(p.wx??p.vx),z=.35*p.vz+.65*(p.wz??p.vz)
@@ -24,14 +39,14 @@ function wanted(p){
 // The next touch: which half turn of the stride, and with which foot (1 left,
 // -1 right). The drawing brings that boot to the ball.
 const foot=half=>half%2?1:-1
-function spot(p,t,way,far,half){
- const at=coast(p,t),side=.1*foot(half)
+function spot(p,t,way,far,half,turn=0){
+ const at=coast(p,t,turn),side=.1*foot(half)
  return {x:at.x+sin(way)*far+cos(way)*side,z:at.z+cos(way)*far-sin(way)*side}
 }
 function touch(b,c,p){
  const v=max(hypot(p.vx,p.vz),.8*hypot(p.wx||0,p.wz||0)),rate=stepRate(p,v,true)
  let way=wanted(p),far=near+.6*(p.heavy||0),T,timed=false
- if(p.out&&p.out.t<.2){way=atan2(p.out.x,p.out.z);far+=.65*p.out.far}
+ if(p.out&&p.out.t<.2){way=atan2(p.out.x,p.out.z);far+=p.out.far}
  const at=atan2(b.x-p.x,b.z-p.z),turn=wrap(way-at)
  if(abs(turn)>2.1&&hypot(b.x-p.x,b.z-p.z)>.3){
   // Right round: first past the side of the body.
@@ -39,7 +54,7 @@ function touch(b,c,p){
  }else if(v<1||p.shield)T=.2
  else{
   // Fewer, longer touches at speed.
-  const step=PI/rate,n=v<3?1:v<6.2?2:v<8?3:4
+  const step=PI/rate,n=min(abs(c.turn||0)>.5?abs(c.turn)>1.6?1:2:4,v<3?1:v<6.2?2:v<8?3:4)
   T=(((contact-p.phase)%PI+PI)%PI)/rate
   if(T<step*.5)T+=step
   T+=step*(abs(turn)>.5?0:n-1)
@@ -47,7 +62,7 @@ function touch(b,c,p){
   for(const need=.75*hypot((p.wx??p.vx)-p.vx,(p.wz??p.vz)-p.vz)/legs;T<need;)T+=step
   timed=true
  }
- const half=round((p.phase+rate*T-contact)/PI),to=spot(p,T,way,far,half),x=to.x-b.x,z=to.z-b.z,d=hypot(x,z)
+ const half=round((p.phase+rate*T-contact)/PI),to=spot(p,T,way+(timed?(c.turn||0)*T:0),far,half,c.turn),x=to.x-b.x,z=to.z-b.z,d=hypot(x,z)
  c.t=0;c.T=T;c.coming=false;c.far=far;c.half=timed?half:undefined;c.foot=half
  // Every touch moves on, also a small one between two strides.
  p.tap={half:p.tap?.half===half?half+2:half,side:foot(half)}
@@ -56,20 +71,21 @@ function touch(b,c,p){
  c.vx=x/d*s;c.vz=z/d*s
 }
 export function carry(b,c,p,dt){
- c.t+=dt
+ c.t+=dt;bend(c,p,dt)
  const x=b.x-p.x,z=b.z-p.z,gap=hypot(x,z)
  if(c.coming){
   // It has to get to the player first, or past the stretched leg.
   const vx=c.vx-p.vx,vz=c.vz-p.vz
   if(gap<.62||x*vx+z*vz>=0||c.t>.3)touch(b,c,p)
  }else if(gap>reach){
-  // Out of reach: it rolls until the player is there, and a little towards them.
-  const k=min(1,12*dt*min(1,(gap-reach)/.35));c.vx+=(p.vx-2.5*x/gap-c.vx)*k;c.vz+=(p.vz-2.5*z/gap-c.vz)*k
+  // Out of reach: drawn gently to the place in front of the player.
+  const to=spot(p,.3,wanted(p)+(c.turn||0)*.3,near,c.foot,c.turn),k=min(1,20*dt*min(1,(gap-reach)/.25))
+  c.vx+=((to.x-b.x)/.3-c.vx)*k;c.vz+=((to.z-b.z)/.3-c.vz)*k
  }else if(c.half===undefined?c.t>=c.T:p.phase>=contact+c.half*PI||c.t>c.T*1.5+.1)touch(b,c,p)
- else if(c.t>.05){
-  const left=max(0,c.T-c.t),v=hypot(c.vx,c.vz),d=max(0,v-slows(v)*left/2)*left,to=spot(p,left,wanted(p),c.far,c.foot)
+ else if(c.t>.05&&gap<.85){
+  const left=max(0,c.T-c.t),v=hypot(c.vx,c.vz),d=max(0,v-slows(v)*left/2)*left,to=spot(p,left,wanted(p)+(c.turn||0)*left,c.far,c.foot,c.turn)
   // A slow bend waits for the next stride, a sharp turn does not.
-  if(hypot(b.x+(v?c.vx/v*d:0)-to.x,b.z+(v?c.vz/v*d:0)-to.z)>(c.t<.12?.8:c.t<.26?.62:.42)){
+  if(hypot(b.x+(v?c.vx/v*d:0)-to.x,b.z+(v?c.vz/v*d:0)-to.z)>(c.t<.12||v>.75*hypot(p.wx||0,p.wz||0)&&v>3&&abs(wrap(wanted(p)-atan2(c.vx,c.vz)))<.3?.8:c.t<.26?.62:.42)){
    const side=x*cos(p.ang)-z*sin(p.ang)>0?1:-1
    touch(b,c,p);p.tap={...p.tap,now:side}
   }

@@ -31,4 +31,12 @@ for(const [name,plan,most,often] of [['jog',[[3,[1,0],0]],.95,3],['sprint',[[4,[
  console.log(name,'touches a second',(touches/(time-.6)).toFixed(1),'furthest',gap.toFixed(2),'m')
  assert(gap<most,name+' keeps it close: '+gap);assert(touches/(time-.6)<often&&touches>2,name+' touches: '+touches);assert(taps.size>2);assert(bent<time*90*.06,name+': it does not turn on its own '+bent)
 }
+// In a long bend the ball stays in front, whatever the pace and the bend
+for(const run of [false,true])for(const w of [.8,1.2,2,3]){
+ const m=new Match(squad,{seconds:9000,skill:1,fouls:0,offside:0},()=>{}),p=m.teams[0][9];m.bot=()=>{};for(const q of m.p){q.x=-45;q.z=q.side?-30:30}
+ Object.assign(p,{x:0,z:-9/w});m.wait=false;m.claim(p);m.follow();let least=9,most=0,since=0,longest=0,last
+ for(let t=0;t<8;t+=1/60){m.active=p;m.manual=99;m.elapsed=9;m.guard=9;m.update(1/60,[Math.cos(t*w),Math.sin(t*w)],run,false);assert.equal(m.owner,p)
+  if(t<1)continue;const x=m.b.x-p.x,z=m.b.z-p.z;least=Math.min(least,x*Math.sin(p.ang)+z*Math.cos(p.ang));most=max(most,hypot(x,z));since+=1/60;if(p.tap!==last){last=p.tap;longest=max(longest,since);since=0}}
+ assert(least>.2&&most<1.2&&longest<.9,`bend ${w} ${run}: ${least} ${most} ${longest}`)
+}
 console.log('roll ok')
