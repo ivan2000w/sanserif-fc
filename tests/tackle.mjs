@@ -6,7 +6,7 @@ import {wayward} from '../src/feel.js'
 const squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url))),dt=1/90
 let seed=11;Math.random=()=>(seed=seed*16807%2147483647)/2147483647
 // A visitor with the ball and our player `gap` metres away, everybody else far.
-function duel(gap,skill=1.16){
+function duel(gap,skill=1.2){
  const m=new Match(squad,{seconds:900,skill,fouls:0,loose:0},()=>{}),d=m.dir(0),a=m.teams[0][8],o=m.teams[1][9]
  m.wait=false;m.dead=null;for(const p of m.p)if(p.slot){p.x=d*(-40+p.slot);p.z=p.side?28:-28}
  Object.assign(o,{x:0,z:0,ang:-d*Math.PI/2});m.claim(o);m.follow();Object.assign(a,{x:-d*gap,z:0});m.active=a;m.manual=9;m.guard=0
