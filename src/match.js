@@ -389,14 +389,17 @@ export class Match{
  return}
  if(!attack){
  // Collapse towards the ball and keep a central route to goal covered.
- const recover=dir*(p.x-b.x)>0,mild=ease(this)>.1,rush=o&&-dir*o.vx>(p.side?mild?99:3.5:5.5),q=!rush&&(mild||!p.side)&&this.pivot||b,c={x:(q.x+b.x)/2,z:(q.z+b.z)/2}
+ const recover=dir*(p.x-b.x)>0,eased=ease(this)>.1,rush=o&&-dir*o.vx>(p.side?eased?99:1.5:5.5),q=!rush&&(eased||!p.side)&&this.pivot||b,c={x:(q.x+b.x)/2,z:(q.z+b.z)/2}
  const depth=Math.max(dir*c.x,dir*b.x),back=p.post.line===1
  const line=range(depth-(caught(this)?24:15),-46.5,-3)
  const width=back ? .76 : .73
- const x=dir*range(line+p.post.drop,-47,45)
+ // Forwards jog back as far as it helps, and stay up for the next attack.
+ const up=p.post.line===3&&(eased||!p.side)
+ const x=dir*range(line+p.post.drop,up?-17:-47,45)
  const z=range(p.post.z*dir*width+c.z*(back ? .33 : .48),-31,31)
- const pace=(recover?8.24:6.67)+(g-1)*3.7
- station(this,p,x,z,pace,dt,rush?9:recover?1.9:1)
+ const pace=(recover?8.24:6.67)+(g-1)*3.7-(p.side?2.6*ease(this):0)
+ if(up)station(this,p,x,z,5.2,dt)
+ else station(this,p,x,z,pace,dt,rush?9:recover?1.9:1)
  return
  }
  if(supportRun(this,p,dt))return

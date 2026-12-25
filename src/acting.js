@@ -662,7 +662,7 @@ function meet(s,{t,x,y,z,way,side,pass},p,size,c,n,w){
 // goes to where the ball really is, toes down, pushes it and lands. `p.tap`
 // names the half turn and the foot of the next touch. Replays don't know it,
 // there every step takes the ball that is within reach.
-const played=2.647
+const played=2.647,quickest=8
 function tap(s,p,o,speed,dt,x,y,z){
  // Off the ball or into a kick: only the way back.
  const due=speed>0?p.tap:null,since=half=>(p.phase-played-half*PI)/(stepping(speed)||1),which=half=>half%2?1:-1
@@ -681,7 +681,9 @@ function tap(s,p,o,speed,dt,x,y,z){
  const k=ease(speed-.8)*ease(1+(t<0?t/.11:-t/.09))*ease((1.02-z)/.2)*ease((z-(wide?.05:.2))/.15)*ease(((wide?.68:.42)-abs(x))/.15)*ease((.5-y)/.2)
  // A boot on its way finishes what it began, also when a kick interrupts it.
  const before=o.tapped||0,same=side===o.tapSide
- if(k>=before||same&&speed>0){if(same||before<.05){o.tapSide=side;o.tapped=min(k,before+dt/.06);(o.tapAt??=new T.Vector3()).set(x-side*.02,.125,z-.27+max(0,t)*.8)}else o.tapped=max(0,before-dt/.1)}
+ if(k>=before||same&&speed>0){if(same||before<.05){o.tapSide=side;o.tapped=min(k,before+dt/.06);foot.set(x-side*.02,.125,z-.27+max(0,t)*.8);
+  // The ball changes its way at a touch, the boot can't do that at once.
+  if(!o.tapAt||before<.05)(o.tapAt??=new T.Vector3()).copy(foot);else{const gap=o.tapAt.distanceTo(foot);o.tapAt.lerp(foot,min(1,dt*quickest/(gap||1)))}}else o.tapped=max(0,before-dt/.1)}
  else o.tapped=max(0,before-dt/.1)
  const w=o.tapped,q=o.tapSide
  if(w<.01)return
