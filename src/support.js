@@ -48,6 +48,27 @@ function asked(m,o,p,from,limit,old){
  return {p,x,z,role:2,side:Math.sign(z-from.z)||1,speed:8.9,told:true}
 }
 
+// The ball is out wide near the goal line: the forwards attack the near post,
+// the far post and the space in front of the penalty spot.
+const boxSpots=[[4.5,3.2],[6,-5.5],[11.5,-.5]]
+function boxRuns(m,o,from,limit,old){
+ const dir=m.dir(o.side),rim=52.5-from.x*dir,wing=Math.sign(from.z)
+ if(rim>25||Math.abs(from.z)<13)return []
+ const list=[],free=m.teams[o.side].filter(p=>p!==o&&eligible(m,p)&&p.post.line>1&&p.x*dir>8)
+ boxSpots.forEach(([out,wide],i)=>{
+  const x=dir*Math.min(limit,52.5-out),z=wing*wide
+  let best=30,p=null
+  for(const q of free){
+   const cost=dist(q,{x,z})-(old?.runs.some(r=>r.p===q&&r.box===i)?5:0)+(q.post.line<3?3:0)
+   if(cost<best){best=cost;p=q}
+  }
+  if(!p)return
+  free.splice(free.indexOf(p),1)
+  list.push({p,x,z,role:2,side:Math.sign(z)||1,speed:8.6,box:i})
+ })
+ return list
+}
+
 function plan(m,o,old){
  const dir=m.dir(o.side),team=m.teams[o.side],foes=m.teams[1-o.side]
  // With multiple human forwards, let a deeper midfielder come further
@@ -60,6 +81,7 @@ function plan(m,o,old){
  const limit=Math.min(49,Math.max(0,line-1,dir*origin.x))
  const runs=[],sent=sentBy(m,o)
  if(sent&&eligible(m,sent)){const run=asked(m,o,sent,origin,limit,old);if(run)runs.push(run)}
+ if(!sent)runs.push(...boxRuns(m,o,origin,limit,old))
  for(let role=0;role<options.length;role++){
   const deep=role===2
   if(deep&&runs.some(r=>r.role===2))continue

@@ -39,4 +39,16 @@ const open=m=>{m.dead=null;m.wait=false;m.guard=0;m.elapsed=9;return m}
  m.control(0,'Switch',[0,0],.5,0,[1,0]);assert.equal(a.p,q);assert.notEqual(b.p,q)
  assert.equal(input([0,0,0,0,commands.indexOf('Switch'),.5,0,1,0]).key,'Switch')
 }
+{
+ // A winger near the goal line finds three team-mates on their way into the box.
+ let filled=0
+ for(const z of [-26,26]){
+  const m=open(new Match(structuredClone(squad),{...opts,loose:0},()=>{})),d=m.dir(0),[o]=[m.teams[0][7]]
+  m.teams[0].forEach((p,i)=>{if(p.slot&&p.post.line>1)Object.assign(p,{x:d*(22+i%3),z:(i-7)*5})})
+  Object.assign(o,{x:d*40,z});m.claim(o);m.active=o
+  for(let i=0;i<170&&m.owner===o;i++){m.guard=1;m.update(1/60,[0,0])}
+  filled+=m.teams[0].filter(p=>p!==o&&p.x*d>36&&Math.abs(p.z)<20).length
+ }
+ assert(filled>=5,filled+' in the box for two crosses')
+}
 console.log('Verified picking a player with the right stick and sending a team-mate on a run.')
