@@ -15,6 +15,7 @@ import {honour} from './ceremony.js'
 import {fresh as steps,setSkeleton,ankle,toes,choose,follow,ease as glide,land} from './matching.js'
 import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS,PUNCH,CUP,lasts} from './acts.js'
 import {gloves,fisted} from './gloves.js'
+import {wait} from './waiting.js'
 
 const {sin,cos,PI,hypot,atan2,sqrt,min,max,abs,exp}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v))
@@ -486,6 +487,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  // Nobody stands like a post: the weight goes from one leg to the other.
  const id=p.id||0,rest=p.preview||thrown!==undefined||extraKey||windup>.01?0:clamp(1-o.pace/.8)*free
  if(rest>.02)crouch(s,(.014+.01*sin(clock*1.7+id))*rest,0,.03*rest*sin(clock*.6+id*2.1),(.034*sin(clock*.83+id*1.7)+.012*sin(clock*1.9+id))*rest)
+ if(p.slot&&!p.preview&&!joy&&!calm&&!p.grip)wait(lend,s,o,{rest:hasBall||ready||meets||strike?0:rest,far:hypot(ball.x-p.x,ball.z-p.z),clock,dt,id,jump})
  // Leg drawn back while the player loads a shot.
  if(windup>.01&&!w)blend(s,sample(clips.shot,mix(.02,.12,windup),B,o.leg>0),windup*.85)
  else o.leg=cos(p.phase)<0?1:-1
