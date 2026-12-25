@@ -15,7 +15,7 @@ export function face(m,p,dt,square=false){
 export function shuffle(m,p,x,z,speed,dt){
  const d=hypot(m.b.x-p.x,m.b.z-p.z),u=clamp((44-d)/28,0,1)
  // He follows the drift of the play, not every touch of it.
- const g=p.guard,k=g&&m.elapsed-g.at<.12?1-Math.exp(-(m.elapsed-g.at)/(.08+1.1*(1-u))):1
+ const g=p.guard,since=g?m.elapsed-g.at:-1,k=since>=0&&since<.12?1-Math.exp(-since/(.08+1.1*(1-u))):1
  p.guard=g?Object.assign(g,{x:g.x+(x-g.x)*k,z:g.z+(z-g.z)*k,at:m.elapsed}):{x,z,at:m.elapsed}
  x=p.guard.x;z=p.guard.z
  const gap=hypot(x-p.x,z-p.z)

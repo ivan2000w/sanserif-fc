@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {Match} from '../src/match.js'
+import {shuffle} from '../src/guard.js'
 const squad=JSON.parse(fs.readFileSync(new URL('../src/roster.json',import.meta.url)))
 const turn=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
 for(const side of [0,1]){
@@ -31,3 +32,13 @@ for(const side of [0,1]){
  assert(far<.01,`turned by ${far}`);assert(k.z>.9&&k.z<2.4,`flew ${k.z}`)
 }
 console.log('guard ok')
+{
+ // The clock starts again at half-time: his place must not be worked out from
+ // the time before that.
+ for(const late of [30,600]){
+  const m=new Match(structuredClone(squad),{seconds:180,skill:1},()=>{}),k=m.teams[1][0],step=()=>shuffle(m,k,m.dir(1)*-51,0,4,1/60)
+  m.elapsed=late;step();m.elapsed=.02;step();m.elapsed=.04;step()
+  assert(Math.hypot(k.guard.x+m.dir(1)*51,k.guard.z)<20,'stays by his goal: '+k.guard.x+' '+k.guard.z)
+  m.elapsed=late;step();m.second();assert.equal(k.guard,undefined)
+ }
+}
