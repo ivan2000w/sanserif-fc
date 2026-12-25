@@ -18,7 +18,7 @@ export const lessons=[
  {id:'press',when:s=>!s.ball&&s.close>4,key:'press',text:'maintenu pour courir sur le porteur du ballon',done:s=>s.pressed>.8},
  {id:'sprint',when:s=>s.ball&&!foes(s.m,6),key:'sprint',text:'pour sprinter dans l’espace libre. La barre sous ton joueur montre son souffle',done:s=>s.sprinted>1},
  {id:'header',when:s=>!s.ball&&!s.m.owner&&s.m.travel?.land&&s.m.b.y>2&&Math.hypot(s.m.active.x-s.m.travel.land.x,s.m.active.z-s.m.travel.land.z)<8,key:'shot',text:'juste avant que le ballon arrive, pour sauter de la tête',done:s=>s.leapt},
- {id:'through',when:s=>s.ball&&s.m.teams[0].some(q=>q.call===2),key:'through',text:'pour lancer le coureur entouré de vert sur le radar',done:s=>s.used.KeyC},
+ {id:'through',when:s=>s.ball&&s.m.teams[0].some(q=>q.call===2),key:'through',text:'pour lancer le coureur entouré de vert sur la mini-carte',done:s=>s.used.KeyC},
  {id:'skill',when:s=>s.ball&&foes(s.m,3.4),key:'skill',text:'pour dribbler le défenseur devant toi',done:s=>s.used.Skill}
 ]
 const attack=new Set(['move','shot','pass','sprint','through','skill'])

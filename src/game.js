@@ -33,9 +33,11 @@ import {best} from './report.js'
 import {COACH} from './bench.js'
 import {tales} from './tales.js'
 import {breathe,wind} from './wind.js'
+import {heading} from './feel.js'
 import {atmosphere} from './atmosphere.js'
+import {radar} from './radar.js'
 import {loudness,setLoudness,shown,slide,soundRow,speakerIcon,speakers} from './volume.js'
-const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:0,zoom:1,weather:0,sound:1,volume:100,voice:1,replay:1,shake:1,walk:1}
+const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:0,zoom:1,weather:0,sound:1,volume:100,voice:1,replay:1,shake:1,walk:1,radar:1}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
 // Two sides can be set up: the club squad, and the fairy-tale eleven for
 // whoever captains it online.
@@ -199,7 +201,7 @@ function guide(){
  bind('lessons',()=>{coach.restart();$('lessons').textContent='Les conseils reviendront dans ton prochain match solo.';$('lessons').disabled=true})
 }
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
- for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['walk','Entrée des équipes',{1:'Activée',0:'Coupée'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
+ for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['radar','Mini-carte',{1:'Normale',2:'Grande',0:'Masquée'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['walk','Entrée des équipes',{1:'Activée',0:'Coupée'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
  html+='<label class="line">'+name+'<select id="'+id+'">'+Object.entries(choices).map(([v,l])=>'<option value="'+v+'" '+(+v===opts[id]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'}
  modal(html+soundRow()+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div><small class="credit">Tête d’Ivan Weiss d’après un modèle créé avec Meshy, CC BY 4.0</small>','setup')
  bindSound()
@@ -850,17 +852,16 @@ function flatView(){
  return render
 }
 const labels=Array.from({length:11},()=>{let a=document.createElement('div');a.className='mate';$('hud').prepend(a);return a})
-const ctx=$('map').getContext('2d')
-function mini(){
- ctx.clearRect(0,0,360,216);ctx.strokeStyle='#ffffff88';ctx.lineWidth=2;ctx.strokeRect(180,0,0,216)
- ctx.beginPath();ctx.arc(180,108,27,0,Math.PI*2);ctx.stroke()
- for(let i of [1,-1])ctx.strokeRect(i>0?0:360,44,i*56,128)
- for(let p of [...match.p,match.b]){ctx.fillStyle=p===match.active?'#ffde68':p===match.b?'#fff':p.side?'#ff636b':'#97d7ff'
- ctx.beginPath();ctx.arc(180+p.x*3.36,108+p.z*3.09,p===match.active?6:4,0,Math.PI*2);ctx.fill()
- if(p.call&&p.side===match.active.side){
-  ctx.strokeStyle='#7fffd4';ctx.lineWidth=3
-  ctx.beginPath();ctx.arc(180+p.x*3.36,108+p.z*3.09,10,0,Math.PI*2);ctx.stroke()
- }}
+const plan=radar($('map'))
+let covers=null,looked=0
+function mini(dt,to,x,y){
+ const el=$('map'),upright=opts.zoom===2&&!duo
+ el.classList.toggle('up',upright);el.classList.toggle('big',opts.radar===2);el.classList.toggle('none',!opts.radar)
+ if(!opts.radar)return
+ plan.draw(match,{to,upright,dt})
+ // See through it while your own player runs behind it.
+ if((looked-=dt)<0){looked=.5;covers=el.getBoundingClientRect()}
+ el.classList.toggle('thin',!duo&&x>covers.left-20&&x<covers.right+20&&y>covers.top-(touching?25:50)&&y<covers.bottom)
 }
 function paintReplay(dt){
  document.body.classList.add('replay')
@@ -874,18 +875,27 @@ function paintReplay(dt){
  }
  $('notice').className='';put('notice','<span>◀◀ &nbsp; Ralenti &nbsp; · &nbsp; '+(navigator.maxTouchPoints?'Touche l’écran':'Appuie sur une touche')+' pour passer</span>')
 }
-// Above the pitch: who will get the pass being prepared, or which defender
-// the Change button would pick.
+// Who gets the ball next: the mate a pass would reach now, for the button held
+// or else for the short pass, and then whoever it is on its way to.
 const passKeys=['Space','KeyC','KeyV']
-function mark(m,a){
- const el=$('receiver'),mine=m.owner===a&&!m.throwIn&&!m.delay
- const key=passKeys.includes(meter.key)&&meter.key
- const to=mine&&key&&m.receiver(a,key,move(),chosen(key)),next=!to&&m.owner&&m.owner.side!==a.side&&!m.delay&&m.relief()
+function nextUp(m,a){
+ if(duo||m.delay||m.pk)return null
+ if(m.throwIn)return m.owner===a?m.throwIn.target||m.throwAim:null
+ const t=m.travel
+ if(!m.owner)return t?.target?.side===a.side&&t.target!==a?t.target:null
+ if(m.owner!==a||meter.key==='KeyX'&&a.slot)return null
+ const key=passKeys.includes(meter.key)?meter.key:'Space'
+ // The same direction as the kick itself, however far the stick is pushed.
+ return m.receiver(a,key,heading(move()),chosen(key))||null
+}
+// Above the pitch: that mate, or which defender the Change button would pick.
+function mark(m,a,up){
+ const el=$('receiver'),to=m.owner===a&&!m.throwIn?up:null,next=!to&&m.owner&&m.owner.side!==a.side&&!m.delay&&m.relief()
  const pos=(to||next)&&draw.project?.(to||next)
  el.hidden=!pos
  if(!pos)return
- // Red while a pass to them would be offside.
- el.className=to?beyond(m,to)?'to ahead':'to':'next'
+ // Red while a pass to them would be offside, quiet until a button is held.
+ el.className=to?(beyond(m,to)?'to ahead':'to')+(passKeys.includes(meter.key)?'':' soft'):'next'
  const name=to?to.tale?.short||to.name:''
  if(el.textContent!==name)el.textContent=name
  el.style.transform='translate('+pos[0]+'px,'+pos[1]+'px) translate(-50%,-135%)'
@@ -952,7 +962,8 @@ function paint(dt){
  const act=m.owner===a&&a.skill?skills[a.skill.kind].name:a.shield?'Protection de balle':''
  $('trick').hidden=!act;if(act)put('trick',act)
  let off=(m.owner||m.last)?.side!==a.side
- if(!duo)mark(m,a)
+ const up=nextUp(m,a)
+ if(!duo)mark(m,a,up)
  const taking=m.throwIn&&m.owner===a
  $('pad').classList.toggle('throwing',!!taking)
  const passKey=controller?(playstation?'✕':'A'):navigator.maxTouchPoints?'Courte':'Espace'
@@ -965,7 +976,7 @@ function paint(dt){
   const side=m.owner.side?m.rival.name.slice(4):'Sanserif'
   txt=duo?'Touche · '+side+duoWho(m):taking?'Touche · Vise et relâche '+passKey+' ou '+longKey:'Touche · '+side+(a.side===m.owner.side?' · Démarque-toi':' · Marque un adversaire')
  }
- $('notice').className=goal&&ttl>0?'goal':'';put('notice',txt?'<span>'+txt+'</span>':'');mini()
+ $('notice').className=goal&&ttl>0?'goal':'';put('notice',txt?'<span>'+txt+'</span>':'');mini(dt,up,x,y)
 }
 const online=lobby({modal,home,play:(teams,config,rivalTactic)=>play(false,teams,config,false,rivalTactic),
  tactic:side=>side?reds:tactic,

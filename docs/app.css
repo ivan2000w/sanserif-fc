@@ -403,7 +403,7 @@ body.film #hud,body.film #touch,body.film #receiver,body.film .mate{visibility:h
 .duo #hud .mate{min-width:26px;text-align:center}.duo .mate i{display:block;height:3px;border-radius:2px;background:var(--g);margin-top:1px}
 .duo #touch,.duo #tips,.duo #receiver,.duo #control,.duo #coach,.duo #power{display:none!important}
 #halves{display:none}.duo #halves{display:flex;position:absolute;inset:0;pointer-events:none}
-@media(pointer:coarse){.duo #map{display:none}}
+@media(pointer:coarse){.duo #hud #map{display:none}}
 .half{position:relative;flex:1}.half.alone{flex:none;width:56%}
 .half .area{position:absolute;left:0;top:30%;bottom:0;width:50%;pointer-events:auto;touch-action:none}
 .ring{position:absolute;left:14px;bottom:max(16px,var(--b,0px));width:84px;height:84px;border-radius:50%;border:2px solid #ffffff90;background:#0b1d3638;pointer-events:none}
@@ -437,6 +437,31 @@ div.proof{display:inline-block;background:#071228e0;border-left:4px solid #ff3b3
 #breath{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff24;overflow:hidden}
 #breath i{display:block;height:100%;background:#8fe39b;transform-origin:left;transition:background .3s}
 #breath.low i{background:#ff8a5c}
+
+/* Mini map. */
+#map{position:absolute;left:50%;bottom:2.8%;transform:translateX(-50%);width:clamp(236px,21vw,340px);border-radius:5px;box-shadow:0 0 0 1px #ffffff52,0 3px 14px #0719214d;transition:opacity .2s}
+#map.big{width:clamp(300px,29vw,470px)}
+#map.up{width:clamp(136px,12vw,196px)}#map.up.big{width:clamp(176px,16.5vw,270px)}
+#map.thin{opacity:.5}#map.none{display:none}
+@media(pointer:coarse) and (orientation:landscape){#map{width:min(26vw,300px);bottom:max(2.8%,var(--b));opacity:.88}#map.big{width:min(33vw,380px)}#map.up{width:min(15vw,190px)}#map.up.big{width:min(20vw,240px)}}
+/* Behind the player, the middle of the screen is theirs. */
+#map.up{left:auto;right:3%;bottom:calc(4% + 112px);transform:none}
+@media(pointer:coarse) and (orientation:landscape){#map.up{right:auto;left:max(25%,calc(var(--l) + 160px));bottom:max(2.8%,var(--b))}}
+/* Held upright, the thumbs need the whole bottom of the screen. Messages go
+   under the map. */
+@media(orientation:portrait) and (max-width:800px){
+ #hud{--under:calc(max(3.8%,calc(var(--t) + 4px)) + 74px)}
+ #map{top:var(--under);bottom:auto;width:min(54vw,320px);opacity:.9}#map.big{width:min(74vw,420px)}
+ #map.up{left:auto;right:3%;bottom:auto;width:min(32vw,190px)}#map.up.big{width:min(42vw,250px)}
+ :where(#map:not(.none,[hidden]))~#notice,:where(#map:not(.none,[hidden]))~#coach{top:calc(var(--under) + 10px + min(36.2vw,214px))}
+ :where(#map.big)~#notice,:where(#map.big)~#coach{top:calc(var(--under) + 10px + min(49.5vw,281px))}
+ :where(#map.up)~#notice,:where(#map.up)~#coach{top:calc(var(--under) + 10px + min(48vw,285px))}
+ :where(#map.up.big)~#notice,:where(#map.up.big)~#coach{top:calc(var(--under) + 10px + min(63vw,375px))}
+ :where(#map.none)~#notice{top:19%}:where(#map.none)~#coach{top:26%}
+}
+#receiver.soft{background:#071629b8;color:#a8ffe6}
+#receiver.soft:after{border-top-color:#071629b8}
+#receiver.soft.ahead{color:#ff9aa2}
 
 /* Mute and volume */
 .speaker{display:inline-flex;align-items:center;justify-content:center}
