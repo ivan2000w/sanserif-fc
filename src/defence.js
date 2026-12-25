@@ -13,12 +13,13 @@ const pace=(m,side)=>side?clamp(((m.opts.skill??1)-1)/.16,-1,1):0
 // On Standard the visitors leave a little more room and run a little slower with
 // the ball, their goalkeeper reaches less far, and your own standing
 // tackle reaches further: 1 there, half of it on Détente, 0 on the easiest level,
-// which has its own measures (see ease in feel.js), on the hardest and among
+// which has its own measures (see ease in feel.js), a fifth on the hardest, 0 among
 // friends.
-export const mild=m=>{if(m.humans)return 0;const by=(m.opts.skill??1)-1;return clamp(1-(by>0?by/.12:-by/.24),0,1)}
+export const mild=m=>{if(m.humans)return 0;const by=(m.opts.skill??1)-1;return clamp(1-(by>0?by/.2:-by/.24),0,1)}
 // How much the feet of the person playing are helped to the ball: nothing among
-// friends and on the hardest level, half a step on Détente.
-export const helped=(m,p)=>m.humans||p.side?0:clamp((1.12-(m.opts.skill??1))/.24,0,1)
+// friends, very little on the hardest level, most on Détente. It fades with the
+// level, because the automatic difficulty moves along it during a match.
+export const helped=(m,p)=>m.humans||p.side?0:clamp((1.2-(m.opts.skill??1))/.4,0,1)
 const available=(m,p)=>p.slot&&p.block<=0&&!p.slide&&!controlled(m,p)
 
 export function resetPress(m){
@@ -178,7 +179,7 @@ export function challenge(m,p){
  if(m.opts.shoulder!==0&&p.challengeAt===undefined&&(alongside(m,p,o)||p===m.pressPlan?.first&&draws(m,p)))return false
  // Steered by hand: body against body wins the ball while it is within reach
  // of a foot. Up to Standard also from behind, or beginners never get it.
- if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+.16*mild(m)+trait(m,p).tackle-shield&&(helped(m,p)>.4||distance(b,p)<(p.contain?1.35:1.15))
+ if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+.16*mild(m)+trait(m,p).tackle-shield&&distance(b,p)<(p.contain?1.35:1.15)+2.6*helped(m,p)
  const d=distance(o,p),ball=distance(b,p)
  const level=pace(m,p.side),reach=trait(m,p).tackle-shield-(p.side?0.22*mild(m):0)
  if(p.challengeAt!==undefined){
