@@ -10,6 +10,10 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const controlled=(m,p)=>m.humans?!!m.own(p):p===m.active
 const pace=(m,side)=>side?clamp(((m.opts.skill??1)-1)/.16,-1,1):0
+// On Standard the visitors leave a little more room, and your own standing
+// tackle reaches further: 1 there, 0 on the levels around it, which have their
+// own measures (see ease in feel.js), and among friends.
+const mild=m=>m.humans?0:clamp(1-Math.abs((m.opts.skill??1)-1)/.12,0,1)
 const available=(m,p)=>p.slot&&p.block<=0&&!p.slide&&!controlled(m,p)
 
 export function resetPress(m){
@@ -124,7 +128,7 @@ export function defend(m,p,dt){
    }
    // Getting up to speed takes time, so run to where the carrier will be.
    const lead=clamp(d*(.052+.016*level)+Math.max(0,.06-(p.side?.45*ease(m):0)),.06,.78+.19*level)
-   const speed=8.23+.7*level+burst-(p.side?.35*ease(m):0)
+   const speed=8.23-(p.side?.33*mild(m):0)+.7*level+burst-(p.side?.35*ease(m):0)
    // Come round a stationary player shielding the ball.
    if(d<2.6&&d>distance(p,o)+.18&&Math.hypot(o.vx,o.vz)<2.5){
     const side=Math.sign((p.x-o.x)*(b.z-o.z)-(p.z-o.z)*(b.x-o.x))||1
@@ -163,9 +167,9 @@ export function challenge(m,p){
  if(!p.slot)return smother(m,p,o)
  // Level with him it is shoulder against shoulder, see shoulder.js.
  if(m.opts.shoulder!==0&&p.challengeAt===undefined&&(alongside(m,p,o)||p===m.pressPlan?.first&&draws(m,p)))return false
- if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+trait(m,p).tackle-shield
+ if(controlled(m,p))return distance(o,p)<(p.contain?1.72:1.46)+.16*mild(m)+trait(m,p).tackle-shield
  const d=distance(o,p),ball=distance(b,p)
- const level=pace(m,p.side),reach=trait(m,p).tackle-shield
+ const level=pace(m,p.side),reach=trait(m,p).tackle-shield-(p.side?.24*mild(m):0)
  if(p.challengeAt!==undefined){
   if(m.elapsed<p.challengeAt)return false
   delete p.challengeAt
