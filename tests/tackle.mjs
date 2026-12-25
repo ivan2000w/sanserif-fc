@@ -47,6 +47,14 @@ const press=(m,a)=>{let t=0;m.action('KeyX',[0,0]);while(m.owner!==a&&t<.6){m.up
  assert(m.travel?.kind==='pass'&&m.travel.p===a)
 }
 {
+ // Neither a standing nor a sliding tackle takes the ball out of the hands.
+ for(const key of ['KeyX','KeyV']){
+  const {m,a}=duel(9),k=m.teams[1][0],d=m.dir(0);Object.assign(k,{x:d*49,z:0});Object.assign(m.b,{x:d*48.6,z:0});m.owner=null;m.last=m.teams[0][8];m.travel={kind:'shot',p:m.last,age:.5};m.claim(k);assert(k.grip)
+  Object.assign(a,{x:d*47.2,z:0});m.active=a
+  for(let i=0;i<60;i++){m.guard=0;m.time=0;if(i%20===0){a.block=0;m.action(key,[d,0])}m.update(dt,[0,0],false,1);assert.equal(m.owner,k)}
+ }
+}
+{
  // Nobody loses the controls in the middle of a tackle.
  const {m,a}=duel(3);a.slide=.4;a.block=.8;assert.equal(m.relieve(a,m.teams[0][5],dt),false)
 }

@@ -77,6 +77,12 @@ function held(o){
  assert(m.owner===k&&!k.grip,'back-pass at the feet')
 }
 {
+ // A ball he has parried, or one that comes off a defender, is his to pick up.
+ for(const by of [0,4]){
+  const {m,d,k}=held();m.owner=null;m.last=m.teams[0][by];m.travel={kind:by?'loose':'parry',p:m.last,age:.5};Object.assign(m.b,{x:k.x+d*.4,z:0});m.claim(k);assert(k.grip)
+ }
+}
+{
  // No hands outside the area.
  const m=make(),d=m.dir(0),k=m.teams[0][0];m.action('Space',[0,0],.4)
  Object.assign(k,{x:-d*30,z:0});Object.assign(m.b,{x:-d*29.7,z:0});m.last=m.teams[1][9];m.travel={kind:'pass',p:m.last,age:.6}
