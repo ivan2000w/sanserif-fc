@@ -1,5 +1,6 @@
 // Each side can form a passing triangle and send one runner into a channel.
 // Only the host plans movement. Human teammates always keep their controls.
+import {sentBy} from './orders.js'
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 const human=(m,p)=>m.humans?!!m.own(p):p===m.active
@@ -34,6 +35,19 @@ function room(foes,from,to){
  return {lane,space}
 }
 
+// Somebody told to go runs at the last line, into the widest gap near his path.
+function asked(m,o,p,from,limit,old){
+ const dir=m.dir(o.side),foes=m.teams[1-o.side],last=old?.runs.find(r=>r.p===p&&r.told)
+ const x=dir*Math.min(49,Math.max(limit+1.2,p.x*dir+1))
+ let best=-Infinity,z=p.z
+ for(const off of [-9,-6,-3,0,3,6,9]){
+  const to=clamp(p.z+off,-30,30),{lane,space}=room(foes,from,{x,z:to})
+  const value=Math.min(3,lane)*1.5+Math.min(space,7)-Math.abs(off)*.25-Math.abs(to)*.06-(last?Math.abs(to-last.z)*.5:0)
+  if(value>best){best=value;z=to}
+ }
+ return {p,x,z,role:2,side:Math.sign(z-from.z)||1,speed:8.9,told:true}
+}
+
 function plan(m,o,old){
  const dir=m.dir(o.side),team=m.teams[o.side],foes=m.teams[1-o.side]
  // With multiple human forwards, let a deeper midfielder come further
@@ -44,9 +58,11 @@ function plan(m,o,old){
  const pressed=foes.some(q=>dist(q,origin)<6.5)
  const line=foes.map(q=>q.x*dir).sort((a,b)=>b-a)[1]
  const limit=Math.min(49,Math.max(0,line-1,dir*origin.x))
- const runs=[]
+ const runs=[],sent=sentBy(m,o)
+ if(sent&&eligible(m,sent)){const run=asked(m,o,sent,origin,limit,old);if(run)runs.push(run)}
  for(let role=0;role<options.length;role++){
   const deep=role===2
+  if(deep&&runs.some(r=>r.role===2))continue
   let best=-Infinity,choice
   for(const [forward,wide] of options[role])for(const side of [-1,1]){
    const x=dir*Math.min(dir*origin.x+forward,limit),z=origin.z+wide*side
@@ -95,7 +111,8 @@ function signal(m,o){
  for(const p of m.teams[o.side]){
   if(p===o||!eligible(m,p)||p.kick>.5)continue
   const d=dist(o,p)
-  if(d<4.5||d>26)continue
+  const told=p.sent?.until>m.elapsed
+  if(d<4.5||d>(told?38:26))continue
   const run=m.support.runs.find(r=>r.p===p)
   // Check where the player will meet the ball, including a moving receiver.
   const t=Math.min(1,d/19)
@@ -105,6 +122,7 @@ function signal(m,o){
   const progress=(p.x-o.x)*dir
   const value=Math.min(lane,3)*1.3+Math.min(space,6)-Math.abs(d-10)*.48
    +(run?1.4:0)+clamp(progress*.36,-3.4,4.8)
+  if(told&&progress>0){runner=p;far=Infinity}
   if(progress>3&&p.post.line>1&&(run?.role===2||p.vx*dir>2||progress>9)){
    const lead={x:to.x+dir*5,z:to.z}
    const open=room(foes,m.b,lead)

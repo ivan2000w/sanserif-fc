@@ -713,7 +713,7 @@ let axes=[0,0],was=[],flicked=false,controller=false,playstation=false
  const pad=readPad(),on=pad.pressed
  axes=pad.axes
  const push=Math.hypot(...pad.flick)
- if(push>.62&&!flicked){flicked=true;if(state==='game'&&!duo)dribble(world(...pad.flick))}
+ if(push>.62&&!flicked){flicked=true;if(state==='game'&&!duo)flickStick(world(...pad.flick))}
  else if(push<.35)flicked=false
  controller=!!pad.id;playstation=pad.ps
  for(let [i,key] of [[0,'Space'],[1,'KeyX'],[2,'KeyV'],[3,'KeyC'],[7,'ShiftRight'],[9,'Escape'],[8,'KeyF'],[4,'KeyE'],[5,'KeyR'],[6,'KeyG'],[11,'Skill']]){
@@ -759,6 +759,15 @@ const carrying=()=>!!match&&!match.pk&&!match.throwIn&&!match.delay&&match.owner
 const guarding=()=>!!match&&!match.pk&&(match.owner||match.last)?.side!==match.active.side
 const shielding=()=>down('KeyG')&&(!carrying()||!!ball&&performance.now()-ball.at>230)
 const pressing=()=>(shielding()?2:down('KeyC')?1:0)+(down('KeyE')&&guarding()?4:0)
+// The right stick dribbles with the ball. Without it, it points at the player to
+// take over.
+function flickStick(aim){
+ if(carrying())return dribble(aim)
+ if(match.delay||match.interval||match.over||match.pk||match.throwIn||replay.playing)return
+ execute('Switch',.5,0,aim)
+}
+// A tap on L1 or E alone sends a team-mate on a run.
+let nod=null
 function dribble(aim){
  if(state!=='game'||!carrying())return
  const close=down('KeyG')&&!!ball&&stamp()-ball.at>300
@@ -779,6 +788,7 @@ function hit(k){
   }
   return
  }
+ nod=k==='KeyE'&&carrying()&&!meter.key?stamp():null
  const label={Space:'Passe',KeyX:shoots(match,match.active)?'Frappe':'Relance',KeyC:'Profondeur',KeyV:'Lob'}[k]
  if(!match.throwIn){
   if(k==='KeyG'&&carrying()&&match.active.grip)return execute('Skill',.5)
@@ -834,6 +844,10 @@ function execute(k,q,mod=0,aim=[0,0]){
 function release(key){
  keys.delete(key)
  if(state!=='game')return
+ if(key==='KeyE'&&nod!==null){
+  if(stamp()-nod<260&&carrying()&&!meter.key)execute('Run')
+  nod=null;return
+ }
  if(key==='KeyG'){
   const tap=ball&&!ball.used&&stamp()-ball.at<230
   if(tap)dribble([0,0])
@@ -972,7 +986,7 @@ function mark(m,a,up){
  el.style.transform='translate('+pos[0]+'px,'+pos[1]+'px) translate(-50%,-135%)'
 }
 function teach(dt){
- const el=$('coach'),tip=online.playing||duo||match.pk?null:coach.tick(match,dt,{move:move(),run:sprinting(),press:pressing()&3,out:pressing()>3})
+ const el=$('coach'),tip=online.playing||duo||match.pk?null:coach.tick(match,dt,{move:move(),run:sprinting(),press:pressing()&3,out:pressing()>3,pad:controller,touch:touching&&!controller})
  el.hidden=!tip||ttl>0&&goal
  if(!tip)return
  const device=controller?playstation?'ps':'xbox':touching?'touch':'keys'
@@ -1042,7 +1056,7 @@ function paint(dt){
  const passKey=controller?(playstation?'✕':'A'):navigator.maxTouchPoints?'Courte':'Espace'
  const longKey=controller?(playstation?'□':'X'):navigator.maxTouchPoints?'Longue':'V'
  const throwHelp='Vise · Maintiens puis relâche<br>'+passKey+' &nbsp; Courte &nbsp; · &nbsp; '+longKey+' &nbsp; Longue'
- put('tips',taking?throwHelp:controller?off?playstation?'✕ Changer · ○ Tacle · □ Glissé<br>△ Presse · L2 Contenir · R2 Sprint<br>L1 maintenu &nbsp; Faire sortir le gardien':'A &nbsp; Changer &nbsp; · &nbsp; B &nbsp; Tacle &nbsp; · &nbsp; X &nbsp; Glissé<br>Y &nbsp; Presse &nbsp; · &nbsp; LT &nbsp; Contenir &nbsp; · &nbsp; RT &nbsp; Sprint<br>LB maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?playstation?'Stick &nbsp; Marcher avec le ballon<br>✕ Relance courte · □ Dégagement<br>L2 &nbsp; Poser le ballon au pied':'Stick &nbsp; Marcher avec le ballon<br>A &nbsp; Relance courte &nbsp; · &nbsp; X &nbsp; Dégagement<br>LT &nbsp; Poser le ballon au pied':playstation?'✕ Passe · ○ Tir<br>□ Lob · △ Profondeur · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe &nbsp; · &nbsp; B &nbsp; Tir<br>X &nbsp; Lob &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir &nbsp; · &nbsp; E maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?'Flèches &nbsp; Marcher avec le ballon<br>Espace &nbsp; Relance courte &nbsp; · &nbsp; V &nbsp; Dégagement<br>G &nbsp; Poser le ballon au pied':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
+ put('tips',taking?throwHelp:controller?off?playstation?'✕ Changer · ○ Tacle · □ Glissé<br>△ Presse · L2 Contenir · R2 Sprint<br>Stick droit &nbsp; Choisir le joueur · L1 maintenu &nbsp; Gardien':'A &nbsp; Changer &nbsp; · &nbsp; B &nbsp; Tacle &nbsp; · &nbsp; X &nbsp; Glissé<br>Y &nbsp; Presse &nbsp; · &nbsp; LT &nbsp; Contenir &nbsp; · &nbsp; RT &nbsp; Sprint<br>Stick droit &nbsp; Choisir le joueur · LB maintenu &nbsp; Gardien':a===m.owner&&a.grip?playstation?'Stick &nbsp; Marcher avec le ballon<br>✕ Relance courte · □ Dégagement<br>L2 &nbsp; Poser le ballon au pied':'Stick &nbsp; Marcher avec le ballon<br>A &nbsp; Relance courte &nbsp; · &nbsp; X &nbsp; Dégagement<br>LT &nbsp; Poser le ballon au pied':playstation?'✕ Passe · ○ Tir · L1 Lancer un appel<br>□ Lob · △ Profondeur · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe &nbsp; · &nbsp; B &nbsp; Tir &nbsp; · &nbsp; LB Lancer un appel<br>X &nbsp; Lob &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir &nbsp; · &nbsp; E maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?'Flèches &nbsp; Marcher avec le ballon<br>Espace &nbsp; Relance courte &nbsp; · &nbsp; V &nbsp; Dégagement<br>G &nbsp; Poser le ballon au pied':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur &nbsp; · &nbsp; E &nbsp; Appel<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
  let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir',m.owner===a&&carrying()?a.grip?'Au pied':'Dribble':off?'Gardien':'Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
  let txt=ttl>0?toast:m.wait?duo?duoPrompt(m):prompt(m,a):''
  if(m.throwIn){
