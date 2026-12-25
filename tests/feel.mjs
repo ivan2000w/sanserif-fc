@@ -196,6 +196,14 @@ console.log('Verified that a pass under pressure leaves the boot.')
   assert.equal(m.stats[0].goals,scored);assert.equal(m.last===k,!scored,'caught or pushed away')
  }
 }
+{
+ // A new idea of where to go turns a running player gradually; a spot that moves along is followed without delay.
+ const {commit}=await import('../src/feel.js'),m={elapsed:1},p={x:0,z:0,vx:0,vz:0};let g
+ commit(m,p,10,0);for(let i=0;i<30;i++){m.elapsed+=1/60;g=commit(m,p,10+i*.1,0)}
+ assert(Math.abs(g.x-12.9)<1e-9)
+ const step=x=>{m.elapsed+=1/60;return commit(m,p,x,0).x}
+ assert(step(-10)>10,'no jump');for(let i=0;i<90;i++)g=step(-10);assert(Math.abs(g+10)<.3,'he gets there')
+}
 console.log('Verified that a ball past the goalkeeper is not caught.')
 {
  // Computer players look for the open side, and score from range now and then.

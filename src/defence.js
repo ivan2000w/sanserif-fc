@@ -102,6 +102,8 @@ export function draws(m,p){
  const side=wide<0?-1:1
  return {x:o.x+fz*side*.6+fx*.12,z:o.z-fx*side*.6+fz*.12}
 }
+// On the easy levels the visitors close down with less bite.
+const unhurried=(m,p)=>p.side&&ease(m)>.1?.75:1
 // Follow a shallow interception angle rather than running at the last touch.
 // The second defender steps in when the carrier beats the first.
 export function defend(m,p,dt){
@@ -147,6 +149,7 @@ export function defend(m,p,dt){
   // Step in and drop off, without hopping between the two.
   const gap=p.cover=m.elapsed-(p.coverAt??-9)>.3?want:p.cover+(want-p.cover)*(1-Math.exp(-dt*5))
   p.coverAt=m.elapsed
+  if(!beaten&&!counter)p.easy=unhurried(m,p)
   const x=b.x+dir*gap+o.vx*.5
   const z=b.z-clamp(b.z*.2,-gap*.78,gap*.78)+o.vz*.5
   m.walk(p,clamp(x,-50,50),clamp(z,-32,32),7.83+level*.69+burst,dt)
@@ -155,6 +158,7 @@ export function defend(m,p,dt){
  if(p===screen&&o){
   // Keep a body in the passing lane, close enough to contest a reception.
   const k=Math.min(.39,3.5/Math.max(1,distance(b,outlet)))
+  p.easy=unhurried(m,p)
   m.walk(p,outlet.x+(b.x-outlet.x)*k+outlet.vx*.21,
    outlet.z+(b.z-outlet.z)*k+outlet.vz*.21,7.72+level*.4,dt)
   return true

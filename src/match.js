@@ -30,7 +30,7 @@ import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFre
 import {makeRoom,jostle} from './bodies.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,PUNCH,contact} from './acts.js'
-import {gait,meet,drive,facing,comeRound,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,wayward,coming,stroll,pokeLoose,firstTouch,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
+import {gait,meet,drive,facing,comeRound,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,wayward,coming,pokeLoose,firstTouch,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -330,7 +330,7 @@ export class Match{
  speed=spent(p,speed)*(p.block>0?.13:doing(p,SLIDE)&&p.act.t<1?.5:p.boost>this.elapsed?1.13:1)
  // Whoever is steered by hand answers a little quicker than the rest.
  {const d=length(dx,dz)||1;p.wx=dx/d*speed;p.wz=dz/d*speed}
- drive(p,dx,dz,speed,dt,this.steered(p)&&(this.humans||!p.side)?1.6:sharp(p))
+ drive(p,dx,dz,speed,dt,this.steered(p)&&(this.humans||!p.side)?1.6:sharp(p)*(p.easy||1));p.easy=0
  p.x=range(p.x+p.vx*dt,-52.38,52.38);p.z=range(p.z+p.vz*dt,-33.94,33.94)
  let vel=length(p.vx,p.vz)
  if(vel>.6||p!==this.owner){
@@ -387,14 +387,14 @@ export class Match{
  return}
  if(!attack){
  // Collapse towards the ball and keep a central route to goal covered.
- const recover=dir*(p.x-b.x)>0,c=b
+ const recover=dir*(p.x-b.x)>0,mild=ease(this)>.1,rush=o&&-dir*o.vx>(p.side?mild?99:3.5:5.5),q=!rush&&(mild||!p.side)&&this.pivot||b,c={x:(q.x+b.x)/2,z:(q.z+b.z)/2}
  const depth=Math.max(dir*c.x,dir*b.x),back=p.post.line===1
  const line=range(depth-(caught(this)?24:15),-46.5,-3)
  const width=back ? .76 : .73
  const x=dir*range(line+p.post.drop,-47,45)
  const z=range(p.post.z*dir*width+c.z*(back ? .33 : .48),-31,31)
  const pace=(recover?8.24:6.67)+(g-1)*3.7
- station(this,p,x,z,recover?pace:stroll(length(p.x-x,p.z-z),pace),dt)
+ station(this,p,x,z,pace,dt,rush?9:recover?1.9:1)
  return
  }
  if(supportRun(this,p,dt))return
@@ -403,7 +403,7 @@ export class Match{
  if(push!==undefined)tx=Math.max(tx,depth+push)
  if(depth>30&&push!==undefined)z*=.57
  const X=dir*range(tx,-48,47),Z=range(z*dir+c.z*.24,-30,30)
- station(this,p,X,Z,stroll(length(p.x-X,p.z-Z),6.6*g),dt)
+ station(this,p,X,Z,6.6*g,dt,push===undefined?1.2:2)
  }
  // Get ready for a ball in the air: jump in time when it arrives at head
  // height, draw the leg back and open up to the goal for a volley.
