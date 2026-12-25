@@ -4,7 +4,7 @@ import {deflect,astray} from './deflect.js'
 import {judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
 import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
-import {resetPress,helped,organise,defend,challenge} from './defence.js'
+import {resetPress,helped,mild,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
 import {gifts} from './gifts.js'
 import {strength,passSpeed} from './power.js'
@@ -193,7 +193,7 @@ export class Match{
  // Turn first: the ball leaves from the foot, not from where it was rolling.
  p.ang=Math.atan2(x-p.x,-p.z);this.roll=null;this.follow()
  shot=strike(b,x,p.z>0?-1:1,move[1],q,style,style==='chip'?between(this,this.teams[1-p.side][0],b,x,0):0)
- if(p.side&&!penaltyKick)shot.z+=(Math.random()-.5)*3.4*ease(this)
+ if(p.side&&!penaltyKick)shot.z+=(Math.random()-.5)*(3.4*ease(this)+2*mild(this))
  ;({z,speed}=shot)
  const power=trait(this,p).shot
  // Faster, to the same spot.
@@ -239,7 +239,7 @@ export class Match{
  }
  // A keeper covers less ground against a faster shot.
  reach(t,p){
- const extra=p?trait(this,p).reflex:0
+ const extra=p?trait(this,p).reflex-(p.side?.24*mild(this):0):0
  return t.kind==='shot'?1.28-.022*range((t.pace||0)-24,0,14)+extra-(t.near?trait(this,t.p).finish:0):1.28
  }
  // Who gets the ball for this button and direction.
