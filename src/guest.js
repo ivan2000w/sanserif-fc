@@ -1,7 +1,7 @@
 import {gait} from './feel.js'
 import {pace} from './character.js'
 import {receive} from './multiplayer.js'
-import {cadence} from './motion.js'
+import {stepRate} from './motion.js'
 import {skills} from './skills.js'
 import {tick} from './acts.js'
 
@@ -97,7 +97,7 @@ export class GuestMotion{
    if(p.skill)p.skill.t=Math.min(1,p.skill.t+drift/skills[p.skill.kind].time)
    p.ang+=angle(p.ang,q.ang)*(local?1:blend)
    tick(p,drift)
-   const rate=cadence(Math.hypot(q.vx,q.vz))
+   const rate=stepRate(Math.hypot(q.vx,q.vz),p===m.owner&&!!p.slot)
    p.phase+=rate*drift
    p.phase+=angle(p.phase,q.phase+rate*t)*k
   }

@@ -10,7 +10,7 @@ import {gifts} from './gifts.js'
 import {strength,passSpeed} from './power.js'
 import {variant,strike,crossTarget} from './moves.js'
 import {startSkill,startFeint,endSkill,skillStep,skillBall,shieldStep,contain,protectedFrom} from './skills.js'
-import {cadence} from './motion.js'
+import {stepRate} from './motion.js'
 import {setCorner,holdCorner,cornerTarget} from './corner.js'
 import {rebound,parry,tip,firstTime,finish} from './rebound.js'
 import {takeOn,carried,age,sharp} from './touch.js'
@@ -306,7 +306,7 @@ export class Match{
   const look=p===this.owner||!p.slot||this.steered(p)?null:watching(this,p,vel)
   comeRound(p,look??(vel>.6?facing(p,dx,dz,speed):Math.atan2(this.b.x-p.x,this.b.z-p.z)),dt)
  }
- breathe(p,dt);age(p,dt);p.phase+=dt*cadence(vel);if(p.heavy)p.heavy=p.heavy<.02?0:p.heavy*Math.exp(-dt*4.2);p.kick=Math.max(0,p.kick-dt*2.85);p.block=Math.max(0,p.block-dt)
+ breathe(p,dt);age(p,dt);p.phase+=dt*stepRate(vel,p===this.owner&&!!p.slot);if(p.heavy)p.heavy=p.heavy<.02?0:p.heavy*Math.exp(-dt*4.2);p.kick=Math.max(0,p.kick-dt*2.85);p.block=Math.max(0,p.block-dt)
  }
  steered(p){return this.humans?!!this.own(p):p===this.active}
  walk(p,x,z,speed,dt){x=hold(this,p,x);this.move(p,x-p.x,z-p.z,Math.min(speed*pace(this,p),arrive(length(p.x-x,p.z-z))),dt)}
