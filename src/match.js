@@ -115,8 +115,11 @@ export class Match{
  const p=this.owner,b=this.b
  if(this.roll&&(this.roll.p!==p||D(p,b)>3))this.roll=null
  if(p.skill){
-  const at=skillBall(p)
-  this.roll=null;still(b);Object.assign(b,{x:p.x+at.x,z:p.z+at.z,y:at.y})
+  const at=skillBall(p),x=p.x+at.x,z=p.z+at.z
+  // The foot fetches the ball from where it lies, within a sixth of a second.
+  if(this.fetch?.skill!==p.skill)this.fetch={skill:p.skill,x:b.x-x,z:b.z-z,left:length(b.x-x,b.z-z)<2?1:0}
+  const f=this.fetch;f.left=Math.max(0,f.left-dt/.16)
+  this.roll=null;still(b);Object.assign(b,{x:x+f.x*f.left,z:z+f.z*f.left,y:at.y})
   return
  }
  const far=reaching(p)
@@ -128,6 +131,8 @@ export class Match{
   if(!this.roll.coming)this.settle=null
   return
  }
+ // Won with a stretched leg: the foot pulls it in, it does not jump there.
+ if(far&&!dt&&atFeet(this,p)&&D(p,b)<2)return
  // Held by a goalkeeper or by a leg on the ground, or placed.
  const rate=p.kick?0:Math.min(1,length(p.vx,p.vz)/7),lead=Math.max(.55+rate*.12,far)
  const x=p.x+lead*Math.sin(p.ang),z=p.z+lead*Math.cos(p.ang),k=dt&&atFeet(this,p)&&!placed?1-Math.exp(-16*dt):1

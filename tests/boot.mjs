@@ -68,6 +68,18 @@ const stat=l=>{const a=l.map(q=>q[0]).sort((x,y)=>x-y);return {n:a.length,median
  })
  assert(Math.abs(far-ball.z)<1e-6,'and has caught up')
 }
+{
+ // A pass that reaches a team-mate while the drawn ball is still behind comes
+ // in at its own speed: no spurt over the last metre.
+ const b=striker(),p={x:0,z:0,ang:0,vx:0,vz:0,slot:6},q={x:0,z:7,ang:0,vx:0,vz:0,slot:8},v=[{},{}],ball={x:0,y:.2,z:.5}
+ b.update([p,q],v,ball,dt,p);let was=.5,fastest=0
+ for(let i=1;i<50;i++){
+  const t=i*dt;p.act={k:1,t,s:1,h:0};ball.z=Math.min(6.4,.5+17*t)
+  const s=b.update([p,q],v,ball,dt,ball.z<6.4?null:q),z=ball.z+(s?.z||0)
+  if(ball.z>=6.4)fastest=Math.max(fastest,(z-was)/dt);was=z
+ }
+ assert(Math.abs(was-6.4)<1e-6,'it gets there');assert(fastest<23,'spurt of '+fastest.toFixed(0)+' m/s')
+}
 console.log('Boot to centre of the ball, metres. Shots',stat(gaps[0]),'passes',stat(gaps[1]))
 console.log('Sudden joints',jumps,'of',frames,'worst',worst.toFixed(0),'body snaps',leaps)
 assert(stat(gaps[0]).most<.3&&stat(gaps[1]).most<.3,'the boot is at the ball when it leaves')
