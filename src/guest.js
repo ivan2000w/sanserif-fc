@@ -7,7 +7,7 @@ import {tick} from './acts.js'
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 // Players walk on while the ball is out of play, but not after a goal.
-const moving=m=>!m.wait&&!(m.delay&&m.restart)&&!m.interval&&!m.over
+const moving=m=>!m.wait&&(!(m.delay&&m.restart)||!!m.cheer?.on)&&!m.interval&&!m.over
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 function copyPose(out,p){
@@ -102,6 +102,8 @@ export class GuestMotion{
    p.phase+=angle(p.phase,q.phase+rate*t)*k
   }
   if(m.owner&&!m.delay){m.follow(dt);return}
+  // The scorer runs on while the ball lies in the net.
+  if(m.cheer){Object.assign(m.b,this.ball);return}
   for(const key of ['x','y','z']){
    const velocity=this.ball['v'+key]
    const x=m.b[key]+velocity*(age>95?0:dt)

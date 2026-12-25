@@ -6,6 +6,8 @@ export const styles=new Map([[0,'L’avion'],[1,'Le double poing'],[3,'La danse'
 export const SURPRISE=14
 export const real=[...styles.keys()].filter(k=>k!==SURPRISE)
 export function styleFor(m,p){
+ // Picked with a button right after the goal, see cheer.js.
+ if(m.cheer?.p===p&&m.cheer.style!==null)return m.cheer.style
  const style=m.celebrations[p.id]
  return style===SURPRISE?real[(p.id*5+m.stats[0].goals*7+m.stats[1].goals*3+m.half)%real.length]:style
 }

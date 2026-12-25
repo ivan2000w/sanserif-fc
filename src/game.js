@@ -3,6 +3,7 @@ import {targetFor} from './throwin.js'
 import {strengths,gifts,give,offered} from './gifts.js'
 import {wild} from './character.js'
 import {styles,choose,choices,goalDelay} from './celebrations.js'
+import {cheerFor,pickCheer,pages,freeRun,deaf} from './cheer.js'
 import {gauge} from './power.js'
 import {moveLabel} from './moves.js'
 import {skills} from './skills.js'
@@ -154,7 +155,7 @@ function bindSound(){
 }
 function fx(type,msg,cue=type==='goal'?goalCue(match):0){
  online.effect(type,cue)
- if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'"><b>'+msg+'</b><em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'"><b>'+msg+'</b>';ttl=goal?(match.delay||goalDelay):1.65}
+ if(msg){toast=msg;goal=type==='goal';if(goal&&cue&&match.last?.side===0){toast='<img class="goalpic" src="'+portrait(def[match.last.id])+'"><b>'+msg+'</b><em>'+label(def[match.last.id].goals,'but','buts')+' en saison · Golden Squad</em>'}else if(goal&&!cue&&match.last?.tale)toast='<img class="goalpic" src="'+talePhoto(match.last.tale)+'"><b>'+msg+'</b>';ttl=goal?(match.delay||goalDelay)+(match.cheer?freeRun:0):1.65}
  stadium.effect(type,cue)
  if(type==='goal'||type==='post')shake(type)
  if(!opts.sound)return
@@ -194,7 +195,7 @@ function welcome(){
  lead.classList.add('go');other.classList.remove('go')
  if(lead.nextElementSibling!==other)lead.parentElement.prepend(lead,other)
 }
-function home(){duo=null;document.body.classList.remove('duo');labels.forEach(el=>el.hidden=true);film.stop();captions();document.body.classList.remove('celebrate','replay');replay.clear();$("netRole").hidden=true;anthem.stop();stadium.leave();state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;welcome();summary()}
+function home(){duo=null;document.body.classList.remove('duo');labels.forEach(el=>el.hidden=true);film.stop();captions();document.body.classList.remove('celebrate','cheer','replay');replay.clear();$("netRole").hidden=true;anthem.stop();stadium.leave();state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;welcome();summary()}
 function close(){if(before==='home')home();else pause()}
 function guide(){
  modal(guideHTML,'guide');bind('back',close)
@@ -593,6 +594,7 @@ function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
  const tactics=config?config.tactics:[{...tactic},rivalTactic]
  const skill=opts.skill||level.at,settings=config?{...opts,skill,weather:config.weather,seconds:config.seconds,tactics}:{...opts,skill,tactics}
  match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,cupMatch?cupSettings(cup,settings):leagueMatch?season.leagueSettings(league,settings):settings,fx)
+ match.picks=true
  duo=null;if(inCup==='duo')seat()
  document.body.classList.toggle('duo',!!duo);document.body.classList.toggle('coop',!!duo&&!pair[1])
  match.live=!!teams&&!duo
@@ -705,7 +707,7 @@ let axes=[0,0],was=[],flicked=false,controller=false,playstation=false
 function world(x,z){
  // Keep how far a stick is pushed, for walking. Keys always run.
  const d=Math.max(1,Math.hypot(x,z)),dir=match.dir(match.active.side)
- return (opts.zoom===2||match.free?.direct)&&!match.pk?[-dir*z/d,dir*x/d]:[x/d,z/d]
+ return (opts.zoom===2||match.free?.direct)&&!match.pk&&!match.cheer?[-dir*z/d,dir*x/d]:[x/d,z/d]
 }
 // R1 or R picks the first variation, L1 or E the second, both the third.
 const pads=()=>+down('KeyR')+2*down('KeyE')
@@ -731,6 +733,7 @@ function hit(k){
  if(duo&&state==='game')return
  keys.add(k)
  if(k==='KeyF'&&state==='game'&&!match.pk){opts.zoom=opts.zoom===2?1:2;ttl=1.5;goal=false;toast=opts.zoom===2?'Caméra terrain · ↑ pour attaquer':match.dir(match.active.side)<0?'Caméra TV · ← pour attaquer':'Caméra TV · → pour attaquer';return}
+ if(state==='game'&&match.cheer?.on){const style=cheerFor(k,pads()||cheerPage);if(style!==undefined)celebrateWith(style);return}
  if(state!=='game'||match.delay||match.interval||match.over)return
  if(match.pk){
   if(match.pk.stage==='aim'&&['Space','KeyX','Enter'].includes(k)){
@@ -755,6 +758,36 @@ function hit(k){
  if(match.owner===match.active){latched=pads();meter.start(k,label,match)}
  else execute(k)
 }
+// The celebration of this goal, picked while the scorer runs.
+let cheerPage=0
+const cheering=()=>!!match?.cheer&&(online.playing?match.humans[online.room.seat].side:duo?match.cheer.p.side:0)===match.cheer.p.side
+function celebrateWith(style){
+ if(!cheering())return
+ if(online.playing)online.send('Cheer',move(),false,false,.55,style)
+ else pickCheer(match,style)
+}
+function cheerCard(m){
+ const el=$('cheer'),c=m.cheer,picked=!!c&&!c.on&&c.style!==null
+ el.hidden=!c||!(c.on&&c.ran>=deaf)&&!picked||!!draw.celebration||!cheering()
+ document.body.classList.toggle('cheer',!!c&&!draw.celebration)
+ if(!c){cheerPage=0;return}
+ if(el.hidden)return
+ const device=controller?playstation?'ps':'xbox':touching?'touch':'keys',ps=device==='ps'
+ const held=pads()||cheerPage,page=picked?Math.max(0,pages.findIndex(q=>q.includes(c.style))):held
+ // Two people on one keyboard each have their own keys: they read the place.
+ const plain=touching&&!controller||!!duo&&!controller
+ const html=pages[page].map((style,i)=>'<button data-style="'+style+'"'+(style===c.style?' class="on"':'')+'>'+(plain?'':'<kbd>'+keyName(device,['pass','shot','lob','through'][i])+'</kbd>')+'<span>'+styles.get(style)+'</span></button>').join('')
+ const four=el.children[1],more=el.children[2]
+ if(four.now!==html){four.now=html;four.innerHTML=html}
+ const text=plain?'D’autres ›':'<kbd>'+(ps?'R1':device==='xbox'?'RB':'R')+'</kbd><kbd>'+(ps?'L1':device==='xbox'?'LB':'E')+'</kbd> maintenu : d’autres'
+ if(more.now!==text){more.now=text;more.innerHTML=text}
+ el.lastElementChild.firstChild.style.transform='scaleX('+(picked?0:1-c.ran/freeRun).toFixed(3)+')'
+}
+$('cheer').addEventListener('pointerdown',e=>{
+ const b=e.target.closest('button');if(!b)return
+ e.preventDefault();e.stopPropagation()
+ if(b.dataset.style)celebrateWith(+b.dataset.style);else cheerPage=(cheerPage+1)%pages.length
+})
 function execute(k,q,mod=0,aim=[0,0]){
  coach.press(k,match.owner===match.active)
  if(online.playing)online.send(k,move(),sprinting(),pressing(),q,mod,aim)
@@ -864,7 +897,7 @@ function mini(dt,to,x,y){
  el.classList.toggle('thin',!duo&&x>covers.left-20&&x<covers.right+20&&y>covers.top-(touching?25:50)&&y<covers.bottom)
 }
 function paintReplay(dt){
- document.body.classList.add('replay')
+ document.body.classList.add('replay');document.body.classList.remove('cheer');$('cheer').hidden=true
  replay.step(match,dt,(scene,scorer,fresh)=>draw(match.b,scorer,fresh?2:dt,2,labels,scene))
  $('pointer').hidden=true
  if(replay.proof){
@@ -920,6 +953,8 @@ function paint(dt){
  m.throwAim=m.throwIn&&m.owner===a?(m.throwIn.target||targetFor(m,duo?m.humans[m.view||0].move:move(),down('KeyX','KeyC','KeyV')||a.windup>.73)):null
  const [x,y]=draw(m.b,a,dt,duo&&opts.zoom===2?1:opts.zoom,labels,m)
  document.body.classList.toggle('celebrate',!!draw.celebration)
+ cheerCard(m)
+ if(goal&&m.delay&&!m.cheer?.on)ttl=Math.min(ttl,m.delay)
  let ptr=$('pointer');ptr.style.left=x+'px';ptr.style.top=y+'px';ptr.hidden=!!duo||draw.celebration||!!m.delay&&goal
  put('pointer','');
  if(!online.playing&&!m.pk){

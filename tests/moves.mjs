@@ -111,7 +111,7 @@ for(const [aim,close,speed,kind] of cases)for(const seat of [0,1]){
 // The wire format: older six-value inputs still work, bad ones are dropped.
 assert.equal(input([1,0,1,0,2,.5]).mod,0)
 assert.deepEqual(input([1,0,1,2,commands.indexOf('Skill'),.5,1,0,3]),{power:.5,mod:1,aim:[0,1],move:[1,0],run:true,press:2,key:'Skill'})
-for(const bad of [[1,0,1,0,6,.5],[1,0,1,0,1,.5,4,0,0],[1,0,1,0,1,.5,1],[1,0,1,0,1,.5,1,NaN,0]])assert.equal(input(bad),undefined)
+for(const bad of [[1,0,1,0,commands.length,.5],[1,0,1,0,1,.5,4,0,0],[1,0,1,0,1,.5,1],[1,0,1,0,1,.5,1,NaN,0]])assert.equal(input(bad),undefined)
 {
  const g=duo(false),data=packet(duo(false))
  assert(!receive(g,{...data,sk:[[40,0,0,1,0,0]]},1));assert(!receive(g,{...data,sk:[[1,99,0,1,0,0]]},1))

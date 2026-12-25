@@ -1,7 +1,7 @@
 // A goal as a short upright video, made on this device. The goal is replayed
 // on the pitch behind the menu while the pictures are drawn into one canvas
 // with the names and the score, and recorded with the sound of the crowd.
-import {Replay} from './replay.js'
+import {Replay,shown} from './replay.js'
 import {goalDelay,soloLead} from './celebrations.js'
 
 export const W=720,H=1280
@@ -12,7 +12,7 @@ const people=['id','no','name','off','card','tale','cast']
 export function keep(m,frames){
  const side=1-m.restart.side,p=m.last
  return {frames,side,last:p,restart:{type:'goal',side:m.restart.side},half:m.half,b:{...m.b},minute:m.minute(),
-  score:m.stats.map(s=>s.goals),name:p.tale?.name||p.name,helper:m.log.at(-1)?.[3],id:p.side?null:p.id,ownGoal:p.side!==side,
+  score:m.stats.map(s=>s.goals),name:p.tale?.name||p.name,helper:m.log.at(-1)?.[3],id:p.side?null:p.id,ownGoal:p.side!==side,cheer:shown(m.cheer),
   who:m.p.map(q=>Object.fromEntries(people.map(k=>[k,q[k]]))),rival:m.rival}
 }
 
@@ -71,7 +71,7 @@ export class Reel{
  game(dt){
   const {clip,match:m}=this,now=m.p.map(q=>Object.fromEntries(people.map(k=>[k,q[k]])))
   const ball={...m.b}
-  const scene=Object.create(m,Object.fromEntries(Object.entries({last:clip.last,restart:clip.restart,half:clip.half,delay:1,
+  const scene=Object.create(m,Object.fromEntries(Object.entries({last:clip.last,restart:clip.restart,cheer:clip.cheer,half:clip.half,delay:1,
    over:false,interval:false,closing:false,corner:null,free:null,throwIn:null,throwAim:null,travel:null,wait:false,shot:null,film:null,owner:null,pk:null}).map(([k,value])=>[k,{value,writable:true,configurable:true}])))
   try{
    m.p.forEach((q,i)=>Object.assign(q,clip.who[i]));Object.assign(m.b,clip.b)

@@ -36,6 +36,11 @@ const groups=[
   ['Protéger le ballon','G maintenu','L2 maintenu','LT maintenu'],
   ['Roulette','En protégeant : côté','L2 + stick droit, côté','LT + stick droit, côté'],
   ['Petit pont','En protégeant : avant','L2 + stick droit, avant','LT + stick droit, avant']]],
+ ['Après un but, pendant la course du buteur',[
+  ['Choisir une célébration','Espace · X · V · C','✕ · ○ · □ · △','A · B · X · Y'],
+  ['D’autres célébrations','R, E ou les deux maintenus','R1, L1 ou les deux maintenus','RB, LB ou les deux maintenus'],
+  ['Diriger le buteur','Flèches · ZQSD / WASD','Stick gauche','Stick gauche'],
+  ['Célébration de sa fiche','Aucune touche','Aucune touche','Aucune touche']]],
  ['Défense',[
   ['Changer de joueur','Espace','✕','A'],
   ['Tacler debout','X','○','B'],
@@ -60,6 +65,7 @@ export const guideHTML=`
  ['Passe · Tir · Lob · Appel','Maintiens plus longtemps pour plus de force, puis relâche.'],
  ['Glisse le pouce','Garde le bouton enfoncé et glisse hors du bouton pour changer de geste. Les choix s’affichent autour, puis relâche.'],
  ['Son','Le haut-parleur en haut à droite coupe ou remet le son. Le volume se règle dans la pause et dans les Réglages.'],
+ ['Après un but','Touche la célébration de ton choix pendant que le buteur court.'],
  ['En défense','Changer de joueur, tacle debout, tacle glissé, sprint. Maintiens Presse pour aller chercher le ballon.']
  ])+'<h3>Passes et centres</h3>'+cards([
  ['Passe','← Tendue : plus rapide. ↑ Une-deux : le passeur part en profondeur.'],

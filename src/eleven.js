@@ -214,7 +214,9 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
    const visible=center?track||Math.hypot(p.x-(center.view||center).x,p.z-(center.view||center).z)>(center.view?8:3.8):!shootout||p===shootout.kicker||p===shootout.keeper
-   draw(p,i,!!visible,dt,ball,owner,p===hero?elapsed:-1,p===hero?style??styles[p.id]:1,afterGoal,track,camera,scored,dead)
+   // Nobody walks between the camera and the scorer who runs free.
+   const c=scored?.chase,blocks=c&&p!==c.p&&p.z>c.z+1.3&&Math.abs(p.x-c.x)<4.6
+   draw(p,i,!!visible&&!blocks,dt,ball,owner,p===hero?elapsed:-1,p===hero?style??styles[p.id]:1,afterGoal,track,camera,scored,dead)
   })
   if(!owner?.grip)catching=null
   if(drift&&!owner)pace=Math.hypot(drift.x,drift.y,drift.z)
