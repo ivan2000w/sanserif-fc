@@ -1,4 +1,4 @@
-import {comeOut,stretch,smother,between} from './keeper.js'
+import {comeOut,reacts,stretch,smother,between} from './keeper.js'
 import {decide} from './decide.js'
 import {deflect,astray} from './deflect.js'
 import {judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
@@ -242,7 +242,7 @@ export class Match{
  }
  // A keeper covers less ground against a faster shot.
  reach(t,p){
- const extra=p?trait(this,p).reflex-(p.side?.34*mild(this):0):0
+ const extra=p?trait(this,p).reflex-(p.side?.16*mild(this):0):0
  return t.kind==='shot'?1.28-.022*range((t.pace||0)-24,0,14)+extra-(t.near?trait(this,t.p).finish:0):1.28
  }
  // Who gets the ball for this button and direction.
@@ -376,8 +376,10 @@ export class Match{
  if(out){this.walk(p,out.x,out.z,out.speed*g,dt);p.ang=Math.atan2(b.x-p.x,b.z-p.z);return}
  let threat=52.5+dir*b.x,near=threat<9&&Math.abs(b.z)<6&&!attack
  let dest=keeperSpot(b.z,threat)
- if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<15)dest=range(b.z+b.vz*Math.max(0,threat-Math.max(1.8,52.5+dir*p.x))/Math.abs(b.vx),-3.45,3.45)
- if(this.travel?.kind==='shot'&&b.vx*dir<0&&threat<6&&Math.abs(dest-p.z)>.32){p.dive=dir*Math.sign(dest-p.z)*Math.min(1,(6-threat)*.25);this.dive(p,threat/Math.abs(b.vx))}
+ if(this.travel?.kind==='shot'&&b.vx*dir<0&&(threat<11||this.travel.age>reacts(this,p)))dest=range(b.z+b.vz*Math.max(0,threat-Math.max(1.8,52.5+dir*p.x))/Math.abs(b.vx),-3.45,3.45)
+ // The ball gets to him, on the line or in front of it, in a moment: dive.
+ const ahead=dir*(b.x-p.x)
+ if(this.travel?.kind==='shot'&&b.vx*dir<0&&ahead>0&&ahead<5&&this.travel.age>.08&&Math.abs(dest-p.z)>.32){p.dive=dir*Math.sign(dest-p.z)*Math.min(1,(5-ahead)*.25);this.dive(p,ahead/Math.abs(b.vx))}
  // Out of the goal when the shot comes: stay there and cover the way.
  const shot=this.travel?.kind==='shot'&&b.vx*dir<0&&dir*p.x>-48.5&&dir*(b.x-p.x)>0
  // While his side has the ball far away he moves up, to be there for a pass
@@ -451,6 +453,8 @@ export class Match{
  if(doing(p,DIVE))return
  const y=this.b.y+this.b.vy*time-4.905*time*time
  begin(p,DIVE,p.dive>0?-1:1,range((y-.4)/1.2,0,1))
+ // From close by he is already falling.
+ p.act.t=range(contact-time,0,.12)
  }
  stop(msg,side,x,z,type='restart',cue){
  stoppage(this,type)
@@ -513,7 +517,7 @@ export class Match{
  let radius=feet?(t.target===p?1.6:t.kind==='shot'?.62:.88):this.reach(t,p)*stretch(t)
  radius*=reaction(this,t,p)
  if(t.kind==='pass'&&p.side!==t.p.side)radius*=trait(this,t.p).thread
- if(D(p,b)<radius&&D(p,b)<d&&b.y<(feet?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):1+1.08*stretch(t))){best=p;d=D(p,b);wide=radius}
+ if(D(p,b)<radius&&D(p,b)<d&&b.y<(feet?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):1+1.08*Math.min(1,stretch(t)))){best=p;d=D(p,b);wide=radius}
  }
  if(best&&deflect(this,best,wide)){this.outOfPlay(x0,z0);return}
  if(best){const height=b.y

@@ -69,9 +69,11 @@ export function comeOut(m,k){
  const out=clamp(d-gap,1.5,1.5+max(0,d-gap-1.5)*want)*(1-late*.4)
  return {x:-dir*52.5+dir*x*out/d,z:gz+(b.z-gz)*out/d,speed:6.4}
 }
+// Seconds until he has read a shot and sets off for where it is going.
+export const reacts=(m,k)=>.24+(k.side?.3*ease(m):0)
 // How much of a full stretch he manages in the time since the shot. From close
-// by the ball is past him before the arms are out.
-export const stretch=t=>t.kind==='shot'?clamp(.5+1.7*(t.age-.06),.5,1):1
+// by the ball is past him before the arms are out, from far he has time to dive.
+export const stretch=t=>t.kind==='shot'?clamp(.55+2.3*(t.age-.06),.55,1)+clamp((t.age-.35)*1.1,0,.28):1
 // The ball at the feet of an attacker: he has to get down to it.
 export const smother=(m,k,o)=>far(k,m.b.x,m.b.z)<(hypot(o.vx,o.vz)>5?.8:1)&&far(k,o.x,o.z)<1.69
 // How far in front of the ball he stands on its way to goal, 0 to 1.
