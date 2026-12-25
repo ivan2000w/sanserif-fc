@@ -16,7 +16,7 @@ Dans **Réglages → Difficulté**, choisis **Découverte** pour apprendre (c’
 
 ## Appels de balle
 
-Les coéquipiers contrôlés par le jeu proposent une solution courte, cherchent un angle de passe de l’autre côté du porteur ou partent en profondeur. Regarde qui lève le bras. Le radar entoure les joueurs disponibles en vert.
+Les coéquipiers contrôlés par le jeu proposent une solution courte, cherchent un angle de passe de l’autre côté du porteur ou partent en profondeur. Regarde qui lève le bras. La mini-carte entoure les joueurs disponibles en vert et relie le porteur au joueur qui recevra la passe. Sa taille se règle dans les Réglages.
 
 | Action | Clavier | PlayStation | Xbox |
 | --- | --- | --- | --- |
