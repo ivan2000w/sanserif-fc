@@ -39,8 +39,11 @@ export function facing(p,dx,dz,speed){
 }
 // The body comes round like something with weight: it takes a moment to start
 // turning, and stops turning without a jerk.
-const quick=30,fastest=11
-export function comeRound(p,to,dt){
+const sharp=30
+// 2: only looking round at the play. 1: away from the ball. 0: at once.
+export const unrushed=(m,p,looks,vel)=>!p.slot||p===m.owner||m.steered(p)||m.travel?.target===p?0:looks?2:vel<6&&far(p,m.b)>6?1:0
+export function comeRound(p,to,dt,calm=0){
+ const quick=calm>1?8:calm?14:sharp,fastest=calm>1?4:calm?6:11
  // Whoever was placed or turned by something else starts afresh.
  if(p.faced!==p.ang)p.veer=0
  const x=Math.atan2(Math.sin(p.ang-to),Math.cos(p.ang-to)),j=p.veer+x*quick,e=Math.exp(-quick*dt)
@@ -53,7 +56,9 @@ export function comeRound(p,to,dt){
 // goes face first, and only the head looks round.
 export function watching(m,p,vel){
  const {x,z}=m.b
- p.open=vel<(p.open?4.7:3.5)&&!p.act&&!p.skill
+ // Having made up his mind he keeps to it for a moment.
+ const open=vel<(p.open?5:2.8)&&!p.act&&!p.skill,t=m.elapsed
+ if(open!==!!p.open&&(vel>5.6||p.act||p.skill||!(Math.abs(t-p.turned)<1.2))){p.open=open;p.turned=t}
  return p.open?Math.atan2(x-p.x,z-p.z):null
 }
 // Where the play is, for a team that holds its shape: a quick pass out and back
