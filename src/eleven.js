@@ -71,9 +71,15 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   if(rubbing){duel=beside(owner,rubbing);duelBack=beside(rubbing,owner)}
  }
  // Who is about to meet a ball that belongs to nobody, and when.
- let meeting=null,meetIn=0
- function expect(team,ball,owner){
+ let meeting=null,meetIn=0,holder=null,having=0
+ function expect(team,ball,owner,dt){
   meeting=null
+  // A pass belongs to its receiver a little before it gets there.
+  if(owner!==holder){holder=owner;having=0}else having+=dt
+  if(owner?.slot&&!owner.act&&drift&&having<.35){
+   const x=ball.x-owner.x,z=ball.z-owner.z,d=Math.hypot(x,z)||1,closing=-(x*(drift.x-owner.vx)+z*(drift.z-owner.vz))/d,t=Math.max(0,d-.62)/closing
+   if(closing>2.5&&d>.66&&t<.34){meeting=owner;meetIn=t}
+  }
   const speed=Math.hypot(ball.vx||0,ball.vz||0)
   if(owner||speed<4)return
   meetIn=.34
@@ -201,8 +207,8 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   clock+=Math.min(dt,.1)
   const shift=boot.update(team,vs,ball,dt,owner)
   contact(team,owner)
-  expect(team,ball,shootout?ball:owner)
   follow(ball,dt)
+  expect(team,ball,shootout?ball:owner,dt)
   if(scored&&!group)scored={...scored,spots:around(team,scored)}
   if(shift)ball={...ball,x:ball.x+shift.x,y:ball.y+shift.y,z:ball.z+shift.z}
   team.forEach((p,i)=>{
