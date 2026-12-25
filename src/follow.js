@@ -25,7 +25,7 @@ export function follower(){
   open(b,owner,active,dt,cut){
    const from=owner||b,go=cut?'jump':'to'
    const lx=ax[go](clamp(from.vx||0,-20,20)*.3,dt),lz=az[go](clamp(from.vz||0,-20,20)*.26,dt)
-   return [clamp(b.x*.92+active.x*.08+lx,-48,48),clamp(b.z*.94+active.z*.06+lz,-31,31)]
+   return [clamp(b.x*.92+active.x*.08+lx,-48,48),clamp(b.z*.94+active.z*.06+lz,-30.5,30.5)]
   },
   move(goal,dt,cut){return cut?[x.jump(goal[0]),z.jump(goal[1])]:[x.to(goal[0],dt),z.to(goal[1],dt)]}
  }
