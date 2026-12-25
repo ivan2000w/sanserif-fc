@@ -16,12 +16,6 @@ export function slips(m,p,reach){
  const stretch=clamp((hypot(p.x-b.x,p.z-b.z)/max(.1,reach)-.35)/.65,0,1)
  return clamp((pace-11)/14,0,.8)*(.35+.65*stretch)
 }
-// Grass takes something from the ball each time it comes down.
-export function bounce(b){
- const hit=abs(b.vy),k=1-.24*clamp((hit-1.5)/7,0,1)
- b.y=.205;b.vy=hit*.46;b.vx*=k;b.vz*=k
- if(b.vy<.65)b.vy=0
-}
 // A pass that has run past its receiver belongs to nobody: from then on both
 // teams go for it.
 export function astray(m){

@@ -1,3 +1,4 @@
+import {turning} from './turning.js'
 import {pacer,report} from './pace.js'
 import {follower} from './follow.js'
 import {goalGroup,smooth} from './group.js'
@@ -71,7 +72,7 @@ export function view(root,people,roster){
  const spot=new T.MeshStandardMaterial({color:0x09142e,roughness:.7})
  let pt=new T.Vector3(),geo=new T.IcosahedronGeometry(1,0),seen=new Set()
  for(let j=0;j<geo.attributes.position.count;j++){pt.fromBufferAttribute(geo.attributes.position,j);let s=pt.toArray().join();if(!seen.has(s)){seen.add(s);let n=make(new T.CircleGeometry(.057,5),spot,0,0,0,orb);n.position.copy(pt).multiplyScalar(.151);n.lookAt(pt.clone().multiplyScalar(2))}}
- orb.castShadow=true;let shadow=flat(.75,.54,.019,dark)
+ const turn=turning(orb);orb.castShadow=true;let shadow=flat(.75,.54,.019,dark)
  const stitch=new T.MeshStandardMaterial({color:0x475772,roughness:.6})
  for(const p of orb.children){
   let rim=new T.Mesh(new T.RingGeometry(.059,.063,5),stitch)
@@ -114,7 +115,7 @@ export function view(root,people,roster){
  netActive=!!pulse
  const radius=(zoom===2||pk) ? .115 : .143
  orb.scale.setScalar(radius/.15)
- orb.position.set(b.x+(goal&&!m.closing?Math.sign(b.x)*1.73*contact:0),Math.max(radius,b.y-(m.throwIn?0:.205-radius)-(goal?pulse*pulse*4:0)),b.z);orb.rotation.x+=dt*(m.owner?.vz||b.vz)*6.5;orb.rotation.z-=dt*(m.owner?.vx||b.vx)*6.5
+ orb.position.set(b.x+(goal&&!m.closing?Math.sign(b.x)*1.73*contact:0),Math.max(radius,b.y-(m.throwIn?0:.205-radius)-(goal?pulse*pulse*4:0)),b.z)
  shadow.position.set(orb.position.x,.019,b.z);shadow.scale.setScalar(.71+Math.min(1,b.y)*.16)
  let land=m.travel?.land;target.visible=!!land&&!m.owner&&!m.delay&&b.vy> -11
  if(land){target.position.set(land.x,.025,land.z);target.scale.setScalar(1+b.y*.28)}
@@ -173,6 +174,7 @@ export function view(root,people,roster){
  const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last}:null,goal||m.shot?null:deadBall(m),style)
  if(held?.shift){const {x,y,z}=held.shift;orb.position.x+=x;orb.position.y=Math.max(radius,orb.position.y+y);orb.position.z+=z;shadow.position.x+=x;shadow.position.z+=z}
  else if(held){orb.position.set(held.x,held.y,held.z);shadow.position.set(held.x,.019,held.z)}
+ turn(b,radius,dt)
  // An upright video stays closer to the scorer.
  lines(m.shot)
  cam.zoom=fixed&&hero&&!view?1.35:1

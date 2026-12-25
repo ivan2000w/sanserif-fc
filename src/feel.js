@@ -1,5 +1,6 @@
 // How the game reads what the player meant: a light push walks, a button
 // pressed a moment early still counts, and Change picks a useful defender.
+import {later} from './flight.js'
 import {landing} from './aerial.js'
 const {hypot,min,max}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
@@ -114,8 +115,7 @@ export function meet(m,p,speed=8){
  if(v<1)return b
  let best=Infinity,at=b
  for(let t=.05;t<1.6;t+=.05){
-  // The same drag as the ball on the ground.
-  const k=(1-Math.exp(-.5*t))/.5,x=b.x+b.vx*k,z=b.z+b.vz*k
+  const {x,z}=later(b,t)
   if(Math.abs(x)>51.6||Math.abs(z)>33.2)break
   const late=hypot(p.x-x,p.z-z)-1-speed*max(0,t-.08)
   if(late<=0)return {x,z}
@@ -189,12 +189,6 @@ export function firstTouch(m,p,speed,height){
  const hard=clamp((speed-19)/14,0,1)+(height>.7?.35:0)
  p.heavy=p.slot&&m.travel?.kind!=='throw'?hard*(.35+Math.random()*.65):0
 }
-// How far the ball runs in front of the feet, beyond a normal touch.
-export function push(p,v){
- const run=clamp((v-7.4)/1.85,0,1),swing=.5+.5*Math.sin(p.phase*2-.58)
- return run*.42*swing+(p.heavy||0)*.75
-}
-
 // After a duel the nearest player who is on his feet goes for the ball, in
 // both teams.
 export function chaser(m,side){

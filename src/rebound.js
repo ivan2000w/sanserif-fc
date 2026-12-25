@@ -77,7 +77,7 @@ export function finish(m,p,height){
  const foe=Math.min(...m.teams[1-p.side].map(f=>Math.hypot(f.x-p.x,f.z-p.z)))
  m.fire('shot',null,v.move,false,q)
  // Start from the height of the contact and still arrive under the bar.
- const b=m.b,flight=Math.max(.1,(52.5-Math.abs(b.x))/Math.max(1,Math.abs(b.vx)))
+ const b=m.b,flight=Math.max(.1,m.travel.flight||0)
  b.vy-=(height-b.y)/flight;b.y=height
  if(header&&!doing(p,HEADER)){begin(p,HEADER);p.act.t=.3}
  // A header, or any finish with a marker close by, is much harder to place.

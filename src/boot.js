@@ -12,7 +12,8 @@ const near=(a,b)=>atan2(sin(b-a),cos(b-a))
 // Seconds from the start of the swing to the ball.
 export const reach=[]
 reach[SHOT]=.115;reach[PASS]=.11;reach[ROLL]=.1
-const catching=.24
+// Spread over the flight, or the ball would shoot away and then seem to brake.
+const catching=.5
 
 export function striker(){
  // One strike per player: a one-two has two in the air. The ball belongs to
@@ -25,7 +26,7 @@ export function striker(){
   // With the leg that is ready, or the inside of the far foot.
   const side=v.cocked||(a.k===PASS&&abs(turn)>.45&&abs(turn)<2.4?-sign(turn):a.s)
   return {k:a.k,side,first:a.t,t:a.t,wait,behind,at:reach[a.k]+wait,x:last.x-p.x,y:last.y,z:last.z-p.z,way:p.ang,
-   to:max(clamp(speed/3),clamp((abs(turn)-1.2)/.8),last.y>.45?.7:0),off:near(p.ang,from),spin:9+6*clamp(abs(turn)-1.1)+(a.k===SHOT?5:0),ang:p.ang,gone:false,on:true}
+   to:max(clamp(speed/3),clamp((hypot(last.x-p.x,last.z-p.z)-.6)/.15),clamp((abs(turn)-1.2)/.8),last.y>.45?.7:0),off:near(p.ang,from),spin:9+6*clamp(abs(turn)-1.1)+(a.k===SHOT?5:0),ang:p.ang,gone:false,on:true}
  }
  return {
   // Before anyone is drawn. `views` remember the drawn angle (`shown`), the
@@ -82,7 +83,7 @@ export function striker(){
   if(!hit.gone){hit.gone=true;hit.lag=shift||{x:0,y:0,z:0};hit.span=catching+hit.wait*.6;hit.left=1}
   // Somebody else has it already: arrive there now.
   hit.left=max(0,hit.left-(owner||!hit.on?dt/.07:hit.step/hit.span))
-  const k=hit.left**1.4
+  const k=hit.left
   shift=hit.left?{x:hit.lag.x*k,y:hit.lag.y*k,z:hit.lag.z*k}:null
   if(!shift)live=null
  }

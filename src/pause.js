@@ -1,5 +1,6 @@
 // The seconds between the whistle and the restart. Nobody freezes: players
 // slow down to a walk, the ball rolls on, and a missed chance hurts.
+import {fly} from './flight.js'
 import {cadence} from './motion.js'
 import {begin,doing,REGRET,SLIDE,TRIP,DIVE} from './acts.js'
 const {hypot,exp,min,max,abs,sign,sin,cos,atan2}=Math
@@ -39,10 +40,7 @@ export function linger(m,dt){
  }
 }
 function roll(b,dt){
- b.vy-=9.81*dt
- b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt
- if(b.y<.205){b.y=.205;b.vy=abs(b.vy)*.34;if(b.vy<.65)b.vy=0}
- const drag=exp(-dt*(b.y>.21?.08:.7));b.vx*=drag;b.vz*=drag
+ fly(b,dt)
  if(abs(b.x)>end&&b.y<1){b.x=sign(b.x)*end;b.vx*=-.35}
  if(abs(b.z)>side&&b.y<1){b.z=sign(b.z)*side;b.vz*=-.35}
 }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
 import {chance,options,decide} from '../src/decide.js'
-import {bounce,deflect,slips} from '../src/deflect.js'
+import {deflect,slips} from '../src/deflect.js'
+import {bounce} from '../src/flight.js'
 const squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url))),dt=1/90,{hypot,abs}=Math
 let seed=5;Math.random=()=>(seed=seed*16807%2147483647)/2147483647
 const make=(opts={})=>{const m=new Match(squad,{seconds:600,skill:1,fouls:0,...opts},()=>{});m.wait=false;m.elapsed=5
@@ -53,8 +54,8 @@ const own=(m,p,x,z)=>{Object.assign(p,{x,z,ang:m.dir(p.side)*Math.PI/2});m.claim
  m.opts.loose=0;m.travel.p=m.teams[1][9];assert.equal(slips(m,q,.88),0)}
 
 // A lob loses pace when it lands, a rolling ball does not hop
-{const b={y:.1,vx:10,vz:0,vy:-8};bounce(b);assert(b.vx<8.5&&b.vx>6&&b.vy>3&&b.vy<4.5)
- const r={y:.2,vx:10,vz:0,vy:-.1};bounce(r);assert.equal(r.vx,10);assert.equal(r.vy,0)}
+{const b={y:.1,vx:10,vz:0,vy:-8};bounce(b);assert(b.vx<8.5&&b.vx>5.5&&b.vy>4&&b.vy<5.2)
+ const r={y:.2,vx:10,vz:0,vy:-.1};bounce(r);assert(r.vx>9.9);assert.equal(r.vy,0)}
 
 // Whole matches between computers: the ball is carried, blocked and won, and nothing gets stuck
 {let carry=[],blocks=0,still=0
