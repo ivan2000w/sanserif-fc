@@ -4,7 +4,7 @@ import {comeOut,reacts,stretch,smother,between} from './keeper.js'
 import {decide} from './decide.js'
 import {deflect,astray} from './deflect.js'
 import {judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
-import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
+import {ballRadius,crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
 import {pointed,sendRun} from './orders.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
 import {resetPress,helped,mild,organise,defend,challenge} from './defence.js'
@@ -514,7 +514,8 @@ export class Match{
  const high=duel(this)
  if(high===true)return
  if(high?.slot===0){this.mark(high,'saves');this.claim(high);this.follow();this.fx('save','Le gardien sort et capte !');return}
- if(high!=='wait'&&Math.abs(b.x)<=52.5&&Math.abs(b.z)<=34){
+ // On the line it is still in play, and still there for the taking.
+ if(high!=='wait'&&Math.abs(b.x)<=52.5+ballRadius&&Math.abs(b.z)<=34+ballRadius){
  let best,d=1e8,wide=1
  for(let p of this.p){
  if(p===t.p&&(t.kind==='throw'||t.fresh||t.age<.45)||p.block>0)continue
