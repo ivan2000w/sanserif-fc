@@ -2,6 +2,7 @@
 // and compares three ideas on one scale, roughly the chance that each leads to
 // a goal minus what a lost ball would cost: shoot, pass to somebody, or carry
 // the ball into the space he sees.
+import {mild} from './defence.js'
 import {trait} from './character.js'
 import {ease} from './feel.js'
 import {spotted} from './offside.js'
@@ -129,7 +130,7 @@ export function decide(m,p,dt){
  const to=plan.to
  if(to){
   const open=to.keep>.8&&abs(to.way)<.7
-  m.walk(p,p.x+(to.x-p.x),p.z+(to.z-p.z),(open?8.1:7.3)+(m.counterTime>0?.5:0)+(skill-1)*3.3-.5*slow,dt)
+  m.walk(p,p.x+(to.x-p.x),p.z+(to.z-p.z),(open?8.1:7.3)-(p.side?.5*mild(m):0)+(m.counterTime>0?.5:0)+(skill-1)*3.3-.5*slow,dt)
  }else m.walk(p,p.x+m.dir(p.side)*4,p.z*.95,5.5,dt)
  return true
 }
