@@ -52,7 +52,7 @@ export function strike(b,x,side,aim,q,style,over=0){
  let spread=max(.45,(far-13)*.2)*(1+.7*max(0,q-.6))
  // Going for a corner is a risk. A finesse shot is the accurate way to do it.
  if(lean>.15)spread=max(spread,.9+.095*far)+.9*max(0,q-.6)
- if(finesse)spread=max(.7,.125*far)+1.4*max(0,q-.65)
+ if(finesse)spread=max(1.1,.15*far)+1.4*max(0,q-.65)
  if(low)spread*=1.2
  if(chip)spread=max(.5,(far-10)*.2)+(over?2.6:0)
  z+=(random()-.5)*spread

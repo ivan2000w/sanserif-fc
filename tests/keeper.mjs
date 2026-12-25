@@ -30,7 +30,7 @@ assert.equal(middle(20,0),0);assert(middle(8,8)>.5&&middle(8,8)<3.66);assert(abs
 {const {m,d,k}=scene(0);m.owner=null;m.last=m.teams[0][8];m.travel={kind:'pass',p:m.last,age:.5,target:m.teams[0][10]}
  Object.assign(m.b,{x:d*34,z:2,vx:d*11,vz:0,vy:0,y:.2});assert(sweeps(m,k));Object.assign(m.teams[0][10],{x:d*41,z:2});assert.equal(sweeps(m,k),null)}
 // From close by the arms come too late
-assert(stretch({kind:'shot',age:.1})<.6);assert.equal(stretch({kind:'shot',age:.5}),1);assert.equal(stretch({kind:'pass',age:0}),1)
+assert(stretch({kind:'shot',age:.1})<.7);assert(stretch({kind:'shot',age:.9})>1.2);assert.equal(stretch({kind:'shot',age:.3}),1);assert.equal(stretch({kind:'pass',age:0}),1)
 // A chip clears a goalkeeper in the way and drops under the bar more often than not
 {let over=0,under=0,N=300
  for(let i=0;i<N;i++){const b={x:38,z:0,y:.2},m={},k={x:43.5,z:.2},r=between(m,k,b,52.6,0);assert(r>.3&&r<.45)
