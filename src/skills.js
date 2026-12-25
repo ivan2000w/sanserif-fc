@@ -43,7 +43,7 @@ function select(m,p,[x,z],close){
  return hypot(p.vx,p.vz)>5?[ELASTICO,side,p.ang+side*.85]:[ROLL,side,p.ang]
 }
 function begin(m,p,kind,side,to){
- if(!p||p!==m.owner||!p.slot||p.skill||m.wait||m.corner||m.throwIn||p.kick>.3||m.elapsed<(p.skillAt||0))return false
+ if(!p||p!==m.owner||p.grip||m.dead||p.skill||m.wait||m.corner||m.throwIn||p.kick>.3||m.elapsed<(p.skillAt||0))return false
  // The same trick over and over stops working.
  p.tricks=m.elapsed-(p.trickAt??-9)<3.5?(p.tricks||0)+1:0
  p.trickAt=m.elapsed;p.windup=0

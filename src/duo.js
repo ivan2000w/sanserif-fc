@@ -8,11 +8,11 @@ import {level} from './power.js'
 const actions={pass:'Space',shot:'KeyX',through:'KeyC',lob:'KeyV',skill:'Skill'}
 const wasd={KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right'},arrows={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}
 export const keymaps={
- whole:{...wasd,...arrows,Space:'pass',KeyX:'shot',KeyC:'through',KeyV:'lob',KeyG:'skill',ShiftLeft:'sprint',ShiftRight:'sprint'},
- left:{...wasd,KeyF:'pass',KeyG:'shot',KeyT:'through',KeyR:'lob',KeyV:'skill',ShiftLeft:'sprint'},
- right:{...arrows,KeyK:'pass',KeyL:'shot',KeyI:'through',KeyO:'lob',KeyJ:'skill',ShiftRight:'sprint'}
+ whole:{...wasd,...arrows,Space:'pass',KeyX:'shot',KeyC:'through',KeyV:'lob',KeyG:'skill',KeyE:'out',ShiftLeft:'sprint',ShiftRight:'sprint'},
+ left:{...wasd,KeyF:'pass',KeyG:'shot',KeyT:'through',KeyR:'lob',KeyV:'skill',KeyE:'out',ShiftLeft:'sprint'},
+ right:{...arrows,KeyK:'pass',KeyL:'shot',KeyI:'through',KeyO:'lob',KeyJ:'skill',KeyU:'out',ShiftRight:'sprint'}
 }
-const buttons={0:'pass',1:'shot',2:'lob',3:'through',6:'skill',7:'sprint',11:'skill',12:'up',13:'down',14:'left',15:'right'}
+const buttons={0:'pass',1:'shot',2:'lob',3:'through',4:'out',6:'skill',7:'sprint',11:'skill',12:'up',13:'down',14:'left',15:'right'}
 const TAP=230
 
 // Who plays with what: controllers first go to the second player.
@@ -44,7 +44,8 @@ class Seat{
   if(!key||!this.ready(m))return
   const p=m.humans[this.index].p,mine=m.owner===p
   if(m.throwIn){if(mine&&!m.throwIn.target&&key!=='Skill')this.charge={key,action,player:p,at:now};return}
-  if(key==='Skill'){this.ball=mine&&p.slot?now:null;return}
+  if(key==='Skill'&&mine&&p.grip){this.ball=null;this.send(m,'Skill');return}
+  if(key==='Skill'){this.ball=mine&&(p.slot||!m.wait)?now:null;return}
   if(mine){
    if(this.charge?.key==='KeyX'&&key==='Space'){this.drop();this.send(m,'Feint');return}
    if(!this.charge)this.charge={key,action,player:p,at:now}
@@ -66,7 +67,7 @@ class Seat{
   const close=this.ball!==null&&this.held.has('skill');this.ball=null
   this.send(m,'Skill',.5,+close,turn(m,x,z))
  }
- owns(m){return this.ready(m)&&!m.throwIn&&m.owner===m.humans[this.index].p&&!!m.owner.slot}
+ owns(m){return this.ready(m)&&!m.throwIn&&m.owner===m.humans[this.index].p&&(!!m.owner.slot||!m.wait)}
  valid(m){return this.ready(m)&&m.owner===this.charge.player&&m.humans[this.index].p===this.charge.player}
  drop(){this.charge.player.windup=0;this.charge=null}
  send(m,key,power,mod=0,aim=[0,0]){if(commands.includes(key))m.control(this.index,key,this.aim(m),power,mod,aim)}
@@ -75,7 +76,7 @@ class Seat{
   const h=m.humans[this.index]
   if(this.charge){if(this.valid(m))this.charge.player.windup=this.power(now);else this.drop()}
   const shield=this.held.has('skill')&&(this.ball===null||now-this.ball>TAP)
-  Object.assign(h,this.ready(m)?{move:this.aim(m),run:this.edge||this.held.has('sprint'),press:shield?2:this.held.has('through')?1:0}:neutral())
+  Object.assign(h,this.ready(m)?{move:this.aim(m),run:this.edge||this.held.has('sprint'),press:shield?2:this.held.has('through')?1:0,out:this.held.has('out')}:neutral())
  }
 }
 function turn(m,x,z){

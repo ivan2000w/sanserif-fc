@@ -103,8 +103,8 @@ for(const online of [false,true])for(const key of ['Space','KeyC','KeyV']){
  assert(loose>100&&loose<200)
  const m=solo();m.opts.loose=0
  for(let i=0;i<50;i++)assert.equal(pokeLoose(m,m.teams[1][4],m.teams[0][8],true),false)
- // Goalkeepers never lose it this way.
- delete m.opts.loose
+ // Goalkeepers never lose it out of their hands.
+ delete m.opts.loose;m.teams[0][0].grip=true
  for(let i=0;i<50;i++)assert.equal(pokeLoose(m,m.teams[1][4],m.teams[0][0],true),false)
 }
 {
@@ -146,7 +146,7 @@ console.log('Verified that both teams chase a loose ball.')
   const side=i%2,m=solo();m.humans=[];m.own=()=>undefined;m.assign=()=>{}
   m.wait=false;const k=m.teams[side][0],r=m.teams[1-side][9],q=m.teams[1-side][10]
   Object.assign(m.b,{x:k.x,z:k.z});Object.assign(r,{x:k.x+m.dir(side)*1.2,z:k.z});Object.assign(q,{x:k.x+m.dir(side)*3,z:k.z+2})
-  m.claim(k);m.follow()
+  m.owner=null;m.last=r;m.travel={kind:'shot',p:r,age:1};m.claim(k);m.follow()
   let n=0;for(;n<500&&m.owner===k;n++)m.update(dt,[0,0],false,false)
   assert(n<500,'the goalkeeper lets go of the ball');assert(n>60)
   for(n=0;n<300&&!m.owner&&!m.delay;n++)m.update(dt,[0,0],false,false)
