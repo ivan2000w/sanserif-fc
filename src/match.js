@@ -1,6 +1,6 @@
 import {comeOut,stretch,smother,between} from './keeper.js'
 import {decide} from './decide.js'
-import {deflect,bounce,astray} from './deflect.js'
+import {deflect,astray} from './deflect.js'
 import {judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
 import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
@@ -8,12 +8,14 @@ import {resetPress,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
 import {gifts} from './gifts.js'
 import {strength,passSpeed} from './power.js'
-import {variant,strike,crossTarget} from './moves.js'
+import {variant,strike,launch,crossTarget} from './moves.js'
 import {startSkill,startFeint,endSkill,skillStep,skillBall,shieldStep,contain,protectedFrom} from './skills.js'
-import {cadence} from './motion.js'
+import {stepRate} from './motion.js'
 import {setCorner,holdCorner,cornerTarget} from './corner.js'
 import {rebound,parry,tip,firstTime,finish} from './rebound.js'
-import {takeOn,carried,age,sharp} from './touch.js'
+import {takeOn,age,sharp} from './touch.js'
+import {fly,aim,push as roll,spin,drop,still} from './flight.js'
+import {take,carry} from './dribble.js'
 import {shoulders,letGo} from './shoulder.js'
 import {breathe,spent,rest} from './wind.js'
 import {crowded,contest,duel,jumpFor,jumps,landing} from './aerial.js'
@@ -26,7 +28,7 @@ import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFre
 import {makeRoom,jostle} from './bodies.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,PUNCH,contact} from './acts.js'
-import {gait,meet,drive,facing,comeRound,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,stroll,pokeLoose,firstTouch,push,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
+import {gait,meet,drive,facing,comeRound,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,stroll,pokeLoose,firstTouch,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -89,9 +91,10 @@ export class Match{
  }
  // What the body does as the ball changes feet. Must run before `travel` goes.
  touched(p,q){
- // The ball travels to its new owner's foot. It never jumps there.
+ // The ball rolls on until its new owner reaches it. It never jumps there.
  const b=this.b,gap=D(p,b)
- this.settle=p.slot&&(this.travel||q&&q!==p)&&gap<3?{x:b.x,y:b.y,z:b.z}:null
+ this.settle=p.slot&&(this.travel||q&&q!==p)&&gap<3?take(b,p):null
+ this.roll=this.settle
  if(q&&q.side!==p.side){
   // Taken off the ball by a slide, some go over the leg.
   if(p.slide>0&&Math.random()<.5){begin(q,TRIP);q.down=true}else begin(q,STUMBLE)
@@ -99,21 +102,28 @@ export class Match{
  }
  // Which foot is nearer to the ball: 1 left, -1 right.
  sideOf(p){return (this.b.x-p.x)*Math.cos(p.ang)-(this.b.z-p.z)*Math.sin(p.ang)>0?1:-1}
- follow(){
- const p=this.owner
+ // With `dt` the ball rolls on from touch to touch. Without, it is put at the
+ // feet, unless its new owner has yet to reach it.
+ follow(dt=0){
+ const p=this.owner,b=this.b
+ if(this.roll&&(this.roll.p!==p||D(p,b)>3))this.roll=null
  if(p.skill){
   const at=skillBall(p)
-  Object.assign(this.b,{x:p.x+at.x,z:p.z+at.z,y:at.y,vx:0,vz:0,vy:0})
+  this.roll=null;still(b);Object.assign(b,{x:p.x+at.x,z:p.z+at.z,y:at.y})
   return
  }
- const rate=p.kick?0:Math.min(1,length(p.vx,p.vz)/7)
- const touch=Math.sin(p.phase+.87),lead=Math.max(.55+rate*(.12+.136*Math.sin(p.phase*2-.58))+(p.kick?0:push(p,length(p.vx,p.vz))),reaching(p)),run=carried(p)
- const lateral=.114*touch*rate
- Object.assign(this.b,{x:p.x+lead*Math.sin(p.ang)+lateral*Math.cos(p.ang)+(run&&run*p.out.x),z:p.z+lead*Math.cos(p.ang)-lateral*Math.sin(p.ang)+(run&&run*p.out.z),y:.193+rate*.034*touch*touch,vx:0,vz:0,vy:0})
- if(this.settle){
-  const k=this.time/.17,{x,y,z}=this.settle
-  if(k<1){const e=k*k*(3-2*k),b=this.b;b.x=x+(b.x-x)*e;b.y=y+(b.y-y)*e;b.z=z+(b.z-z)*e}else this.settle=null
+ const far=reaching(p)
+ if(p.slot&&!far&&(dt||this.roll?.coming)){
+  if(dt)carry(b,this.roll||(this.roll={p,vx:p.vx,vz:p.vz,vy:0,t:0,T:0}),p,dt)
+  still(b)
+  if(!this.roll.coming)this.settle=null
+  return
  }
+ // Held by a goalkeeper or by a leg on the ground, or placed.
+ const rate=p.kick?0:Math.min(1,length(p.vx,p.vz)/7),lead=Math.max(.55+rate*.12,far)
+ const x=p.x+lead*Math.sin(p.ang),z=p.z+lead*Math.cos(p.ang),k=dt&&p.slot?1-Math.exp(-16*dt):1
+ this.roll=null;this.settle=null;still(b)
+ b.x+=(x-b.x)*k;b.z+=(z-b.z)*k;b.y+=(.205-b.y)*k
  }
  passTarget(p,move,through=false){
  let best=-1e8,out,dir=this.dir(p.side),[ux,uz]=move,aim=!!(ux||uz)
@@ -164,42 +174,43 @@ export class Match{
  const p=this.owner;if(!p)return
  endSkill(p);p.slide=0
  begin(p,kind==='shot'||through===2?SHOT:p.grip?ROLL:PASS,undefined);p.grip=false
- let dir=this.dir(p.side),b=this.b,s=this.stats[p.side],x,z,speed,vy=0,shot=null
+ let dir=this.dir(p.side),b=this.b,s=this.stats[p.side],x,z,speed,shot=null
  const driven=style==='driven'
  if(kind==='pass'){
  s.tries++;let dt=Math.min(1,D(p,target)/19)
  x=range(target.x+target.vx*dt*.68+(through?dir*(2+6*q):0),-50,50);z=range(target.z+target.vz*dt*.65,-32,32)
- speed=passSpeed(range(length(x-b.x,z-b.z)*.55+12,14,31),q);if(through)vy=1.6+2.6*q
- if(driven){speed=Math.min(37,speed*1.27);vy=through?.5:0}
+ speed=passSpeed(range(length(x-b.x,z-b.z)*.55+12,14,31),q);if(driven)speed=Math.min(37,speed*1.27)
  }else{
  const penaltyKick=!!this.free?.penalty
  s.shots++;this.mark(p,'shots');x=dir*52.6
  // Turn first: the ball leaves from the foot, not from where it was rolling.
- p.ang=Math.atan2(x-p.x,-p.z);this.follow()
+ p.ang=Math.atan2(x-p.x,-p.z);this.roll=null;this.follow()
  shot=strike(b,x,p.z>0?-1:1,move[1],q,style,style==='chip'?between(this,this.teams[1-p.side][0],b,x,0):0)
  if(p.side&&!penaltyKick)shot.z+=(Math.random()-.5)*3.4*ease(this)
- ;({z,speed,vy}=shot)
+ ;({z,speed}=shot)
  const power=trait(this,p).shot
  // Faster, to the same spot.
- if(power>1){speed*=power;vy=(vy-4.905*shot.flight)*power+4.905*shot.flight/power;shot.speed=speed;shot.flight/=power;shot.curl*=power*power}
+ if(power>1){speed*=power;shot.speed=speed;shot.flight/=power;shot.curl*=power*power}
  }
  if(through===2){
  x=range(target.x+target.vx*.6+(style==='lofted'?dir*(4+6*q):0),-51,51);z=range(target.z+target.vz*.6,-33,33)
  }
  let [dx,dz]=unit(x-b.x,z-b.z)
- p.ang=Math.atan2(dx,dz);p.kick=1;p.windup=0;if(!shot)this.follow()
+ p.ang=Math.atan2(dx,dz);p.kick=1;p.windup=0;if(!shot){this.roll=null;this.follow()}
  if(through===2){
  let dist=Math.hypot(x-b.x,z-b.z),t=range(.7+dist*.026,.76,2.15)
  const reach=.73+.5*q
  t*=(.84+.30*q)*(driven?.7:1)
- speed=dist*reach*.08/(1-Math.exp(-.08*t));vy=4.905*t
  // A cross or a corner is meant for a head, not for the grass at his feet.
- let more=1
- if(!driven&&p.slot&&dir*target.x>33&&Math.abs(p.z)>11){vy+=(1.95-b.y)/t;more=(vy+Math.sqrt(vy*vy+19.62*b.y))/9.81/t}
- x=b.x+dx*dist*reach*more;z=b.z+dz*dist*reach*more
- }
- b.vx=dx*speed;b.vz=dz*speed;b.vy=vy
- if(shot)b.vz-=shot.curl*shot.flight/2
+ const cross=!driven&&p.slot&&dir*target.x>33&&Math.abs(p.z)>11
+ // Struck underneath it holds in the air; a cross also bends away from goal.
+ spin(b,dx,dz,driven?6:cross?-5:12,cross?Math.sign(p.z)*dir*22:0)
+ x=b.x+dx*dist*reach;z=b.z+dz*dist*reach
+ aim(b,{x,z,y:cross?1.95:.205},t)
+ if(cross)({x,z}=drop(b,.3)||{x,z})
+ }else if(shot)launch(b,x,shot)
+ // As quick to its target as the speed on the pass promises.
+ else{const dist=length(x-b.x,z-b.z);roll(b,{x,z},1.2*Math.log(1/(1-Math.min(.9,.5*dist/speed)))/.5)}
  // Keep the requesting runner moving beyond the line after a through ball.
  const lead=through===true&&target?.call===2?{x,z}:null
  clearCalls(this)
@@ -306,7 +317,7 @@ export class Match{
   const look=p===this.owner||!p.slot||this.steered(p)?null:watching(this,p,vel)
   comeRound(p,look??(vel>.6?facing(p,dx,dz,speed):Math.atan2(this.b.x-p.x,this.b.z-p.z)),dt)
  }
- breathe(p,dt);age(p,dt);p.phase+=dt*cadence(vel);if(p.heavy)p.heavy=p.heavy<.02?0:p.heavy*Math.exp(-dt*4.2);p.kick=Math.max(0,p.kick-dt*2.85);p.block=Math.max(0,p.block-dt)
+ breathe(p,dt);age(p,dt);p.phase+=dt*stepRate(p,vel,p===this.owner);if(p.heavy)p.heavy=p.heavy<.02?0:p.heavy*Math.exp(-dt*4.2);p.kick=Math.max(0,p.kick-dt*2.85);p.block=Math.max(0,p.block-dt)
  }
  steered(p){return this.humans?!!this.own(p):p===this.active}
  walk(p,x,z,speed,dt){x=hold(this,p,x);this.move(p,x-p.x,z-p.z,Math.min(speed*pace(this,p),arrive(length(p.x-x,p.z-z))),dt)}
@@ -428,7 +439,7 @@ export class Match{
  ball(dt){
  let b=this.b,o=this.owner,t=this.travel
  const x0=b.x,z0=b.z
- if(o){this.follow()
+ if(o){this.follow(dt)
  if(this.outOfPlay(x0,z0))return
  if(this.guard<=0&&o.slot){
  let close=this.teams[1-o.side].find(p=>p.block<=0&&challenge(this,p))
@@ -437,17 +448,13 @@ export class Match{
  return
  }else{
  t.age+=dt
- if(t.curl&&t.age<t.flight)b.vz+=t.curl*dt
- b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;b.vy-=9.81*dt
- if(b.y<.205)bounce(b)
+ fly(b,dt)
  if(rebound(this,x0,z0))return
  astray(this)
  if(tip(this)){this.outOfPlay(x0,z0);return}
  const high=duel(this)
  if(high===true)return
  if(high?.slot===0){this.mark(high,'saves');this.claim(high);this.follow();this.fx('save','Le gardien sort et capte !');return}
- let drag=Math.exp(-dt*(b.y>.21?.08:.5))
- b.vx*=drag;b.vz*=drag
  if(high!=='wait'&&Math.abs(b.x)<=52.5&&Math.abs(b.z)<=34){
  let best,d=1e8,wide=1
  for(let p of this.p){

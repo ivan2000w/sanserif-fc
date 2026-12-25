@@ -61,7 +61,7 @@ const stat=l=>{const a=l.map(q=>q[0]).sort((x,y)=>x-y);return {n:a.length,median
  const b=striker(),p={x:0,z:0,ang:0,vx:0,vz:5,slot:9},v=[{}],ball={x:0,y:.2,z:.55}
  b.update([p],v,ball,dt,p);v[0].shown=0
  let far=.5
- ;[.05,.066,.06,.077,.094,.09,.107,.124,.14,.157,.15,.174,.19,.207,.224,.24,.257,.274,.29,.307,.324,.34,.357,.374,.39].forEach((t,i)=>{
+ ;[.05,.066,.06,.077,.094,.09,.107,.124,.14,.157,.15,.174,.19,.207,.224,.24,.257,.274,.29,.307,.324,.34,.357,.374,.39,...Array.from({length:20},(_,i)=>.407+i/60)].forEach((t,i)=>{
   p.act={k:0,t,s:1,h:0};ball.z=.55+25*(i+1)*dt;p.z+=5*dt
   const s=b.update([p],v,ball,dt,null),z=ball.z+(s?.z||0)
   assert(z>=far-1e-6&&z<=ball.z+1e-6,'the drawn ball neither returns nor overtakes: '+far+' '+z);far=z

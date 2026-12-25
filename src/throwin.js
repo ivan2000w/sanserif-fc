@@ -1,3 +1,4 @@
+import {spin,aim} from './flight.js'
 import {looks} from './looks.js'
 import {clearCalls} from './support.js'
 import {strength} from './power.js'
@@ -93,8 +94,8 @@ function release(m,r){
  const reach=Math.min(d, (r.long?17:9)+9*power)
  const land={x:b.x+dx*reach/d,z:b.z+dz*reach/d}
  const time=(.53+.057*reach)*(1.1-.23*power)
- const speed=reach*.08/(1-Math.exp(-.08*time))
- Object.assign(b,{vx:dx*speed/d,vz:dz*speed/d,vy:4.905*time+(.91-b.y)/time})
+ spin(b,dx,dz,8)
+ aim(b,{...land,y:.9},time)
  clearCalls(m)
  m.throwIn=null;m.wait=false;m.restartName='';m.last=p;m.owner=null;m.time=0;m.guard=0
  m.travel={kind:'throw',age:0,p,target,land}

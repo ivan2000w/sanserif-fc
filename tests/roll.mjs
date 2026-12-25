@@ -1,0 +1,34 @@
+// The ball moves like a real football: over grass, through the air and at the feet.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Match} from '../src/match.js'
+import {fly,aim,push,spin,drop,later} from '../src/flight.js'
+const {hypot,abs,round,max}=Math,dt=1/90
+const ball=o=>({x:0,y:.205,z:0,vx:0,vy:0,vz:0,sx:0,sy:0,sz:0,...o})
+const go=(b,t)=>{const n=round(t*90);for(let i=0;i<n;i++)fly(b,t/n);return b}
+// A fall from 2 m comes back 0.6 to 1 m, and a ball from the test ramp rolls
+// 4 to 10 m: the marks for an excellent pitch.
+{const b=ball({y:2.205});let top=0,up=false;for(let i=0;i<120;i++){const v=b.vy;fly(b,dt);if(v<0&&b.vy>0&&up)break;up||=b.vy>0;if(up)top=max(top,b.y-.205)}assert(top>.6&&top<1,'rebound '+top)
+ const r=ball({vx:3.43,sz:-3.43/.11});for(let i=0;i<900;i++)fly(r,dt);assert(r.x>4&&r.x<10,'ramp '+r.x);assert(r.vx<.01,'it comes to rest')}
+// Struck to a place, it gets there in the time asked for, with any spin
+for(const [to,t,back,side] of [[{x:20,y:1.5,z:3},.7,6,0],[{x:25,y:1.8,z:-3},1,0,60],[{x:40,y:.205,z:5},1.8,12,0],[{x:18,y:2,z:-9},1.2,-5,22]]){
+ const b=ball();spin(b,to.x,to.z,back,side);aim(b,to,t);const v=hypot(b.vx,b.vy,b.vz),q=later({...b},t/2);go(b,t)
+ assert(hypot(b.x-to.x,b.z-to.z)<.35&&abs(b.y-to.y)<.25,JSON.stringify([to,b]));assert(hypot(b.vx,b.vy,b.vz)<v,'air slows it down')
+ if(side===60)assert(abs(q.z-to.z*q.x/to.x)>.5,'it bends')}
+for(const [d,t] of [[8,.6],[20,1.3]]){const b=ball();push(b,{x:d,z:0},t);const v=b.vx;go(b,t);assert(abs(b.x-d)<.3);assert(b.vx<v&&abs(b.vx+.11*b.sz)<1.5,'it has begun to roll')}
+assert.equal(drop(ball({vx:9,vy:3}),2),null)
+// Running with the ball: few touches, and a straight line between them
+const squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url)))
+for(const [name,plan,most,often] of [['jog',[[3,[1,0],0]],.95,3],['sprint',[[4,[1,0],1]],1.2,2.5],['turn',[[1.5,[1,0],0],[1.5,[0,1],0]],1.25,4],['back',[[2,[1,0],1],[2,[-1,0],1]],1.6,4],['bend',[[5,t=>[Math.cos(t*1.3),Math.sin(t*1.3)],0]],1.2,6]]){
+ const m=new Match(squad,{seconds:900,skill:1,fouls:0,offside:0},()=>{}),p=m.teams[0][9];m.bot=()=>{};for(const q of m.p){q.x=-45;q.z=q.side?-30:30}
+ Object.assign(p,{x:0,z:0,ang:Math.PI/2});m.wait=false;m.claim(p);m.follow();let was,wv,time=0,touches=0,bent=0,gap=0,taps=new Set()
+ for(const [s,to,run] of plan)for(let i=0;i<s/dt;i++){time+=dt;m.active=p;m.manual=99;m.elapsed=9;m.update(dt,typeof to==='function'?to(i*dt):to,!!run,false);assert.equal(m.owner,p)
+  if(time<.6){was=null;continue}
+  taps.add(p.tap.half);gap=max(gap,hypot(m.b.x-p.x,m.b.z-p.z))
+  const b=[m.b.x,m.b.z],v=was&&[(b[0]-was[0])/dt,(b[1]-was[1])/dt]
+  if(v&&wv){const a=hypot(v[0]-wv[0],v[1]-wv[1])/dt;if(a>40)touches++;else if(abs(v[0]*wv[1]-v[1]*wv[0])>.01*hypot(...v)*hypot(...wv)&&hypot(...v)>1)bent++}
+  wv=v;was=b}
+ console.log(name,'touches a second',(touches/(time-.6)).toFixed(1),'furthest',gap.toFixed(2),'m')
+ assert(gap<most,name+' keeps it close: '+gap);assert(touches/(time-.6)<often&&touches>2,name+' touches: '+touches);assert(taps.size>2);assert(bent<time*90*.06,name+': it does not turn on its own '+bent)
+}
+console.log('roll ok')

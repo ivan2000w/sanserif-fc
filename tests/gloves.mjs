@@ -1,5 +1,6 @@
 // A goalkeeper's hands: on the ball when it is caught, fists through it when
 // it is punched, one knee down behind a low one, and no arm that snaps.
+import {aim,still} from '../src/flight.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {pathToFileURL} from 'node:url'
@@ -22,8 +23,7 @@ function save({from,to,time,shot=true,mate=null,luck=.5}){
  for(const p of m.p){p.x=-45+p.slot*2;p.z=p.side?-30:-26;p.vx=p.vz=0}
  m.bot=(p,t)=>p===k?bot.call(m,p,t):m.move(p,0,0,0,t);m.active={x:0,z:0,vx:0,vz:0,slot:0}
  Object.assign(k,{x:50.5,z:0,ang:-PI/2});if(mate)Object.assign(m.teams[0][7],mate)
- const far=(1-exp(-.08*time))/.08
- Object.assign(m.b,{x:from[0],y:.25,z:from[1],vx:(to[0]-from[0])/far,vz:(to[1]-from[1])/far,vy:(to[2]-.25+4.905*time*time)/time})
+ Object.assign(m.b,{x:from[0],y:.25,z:from[1]});still(m.b);aim(m.b,{x:to[0],y:to[2],z:to[1]},time)
  m.owner=null;m.last=a;m.guard=0;m.travel={kind:shot?'shot':'pass',p:a,age:0,target:shot?null:m.teams[0][10],flight:time,land:{x:to[0],z:to[1]}}
  let i=0
  // The first ones decide whether he comes for it, see plan() in aerial.js.

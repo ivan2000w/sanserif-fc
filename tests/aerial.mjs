@@ -3,12 +3,13 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
 import {breathe,spent} from '../src/wind.js'
-import {drop,jumpFor,claims} from '../src/aerial.js'
+import {jumpFor,claims} from '../src/aerial.js'
+import {drop,fly} from '../src/flight.js'
 const squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url))),dt=1/90,{abs,hypot}=Math
 let seed=11;Math.random=()=>(seed=seed*16807%2147483647)/2147483647
 // Where the ball comes down matches where it really goes
 {const b={x:0,z:0,y:.2,vx:16,vz:3,vy:8},at=drop(b,2);let t=0
- for(;b.vy>0||b.y>2;t+=dt){b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;b.vy-=9.81*dt;const k=Math.exp(-dt*.08);b.vx*=k;b.vz*=k}
+ for(;b.vy>0||b.y>2;t+=dt)fly(b,dt)
  assert(abs(at.t-t)<.03&&hypot(at.x-b.x,at.z-b.z)<.4);assert.equal(drop({x:0,z:0,y:.2,vx:9,vz:0,vy:3},2),null)}
 // A cross from the wing by side 1 at a team-mate marked by the player under control.
 // `press` is the time before the ball arrives, null for not at all.

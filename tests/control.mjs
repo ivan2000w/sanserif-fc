@@ -27,7 +27,7 @@ function receive(stick,run=false,press=false,speed=15){
  assert(!receive([0,1]).p.out,'over after a moment')}
 
 // Running level with the player on the ball
-function duel({push=[0,0],hold=[0,0],strong=false,ahead=0,n=200}={}){
+function duel({push=[0,0],hold=[0,0],strong=false,ahead=0,n=500}={}){
  let won=0,ended=0,time=0
  for(let g=0;g<n;g++){
   const m=make({loose:0}),d=m.dir(1),o=m.teams[1][9],q=m.teams[0][4]
@@ -37,7 +37,7 @@ function duel({push=[0,0],hold=[0,0],strong=false,ahead=0,n=200}={}){
   assert(alongside(m,q));m.aimed=[push[0]*d,push[1]];m.duel=null
   for(let i=0;i<270&&m.owner===o&&q.block<.3;i++){m.time+=dt
    // Only the duel itself: both keep running level.
-   shoulders(m,dt);time+=dt;if(m.owner===o){o.vx=q.vx=d*7.5;o.vz=q.vz=0;m.follow()}}
+   shoulders(m,dt);time+=dt;if(m.owner===o){o.vx=q.vx=d*7.5;o.vz=q.vz=0;m.follow(dt)}}
   if(m.owner===q)won++;else if(q.block>=.3)ended++
  }
  return {won:won/n,ended:ended/n,time:time/n}
