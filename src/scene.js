@@ -121,7 +121,7 @@ export function view(root,people,roster){
  if(land){target.position.set(land.x,.025,land.z);target.scale.setScalar(1+b.y*.28)}
  if(m.throwAim){target.visible=true;target.position.set(m.throwAim.x,.025,m.throwAim.z);target.scale.setScalar(1)}
  if(!goal||m.shot)chase=null
- let mix=dt>1||still||render.celebration||render.chase||render.replayed||render.free!==!!m.free||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
+ let mix=dt>1||still||render.celebration||render.chase||render.replayed||render.free!==!!m.free||m.corner&&!render.corner||render.half!==m.half||m.elapsed<.03?1:1-Math.exp(-5.8*dt)
  let q=zoom*clamp(1.67/cam.aspect,1,1.55),narrow=cam.aspect<1
  const view=hero&&group.get(hero).view
  if(view){
@@ -196,7 +196,7 @@ export function view(root,people,roster){
  lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing,b,goal,pace.level<2)
  if(m.film?.set>=0)present(ren,cam,m.film.set,m.rival,players,dt)
  else ren.render(scene,cam)
- render.half=m.half;render.celebration=!!hero;render.chase=!!chase;render.replayed=!!m.shot||!!m.film;render.free=!!m.free
+ render.half=m.half;render.celebration=!!hero;render.chase=!!chase;render.replayed=!!m.shot||!!m.film;render.free=!!m.free;render.corner=!!m.corner
  project.set(active.x,2.13,active.z).project(cam);if(project.z>1)project.y=5
  return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]
  }

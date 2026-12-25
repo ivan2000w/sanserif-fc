@@ -594,7 +594,7 @@ function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
  const tactics=config?config.tactics:[{...tactic},rivalTactic]
  const skill=opts.skill||level.at,settings=config?{...opts,skill,weather:config.weather,seconds:config.seconds,tactics}:{...opts,skill,tactics}
  match=teams?new SharedMatch(selection,settings,fx,teams):new Match(roster,cupMatch?cupSettings(cup,settings):leagueMatch?season.leagueSettings(league,settings):settings,fx)
- match.picks=true
+ match.picks=match.sets=true
  duo=null;if(inCup==='duo')seat()
  document.body.classList.toggle('duo',!!duo);document.body.classList.toggle('coop',!!duo&&!pair[1])
  match.live=!!teams&&!duo

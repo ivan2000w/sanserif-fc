@@ -432,9 +432,10 @@ export class Match{
  clearCalls(this)
  const group=type==='goal'&&this.last.side!==side&&(!this.last.side||this.last.cheers)
  this.delay=type==='goal'?(group?goalDelay:3.25):type==='foul'?foulDelay:1.04;this.restart={side,x,z,type};this.cheer=group?cheer(this):null;this.verdict={kind:type==='restart'?'corner':type,side,card:0};this.fx(type,msg,cue)
+ this.ready=null
  }
  resumePlay(){
- this.support=this.cheer=null
+ this.support=this.cheer=this.ready=null
  for(const p of this.p){p.fall=0;delete p.act}
  rest(this.p,.25)
  resetPress(this)
