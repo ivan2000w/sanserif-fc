@@ -64,14 +64,33 @@ export function centre(m,dt){
  if(!c||hypot(c.x-x,c.z-z)>22){m.pivot={x,z};return}
  const k=1-Math.exp(-dt/.65);c.x+=(x-c.x)*k;c.z+=(z-c.z)*k
 }
+// A new idea of where to go doesn't turn a running player on the spot: he
+// takes it in, and comes round to it from where he was heading.
+const jumps=1.3,sinks=.3
+export function commit(m,p,x,z){
+ const t=m.elapsed,g=p.goal,dt=g?t-g.at:9
+ if(dt<0||dt>.12){
+  const v=hypot(p.vx,p.vz),k=v>2.5?.9:0
+  p.goal={x,z,ox:k&&p.x+p.vx*k-x,oz:k&&p.z+p.vz*k-z,at:t}
+ }else if(dt>0){
+  const jump=hypot(x-g.x,z-g.z)>jumps+12*dt,k=Math.exp(-dt/sinks)
+  if(jump){g.ox+=g.x-x;g.oz+=g.z-z}
+  g.ox*=k;g.oz*=k;g.x=x;g.z=z;g.at=t
+ }
+ return {x:x+p.goal.ox,z:z+p.goal.oz}
+}
+// How much the play concerns somebody: 1 close to the ball, 0 far away.
+export const near=(m,p)=>clamp((30-far(p,m.b))/16,0,1)
 // Holding a position. Whoever is there stays there and watches, until the play
-// has moved on so far that it is worth going.
-const there=.7,worth=2.4
-export function station(m,p,x,z,speed,dt){
- const gap=hypot(p.x-x,p.z-z)
- if(p.settled?gap<worth:gap<there){p.settled=true;m.move(p,0,0,0,dt);return}
+// has moved on so far that it is worth going. The further away the ball, the
+// more he can take his time: a few steps at a walk, no sudden starts.
+export function station(m,p,X,Z,speed,dt,hurry=1){
+ const {x,z}=hurry>8?{x:X,z:Z}:commit(m,p,X,Z),gap=hypot(p.x-x,p.z-z),u=near(m,p)
+ if(p.settled?gap<4.4-2*u:gap<1.3-.6*u){p.settled=true;p.easy=.5;m.move(p,0,0,0,dt);return}
  p.settled=false
- m.walk(p,x,z,speed,dt)
+ p.easy=(.4+.35*u)*(hurry>8?2:hurry>1.6?1.4:1)
+ p.easy=min(1,p.easy)
+ m.walk(p,x,z,min(speed,(.9+gap*(.5+.4*u))*hurry),dt)
 }
 // The fastest anyone can still go and stop within d metres.
 export const arrive=d=>min(d*3.2,Math.sqrt(22*d))
