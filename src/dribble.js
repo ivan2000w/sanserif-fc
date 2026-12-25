@@ -43,14 +43,14 @@ function spot(p,t,way,far,half,turn=0){
  const at=coast(p,t,turn),side=.1*foot(half)
  return {x:at.x+sin(way)*far+cos(way)*side,z:at.z+cos(way)*far-sin(way)*side}
 }
-function touch(b,c,p){
+function touch(b,c,p,soft){
  const v=max(hypot(p.vx,p.vz),.8*hypot(p.wx||0,p.wz||0)),rate=stepRate(p,v,true)
  let way=wanted(p),far=near+.6*(p.heavy||0),T,timed=false
  if(p.out&&p.out.t<.2){way=atan2(p.out.x,p.out.z);far+=p.out.far}
  const at=atan2(b.x-p.x,b.z-p.z),turn=wrap(way-at)
  if(abs(turn)>2.1&&hypot(b.x-p.x,b.z-p.z)>.3){
   // Right round: first past the side of the body.
-  way=at+sign(turn)*1.45;far=.5;T=.15
+  way=at+sign(turn)*1.45;far=.5;T=soft?.25:.15
  }else if(v<1||p.shield)T=.2
  else{
   // Fewer, longer touches at speed.
@@ -61,6 +61,12 @@ function touch(b,c,p){
   // Coming round at speed takes longer than a step. A sharp turn needs the
   // ball again before that.
   if(abs(turn)<1)for(const need=.75*hypot((p.wx??p.vx)-p.vx,(p.wz??p.vz)-p.vz)/legs;T<need;)T+=step
+  // A pass is killed with a soft touch, not hammered on to the next step.
+  if(soft)for(let i=0;i<3;i++){
+   const to=spot(p,T,way,far,round((p.phase+rate*T-contact)/PI),c.turn)
+   if(hypot(to.x-b.x,to.z-b.z)<(v*1.25+1.8)*T)break
+   T+=step
+  }
   timed=true
  }
  const half=round((p.phase+rate*T-contact)/PI),to=spot(p,T,way+(timed?(c.turn||0)*T:0),far,half,c.turn),x=to.x-b.x,z=to.z-b.z,d=hypot(x,z)
@@ -77,7 +83,7 @@ export function carry(b,c,p,dt){
  if(c.coming){
   // It has to get to the player first, or past the stretched leg.
   const vx=c.vx-p.vx,vz=c.vz-p.vz
-  if(gap<.62||x*vx+z*vz>=0||c.t>.3)touch(b,c,p)
+  if(gap<.62||x*vx+z*vz>=0||c.t>.3)touch(b,c,p,true)
  }else if(gap>reach){
   // Out of reach: drawn gently to the place in front of the player.
   const to=spot(p,.3,wanted(p)+(c.turn||0)*.3,near,c.foot,c.turn),k=min(1,20*dt*min(1,(gap-reach)/.25))
