@@ -39,6 +39,8 @@ Tous les buts sont revus au ralenti, derrière la frappe puis, pour ceux de Sans
 
 Chaque adversaire de la coupe a sa formation, sa météo, son style et une star qui joue au-dessus de son niveau. L’écran **Coupe** les présente, avec les autres résultats et les buteurs. Un joueur expulsé manque le tour suivant. Tout est réglé dans `src/cup.js`.
 
+Une finale gagnée, aussi aux tirs au but, se termine par la remise du trophée : haie d’honneur des adversaires, podium, coupe soulevée sous les confettis, puis photo d’équipe. Ivan soulève la coupe s’il est dans le onze, sinon l’homme de la finale, puis un coéquipier a son tour. Une touche passe la scène, et **Revoir la cérémonie** la rejoue depuis l’écran de fin. Le code est dans `src/ceremony.js` (places, caméras, gestes) et `src/podium.js` (podium, coupe, confettis).
+
 ## Fautes, cartons et temps additionnel
 
 Un tacle par derrière est souvent sifflé, un tacle glissé presque toujours. Le coup franc à portée de but se joue derrière le ballon, face au mur. Une faute dans la surface donne un penalty. Deux cartons jaunes font un rouge, et l’équipe finit à dix. Il n’y a pas de hors-jeu. Les règles sont dans `src/fouls.js`.

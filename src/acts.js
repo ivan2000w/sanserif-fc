@@ -4,9 +4,10 @@
 // k kind, t seconds since it began, s the leading side (1 left, -1 right),
 // ARMS, crossed for the line-up, stay so until the picture changes.
 // PUNCH, a goalkeeper's fists, h 1 with one hand.
+// CUP, everything around the trophy ceremony, h says what, see ceremony.js.
 // h a number the movement may use: a height, or whether the player stays down.
-export const [SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS,PUNCH]=Array(15).keys()
-export const lasts=[.72,.52,.64,1.16,.8,.88,1.45,1.5,.72,.36,2.2,1.9,1,60,.8]
+export const [SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS,PUNCH,CUP]=Array(16).keys()
+export const lasts=[.72,.52,.64,1.16,.8,.88,1.45,1.5,.72,.36,2.2,1.9,1,60,.8,60]
 // A goalkeeper's jump starts this long before the ball is in his gloves.
 export const contact=.36
 // The foot in front at this point of the stride.

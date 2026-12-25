@@ -482,6 +482,19 @@ div.proof{display:inline-block;background:#071228e0;border-left:4px solid #ff3b3
 #volume:focus-visible{outline:2px solid var(--g);outline-offset:2px;border-radius:6px}
 @media(max-height:480px){#modal.pause .soundRow .speaker{height:30px}#volume{height:26px}}
 
+/* The trophy ceremony after a won cup final. */
+#film .champions{position:absolute;left:0;right:0;bottom:11%;text-align:center;animation:champions .6s cubic-bezier(.2,1.5,.4,1) both}
+#film .champions strong{font-size:clamp(46px,9vw,138px);text-transform:uppercase;color:var(--g);letter-spacing:-.045em;text-shadow:0 4px 34px #050c1ae0,0 1px 0 #7d5516}
+#film .champions small{color:#fff;font-size:clamp(11px,1.2vw,17px);text-shadow:0 1px 8px #050c1a}
+@keyframes champions{from{opacity:0;scale:.5}}
+#film .road{position:absolute;left:50%;bottom:10%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:92%;animation:cardUp .5s .7s both}
+#film .road small{flex-basis:100%;text-align:center;margin:0;text-shadow:0 1px 8px #050c1a}
+#film .road span{background:#071629eb;border-bottom:3px solid var(--g);padding:9px 15px;font:700 clamp(12px,1.25vw,17px)/1.25 Arial;white-space:nowrap}
+#film .road b{display:block;font:700 11px Arial;color:#b9c9e6;margin-bottom:3px}
+#film .road em{position:static;display:inline;height:auto;margin-left:10px;font:900 1em Arial;color:var(--g)}
+#film .flash{position:absolute;inset:0;background:#fff;opacity:0;animation:flash .7s .1s ease-out}
+@keyframes flash{12%{opacity:.75}to{opacity:0}}
+@media(orientation:portrait){#film .road{flex-direction:column;align-items:stretch;width:78%}#film .road span{display:flex;align-items:baseline;gap:8px}#film .road b{margin:0}#film .road em{margin-left:auto}#film .champions{bottom:16%}}
 /* The four celebrations, placed like the buttons of a controller. */
 #cheer{position:absolute;right:3%;bottom:5%;z-index:6;width:min(440px,94vw);text-align:center;color:#fff}
 #cheer[hidden]{display:none}

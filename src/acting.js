@@ -11,8 +11,9 @@ import {reach} from './boot.js'
 import {isParty} from './parties.js'
 import {stunt} from './stunts.js'
 import {folded,gazing} from './lineup.js'
+import {honour} from './ceremony.js'
 import {fresh as steps,setSkeleton,ankle,toes,choose,follow,ease as glide,land} from './matching.js'
-import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS,PUNCH,lasts} from './acts.js'
+import {SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,KNEES,REGRET,WALL,ARMS,PUNCH,CUP,lasts} from './acts.js'
 import {gloves,fisted} from './gloves.js'
 
 const {sin,cos,PI,hypot,atan2,sqrt,min,max,abs,exp}=Math
@@ -232,6 +233,7 @@ clipOf[TRAP]={c:null,in:.12,out:.16}
 clipOf[REGRET]={c:null,in:.34,out:.45}
 clipOf[WALL]={c:null,in:.3,out:.2}
 clipOf[ARMS]={c:null,in:.62,out:.3}
+clipOf[CUP]={c:null,in:.3,out:.3}
 // A fouled player ends up on the ground holding a leg.
 const lying=.5
 function actPose(a,clock,out){
@@ -424,7 +426,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  const a=p.act
  if(a){
   if(!o.act||o.act.k!==a.k||a.t<o.act.t-.05){if(o.w>.08)start(o)}
-  o.act={k:a.k,t:a.t,s:a.s,h:a.h};o.w=max(fade(a,speed),0)
+  o.act={k:a.k,t:a.t,s:a.s,h:a.h,at:a.at};o.w=max(fade(a,speed),0)
  }else if(o.act){
   o.act.t+=dt;o.w-=dt/.16
   if(o.w<=0||jump){o.w=0;o.act=null}
@@ -517,6 +519,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   turn(s,1,.05*k,0,q*.05*k)
   for(const e of [-1,1])setArm(s,e,[e*(e===q?.45:.75),e===q?-.25:.2,-.6,0],.6*k)
  }
+ let grip=false
  if(w>0){
   const act=o.act
   if(act.k===TRAP){
@@ -528,6 +531,8 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    crouch(s,.03*w,0,.14*w);turn(s,4,.12*w,0,0);guarded(s,w)
   }else if(act.k===ARMS){
    folded(lend,s,act,w,clock,id)
+  }else if(act.k===CUP){
+   grip=honour(lend,s,act,w,clock,id)
   }else if(act.k===REGRET){
    // Legs keep walking underneath. Whoever sprints has other worries.
    feelings(s,act,w*(act.h>2?1:clamp((5-speed)/2)),clock)
@@ -564,7 +569,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
   rejoice(s,joy.style,joy.t,k,k*clamp(1.3-speed/1.6))
  }
  // Who pumps a fist has it closed. See fist.js.
- s.fist=closed==='heart'?closed:closed||w>.4&&fisted(o.act)||joy?.style===1&&joy.t>.12||w>.4&&o.act.k===REGRET&&o.act.h===4
+ s.fist=closed==='heart'?closed:closed||grip||w>.4&&fisted(o.act)||joy?.style===1&&joy.t>.12||w>.4&&o.act.k===REGRET&&o.act.h===4
  // Reach for the ball with the tackling foot.
  const [bx,bz]=[ball.x-p.x,ball.z-p.z],lx=(bx*c-bz*n)/size[0],lz=(bx*n+bz*c)/size[2]
  solve(s)
@@ -584,7 +589,7 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(jump)o.tapped=0
  // Eyes on the ball. Not while rolling over the grass.
  if(o.act?.k===ARMS)gazing(lend,s,o.act,id)
- const gaze=p.preview||joy||o.act?.k===ARMS?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:o.act?.k===REGRET?.12:.25)
+ const gaze=p.preview||joy||o.act?.k===ARMS||o.act?.k===CUP?0:free*(1-.45*clamp(speed/8))+w*(o.act&&(o.act.k===DIVE||o.act.k===TRIP||o.act.k===SLIDE||o.act.k===KNEES)?0:o.act?.k===REGRET?.12:.25)
  if(gaze>.02){
   const aware=ease((o.sole||0))*(hasBall?1:0),own=p.grip||thrown!==undefined&&thrown<1,yaw=own?0:aware>.5?.75*sin(clock*1.15+id):clamp(atan2(lx,lz),-1.15,1.15)*(abs(atan2(lx,lz))>2.5?0:1),far=hypot(lx,lz),pitch=own||aware>.5?.08:clamp(atan2(1.6-ball.y,max(1.6,far)),-.5,.6)
   o.look=jump?yaw:mix(o.look??yaw,yaw,1-exp(-dt*7));o.nod=jump?pitch:mix(o.nod??pitch,pitch,1-exp(-dt*7))
