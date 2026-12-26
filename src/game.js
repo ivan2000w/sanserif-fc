@@ -707,7 +707,7 @@ function playFilm(dt){
  if(going){captions();applaud()}else endFilm()
 }
 const meter=gauge($('power'))
-function resetKeys(){duo?.clear();meter.cancel();keys.clear();letGo();touch.clear();ball=null}
+function resetKeys(){duo?.clear();meter.cancel();keys.clear();letGo();touch.clear();ball=null;returnPlayer=null;nod=null;latched=0}
 const down=(...ks)=>ks.some(k=>keys.has(k))
 let axes=[0,0],was=[],flicked=false,controller=false,playstation=false
  for(let el of document.querySelectorAll('#aim button')){
@@ -852,9 +852,9 @@ $('cheer').addEventListener('pointerdown',e=>{
  e.preventDefault();e.stopPropagation()
  if(b.dataset.style)celebrateWith(+b.dataset.style);else cheerPage=(cheerPage+1)%pages.length
 })
-function execute(k,q,mod=0,aim=[0,0]){
+function execute(k,q,mod=0,aim=[0,0],player){
  if(opts.helpMode===2&&!online.playing&&!match.pk)coach.press(k,match.owner===match.active)
- if(online.playing)online.send(k,move(),sprinting(),pressing(),q,mod,aim)
+ if(online.playing)online.send(k,move(),sprinting(),pressing(),q,mod,aim,player)
  else match.action(k,move(),q,mod,aim)
 }
 function release(key){
@@ -879,7 +879,7 @@ function release(key){
  if(!shot)return
  if(match.pk)pick(match,...(shot.target||[Math.sign(move()[0]),move()[1]<-.3]),shot.q)
  else if(mod===4)execute('Feint')
- else execute(key,shot.q,mod)
+ else execute(key,shot.q,mod,undefined,shot.player)
 }
 window.addEventListener('keydown',e=>{
  if(e.repeat)return

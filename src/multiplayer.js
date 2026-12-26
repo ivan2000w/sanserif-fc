@@ -1,3 +1,4 @@
+import {cancelStrike} from './first-touch.js'
 import {directReturn,leave} from './combinations.js'
 import {beginThrow} from './throwin.js'
 import {Match} from './match.js'
@@ -55,9 +56,16 @@ export class SharedMatch extends Match{
  // The game plays for someone who drops out, until they are back.
  setAway(index,gone){
   const h=this.humans[index]
-  if(!h||!!h.away===gone)return
-  Object.assign(h,neutral(),{manual:0,seq:0})
-  if(!gone&&(this.own(h.p)||!h.p.slot))h.p=this.candidates(h)[0]
+  if(!h||gone&&h.away)return
+  // A reload can replace a live connection before the absence timer fires.
+  // The new guest counts from one even if the previous guest never went away.
+  if(!h.away){
+   delete h.p.next
+   cancelStrike(h.p)
+   h.p.windup=0
+  }
+  Object.assign(h,neutral(),{manual:0,seq:0,lastAction:0,seen:0,passed:null})
+  if(!gone&&(this.humans.some(other=>other!==h&&!other.away&&other.p===h.p)||!h.p.slot))h.p=this.candidates(h)[0]
   h.away=gone
   if(this.wait&&!this.throwIn&&!this.humans.some(q=>!q.away&&q.side===this.owner?.side))this.wait=false
   this.assign()
@@ -89,6 +97,24 @@ export class SharedMatch extends Match{
  }
  relief(h=this.humans.find(h=>h.p===this.active)){
   return h&&reliefs(this,h.side,q=>!!this.own(q)||q===h.passed&&h.manual>1.1)[0]
+ }
+ // Fast movement updates may overtake a reliable button press. Accept that
+ // press once, without rewinding the stick or overriding a later button.
+ remoteInput(index,obj,now){
+  const h=this.humans[index],data=input(obj.v)
+  if(!h||h.away||!data||obj.g!==undefined&&obj.g!==h.g)return
+  const seq=obj.seq
+  if(seq!==undefined&&(!Number.isSafeInteger(seq)||seq<1))return
+  if(seq===undefined||seq>(h.seq||0))Object.assign(h,data,{seen:now,seq:seq??0})
+  if(!data.key||seq!==undefined&&seq<=(h.lastAction||0))return
+  if(seq!==undefined)h.lastAction=seq
+  // A charged kick cannot become a tackle or a player switch after a turnover.
+  if(obj.charged!==undefined){
+   const p=h.p
+   if(this.p.indexOf(p)!==obj.charged||!!this.throwIn!==!!obj.throwing)return
+   if(this.owner!==p&&!(this.travel?.kind==='pass'&&this.travel.target===p))return
+  }
+  this.control(index,data.key,data.move,data.power,data.mod,data.aim)
  }
  control(index,k,m,power,mod,aim){
   if(k==='Cheer'){if(this.cheer?.p.side===this.humans[index].side)pickCheer(this,mod);return}
