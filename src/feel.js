@@ -1,3 +1,4 @@
+import {cancelStrike} from './first-touch.js'
 // How the game reads what the player meant: a light push walks, a button
 // pressed a moment early still counts, and Change picks a useful defender.
 import {later} from './flight.js'
@@ -119,6 +120,7 @@ const early=.9
 export function queue(m,p,key,move,mod=0,power=.5){
  const t=m.travel
  if(m.owner||!p.slot||!(t?.kind==='pass'&&t.target===p&&t.p.side===p.side||key!=='KeyV'&&first(m,p)))return false
+ cancelStrike(p)
  p.next={key,move:[...move],mod,power,until:m.elapsed+early,flight:t.token??={}}
  return true
 }

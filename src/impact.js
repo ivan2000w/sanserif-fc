@@ -1,3 +1,4 @@
+import {endFlight} from './first-touch.js'
 import {Vector3,Object3D} from 'three'
 import {pose,animate} from './motion.js'
 import {looks} from './looks.js'
@@ -126,6 +127,7 @@ export function deflect(m,hit,dt){
  p.block=max(p.block,shot?.22:.1)
  touched(m,p);clearCalls(m)
  m.last=p;m.owner=null;m.guard=0;m.corner=m.setup=m.settle=m.roll=m.pressPlan=null
+ endFlight(m)
  m.travel={kind:'loose',p,age:0,part,skip,target:null,lead:null,land:null,through:false}
  m.fx(p.slot?'block':'save',p.slot?undefined:'Parade !')
 }

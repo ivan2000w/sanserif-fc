@@ -42,5 +42,23 @@ const dt=1/90
  // Another match starts silently.
  assert.equal(c.look(new Match(squad,{seconds:60,skill:1},()=>{})).length,0)
 }
+{
+ // A defender blocks a pass, followed by a save and a loose rebound.
+ const m=new Match(squad,{seconds:60,skill:1},()=>{}),c=new Contacts()
+ const a=m.teams[0][9],d=m.teams[1][4],k=m.teams[1][0]
+ m.wait=false;m.claim(a);c.look(m)
+ const kick=(kind,p)=>{
+  m.owner=null;m.travel={kind,p};m.b.vx=22
+  return c.look(m,d).filter(e=>e.kind==='kick')
+ }
+ assert.equal(kick('pass',a).length,1)
+ assert.equal(kick('loose',d).length,0)
+ assert.equal(kick('shot',a).length,1)
+ assert.equal(kick('parry',k).length,0)
+ assert.equal(kick('rebound',a).length,0)
+ assert.equal(kick('throw',d).length,0)
+ m.claim(a);c.look(m)
+ assert(kick('shot',d)[0].mine)
+}
 assert.equal(shaker(()=>false)('goal'),false)
 console.log('Verified the sound and feel of kicks, touches, tackles and bounces.')

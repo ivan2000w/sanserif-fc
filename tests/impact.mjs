@@ -107,7 +107,58 @@ function inbound(Type){
  return m
 }
 
+function tap(m,key,power){
+ if(m.humans)m.control(0,key,[1,0],power)
+ else m.action(key,[1,0],power)
+}
 for(const Type of [Match,SharedMatch]){
+ // The last accepted button wins. Never fire both commands on a single touch.
+ for(const [pass,through] of [['Space',false],['KeyC',true],['KeyV',2]])for(const shot of [true,false]){
+  const m=inbound(Type),p=m.p[10]
+  Object.assign(m.p[8],{x:10,z:0})
+  tap(m,shot?pass:'KeyX',.82)
+  tap(m,shot?'KeyX':pass,.35)
+  assert.equal(!!p.next,!shot)
+  assert.equal(!!p.volley,shot)
+  tap(m,'Skill',.6)
+  assert.equal((p.next||p.volley).power,.35)
+  m.ball(.01)
+  assert.equal(m.travel.kind,shot?'shot':'pass')
+  if(!shot)assert.equal(m.travel.through,through)
+  assert.equal(m.stats[0].shots,Number(shot))
+  assert.equal(m.stats[0].passes,1)
+  assert(!p.next&&!p.volley)
+ }
+ // A missed pass can run on past the intended receiver without a collision.
+ {
+  const m=inbound(Type),p=m.p[10]
+  tap(m,'KeyX',.75)
+  m.travel.age=1
+  m.b.x=4
+  m.ball(.01)
+  assert.equal(m.travel.kind,'loose')
+  assert(!p.volley)
+ }
+ // A defender's block must cancel the action before anybody wins the rebound.
+ for(const key of ['Space','KeyX']){
+  const m=inbound(Type),p=m.p[10]
+  Object.assign(m.p[15],{x:-1.5,z:0,ang:-Math.PI/2})
+  Object.assign(m.b,{x:-2.4,y:1.25,vx:36})
+  tap(m,key,.75)
+  assert(p.next||p.volley)
+  m.ball(.05)
+  assert.equal(m.travel.part,'torso')
+  assert(!m.owner&&!p.next&&!p.volley&&!p.up)
+ }
+ {
+  const m=inbound(Type),p=m.p[10]
+  Object.assign(m.b,{x:-.42,y:1.86,vy:-3,vx:4})
+  tap(m,'KeyX',.75)
+  assert(p.up&&p.volley)
+  tap(m,'Space',.33)
+  assert(p.next&&!p.up&&!p.volley)
+ }
+
  for(const q of [.25,.85]){
   const m=inbound(Type)
   if(m.humans)m.control(0,'KeyX',[1,0],q)
@@ -160,4 +211,4 @@ for(const Type of [Match,SharedMatch]){
  assert.equal(m.restart.side,1)
  assert.equal(m.restart.x,-51.85)
 }
-console.log('Body impacts, glancing blocks, clearance, post and bar, one-touch power, guest snapshots and wet grass passed.')
+console.log('Body impacts, glancing blocks, clearance, post and bar, one-touch power and changes of mind, deflection cancellation, guest snapshots and wet grass passed.')

@@ -1,3 +1,4 @@
+import {cancelStrike} from './first-touch.js'
 // Two decisions while a pass is moving. All outcomes are resolved by the
 // match host. The receiver can never steer another human's player.
 import {later} from './flight.js'
@@ -36,7 +37,7 @@ export function leave(m,p,aim){
  const u=space(1),w=space(-1)
  if(max(u,w)<-10)return false
  t.leave={x,z,side:u>=w?1:-1,until:m.elapsed+1.75}
- delete p.next;delete p.volley
+ delete p.next;cancelStrike(p)
  return true
 }
 

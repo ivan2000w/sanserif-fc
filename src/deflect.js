@@ -1,3 +1,4 @@
+import {endFlight} from './first-touch.js'
 // A ball at full speed is rarely caught by a leg. Shots glance off defenders
 // and a stretched foot only touches a pass, so there is a loose ball to win,
 // a throw-in or a corner.
@@ -23,6 +24,7 @@ export function astray(m){
  if(t.kind!=='pass'||!q||t.age<.8||b.y>1.6)return false
  const dx=b.x-q.x,dz=b.z-q.z,gap=hypot(dx,dz)
  if(gap<3.2||(dx*(b.vx-q.vx)+dz*(b.vz-q.vz))/gap<1)return false
+ endFlight(m)
  Object.assign(t,{kind:'loose',target:null,lead:null,land:null})
  m.corner=null
  return true
@@ -44,7 +46,8 @@ export function deflect(m,p,reach){
  touched(m,p);m.corner=null
  m.owner=null;m.last=p;m.pressPlan=null;m.setup=null
  Object.assign(b,{vx,vz,vy:shot?1+Math.random()*3:y<.4?Math.random()*1.6:0})
- p.block=max(p.block,shot?.3:.2);delete p.next
+ p.block=max(p.block,shot?.3:.2)
+ endFlight(m)
  if(shot&&!p.act&&!doing(p,STUMBLE))begin(p,STUMBLE)
  m.travel={kind:'loose',p,age:0,target:null,through:false,lead:null,land:null}
  m.fx('block')

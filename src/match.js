@@ -1,3 +1,4 @@
+import {endFlight} from './first-touch.js'
 import {contact as sweep,deflect as reflect} from './impact.js'
 import {directReturn,leave,bypass} from './combinations.js'
 import {thread} from './lane.js'
@@ -90,13 +91,10 @@ export class Match{
  const turnover=previous&&previous.side!==p.side
  // Hands on everything but what a team-mate plays to him on purpose.
  p.grip=hands(this,p,this.b)&&(previous?.side!==p.side||!q&&!['pass','throw'].includes(this.travel?.kind))
+ endFlight(this,p)
  this.touched(p,q);touched(this,p)
  if(turnover)this.counterTime=2.65
- for(const player of this.p){
-  delete player.challengeAt
-  if(player.next&&(player!==p||player.next.flight!==this.travel?.token))delete player.next
-  if(player.volley?.flight&&(player!==p||player.volley.flight!==this.travel?.token))delete player.volley
- }
+ for(const player of this.p)delete player.challengeAt
  this.pressPlan=null
  if(this.travel&&this.travel.kind==='pass'&&this.travel.p.side===p.side&&this.travel.p!==p){
  this.stats[p.side].passes++;this.mark(this.travel.p,'passes');this.setup={from:this.travel.p,to:p}

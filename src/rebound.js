@@ -1,3 +1,4 @@
+import {endFlight} from './first-touch.js'
 // Loose balls around goal: parries, the woodwork and first-time finishes.
 import {begin,doing,HEADER} from './acts.js'
 import {missed} from './pause.js'
@@ -6,6 +7,7 @@ const post=3.66
 const {abs,hypot,sign,min,max,sqrt}=Math
 
 function loose(m,kind,p){
+ endFlight(m)
  m.travel={kind,p,age:0,target:null,through:false,lead:null,land:null}
  m.setup=null
 }
@@ -87,6 +89,7 @@ export function firstTime(m,p,move,power,mod){
  const goal=Math.hypot(52.5*m.dir(p.side)-p.x,p.z),gap=Math.hypot(m.b.x-p.x,m.b.z-p.z)
  const mine=t.target===p&&t.p.side===p.side||(t.kind==='parry'||t.kind==='rebound')&&gap<7
  if(!mine||goal>30&&power===undefined)return false
+ delete p.next
  p.volley={flight:t.token??={},power,mod,until:m.elapsed+Math.max(1.7,t.land&&t.target===p?2.6-t.age:0),move:[...move]}
  return true
 }

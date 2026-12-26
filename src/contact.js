@@ -14,8 +14,11 @@ export class Contacts{
   const b=m.b,o=m.owner,speed=hypot(b.vx,b.vz),list=[]
   const was=this.match===m&&!m.delay&&!this.still?this:null
   if(was){
-   if(!o&&(was.o||was.key!==m.travel?.p&&m.travel?.p)&&speed>4)
-    list.push({kind:'kick',force:clamp((speed-9)/24,.1,1),mine:(was.o||m.travel?.p)===me})
+   // A block or a parry changes the last player without a new kick.
+   // Older guest snapshots can omit the flight type on a shot.
+   const kind=m.travel?.kind
+   if(!o&&(!kind||kind==='pass'||kind==='shot')&&(was.o||was.key!==m.travel?.p&&m.travel?.p)&&speed>4)
+    list.push({kind:'kick',force:clamp((speed-9)/24,.1,1),mine:(m.travel?.p||was.o)===me})
    else if(o&&!was.o)list.push({kind:'touch',force:clamp((was.speed-6)/24,.05,1),mine:o===me})
    else if(o&&was.o&&o!==was.o)list.push({kind:'duel',force:.6,mine:o===me||was.o===me})
    // The ball comes down on the grass.

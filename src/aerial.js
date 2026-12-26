@@ -1,3 +1,4 @@
+import {endFlight} from './first-touch.js'
 // Balls in the air. Both teams see where a high ball comes down, go there and
 // jump; the best placed one heads it. Without this the player the ball was
 // meant for got it every time, with defenders watching.
@@ -70,6 +71,7 @@ export function jumpFor(m,p,move){
  const at=drop(m.b,1.5)
  if(!at||at.t>1.3||far(p,at.x,at.z)>1.2+7*at.t||at.t>.9&&far(p,at.x,at.z)>6)return false
  const t=drop(m.b,1.95)?.t??0
+ delete p.next
  p.up={until:m.elapsed+at.t+.15,move:[...move],skill:clamp(1-abs(t-.32)/.5,0,1)}
  return true
 }
@@ -88,6 +90,7 @@ function loose(m,p,vx,vz,vy){
  touched(m,p)
  m.corner=null;m.last=p;m.pressPlan=null;m.setup=null
  Object.assign(m.b,{vx,vz,vy})
+ endFlight(m)
  m.travel={kind:'loose',p,age:0,target:null,through:false,lead:null,land:null}
 }
 // Away from goal and towards the side, or where the stick points.
@@ -144,6 +147,7 @@ export function duel(m){
  if(win.side===t.p.side){
   // He gets there first: heads at goal if asked to, else brings it down with
   // somebody on his back.
+  if(win.next?.until>=m.elapsed&&win.next.flight===t.token)return false
   if(!ready(m,win)){
    // In front of goal he heads for it by himself, only less well than when told.
    if(t.through!==2||win.x*m.dir(win.side)<39||abs(win.z)>9.5){win.heavy=.8;return false}
@@ -160,6 +164,5 @@ export function duel(m){
   return gather(m,t)
  }
  clear(m,win,mates)
- delete win.up
  return true
 }
