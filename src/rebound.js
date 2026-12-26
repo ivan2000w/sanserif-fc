@@ -1,3 +1,5 @@
+import {hands} from './roam.js'
+import {ballRadius} from './throwin.js'
 import {endFlight} from './first-touch.js'
 // Loose balls around goal: parries, the woodwork and first-time finishes.
 import {begin,doing,HEADER} from './acts.js'
@@ -48,38 +50,47 @@ export function rebound(m,x0,z0,y0=m.b.y,dt=0,until=1){
  m.fx('post',frame==='post'?'Sur le poteau !':'Sur la barre !')
  return true
 }
-// Hard shots are pushed away, either behind for a corner or back into play.
+// Gloves absorb pace and take spin off the shot. Scale a direction vector,
+// never divide the speed by a distance to the post or bar.
+function redirect(b,x,y,z,pace){
+ const scale=pace===undefined?1:pace/(hypot(x,y,z)||1)
+ b.vx=x*scale;b.vy=y*scale;b.vz=z*scale
+ b.sx=(b.sx||0)*.24;b.sy=(b.sy||0)*.24;b.sz=(b.sz||0)*.24
+}
+
+// A strong off-centre shot carries further off the glove than a soft spill.
 export function parry(m,keeper){
- const b=m.b,speed=Math.hypot(b.vx,b.vz)
- if(Math.random()>range((speed-17)/17,.06,.45))return false
- const end=Math.sign(b.x),wide=Math.sign(b.z-keeper.z)||(Math.random()<.5?-1:1)
- const left=52.6-Math.abs(b.x)
- if(left>.15&&Math.random()<.55){
-  // Reach the line outside the post, never inside it.
-  b.vz=wide*15
-  b.vx=end*left/(1.5*(post+1-wide*b.z)/15)
-  b.vy=1.5
+ const b=m.b,speed=hypot(b.vx,b.vz)
+ if(!hands(m,keeper,b)||abs(b.x)>52.5+ballRadius||speed<1||Math.random()>range((speed-17)/17,.06,.45))return false
+ const end=sign(b.x),wide=sign(b.z-keeper.z)||sign(b.vz)||(Math.random()<.5?-1:1)
+ const left=52.5-abs(b.x),reach=min(1,abs(b.z-keeper.z))
+ const pace=min(19,hypot(speed,b.vy)*(.43+.16*reach))
+ if(left>.26&&Math.random()<.55){
+  // Guide it well outside the upright, including when already past the post.
+  const across=max(1.6,1.5*(post+1-wide*b.z))
+  redirect(b,end*left,.11*hypot(left,across),wide*across,pace)
  }else{
-  b.vx=-end*(2+Math.random()*5);b.vz=wide*(8+Math.random()*6);b.vy=1.5+Math.random()*2
+  redirect(b,-end*(2+Math.random()*5),1.5+Math.random()*2,wide*(8+Math.random()*6),pace)
  }
  m.last=keeper;loose(m,'parry',keeper)
  m.fx('save','Repoussé par le gardien !')
  return true
 }
-// Straight at him but too high to hold: over the bar with the fingertips. He
-// needs the time to get his arms up.
+// High shot near the keeper. When there is no room to lift it over the bar,
+// turn it back onto the pitch rather than adding energy to the shot.
 export function tip(m){
- const {b,travel:t}=m,end=Math.sign(b.vx)
- if(t?.kind!=='shot'||t.age<.25||b.y<1.9||b.y>2.62)return false
+ const {b,travel:t}=m,end=sign(b.vx)
+ if(t?.kind!=='shot'||t.age<.25||b.y<1.9||b.y>2.62||abs(b.vx)<1||abs(b.x)>52.5+ballRadius)return false
  const k=m.teams[1-t.p.side][0],flight=(k.x-b.x)/b.vx
- if(k.off||k.block>.1||Math.sign(k.x)!==end||flight<-.01||flight>.03||Math.abs(b.z+b.vz*flight-k.z)>.5)return false
- const left=Math.max(.1,52.5-Math.abs(b.x))
- b.vx=end*Math.max(4,Math.abs(b.vx)*.45);b.vz*=.5
- const time=left/Math.abs(b.vx)
- // High enough to clear the bar when it gets to the line.
- b.vy=Math.max(2,(2.75-b.y)/time+4.905*time)
+ if(k.off||k.block>.1||!hands(m,k,b)||sign(k.x)!==end||flight<-.01||flight>.03||abs(b.z+b.vz*flight-k.z)>.5)return false
+ const left=52.5-abs(b.x),speed=hypot(b.vx,b.vy,b.vz),pace=.76*speed
+ const vx=.45*abs(b.vx),vz=.5*b.vz,time=left/vx
+ const lift=left>.35?max(2,(2.85-b.y)/time+4.905*time):0
+ const over=left>.35&&hypot(vx,lift,vz)<=pace
+ if(over)redirect(b,end*vx,lift,vz)
+ else redirect(b,-end,1.25,(sign(b.z-k.z)||sign(b.vz)||1)*.85,pace*.7)
  m.last=k;loose(m,'parry',k);m.mark(k,'saves');missed(t.p)
- m.fx('save','Claquée au-dessus de la barre !')
+ m.fx('save',over?'Claquée au-dessus de la barre !':'Repoussé par le gardien !')
  return true
 }
 // Shoot pressed before the ball arrives: strike it at first touch.

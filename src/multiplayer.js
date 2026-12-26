@@ -196,7 +196,7 @@ const round=n=>Math.round(n*1000)/1000
 export function packet(m){
  const ix=p=>m.p.indexOf(p)
  const thrower=m.p.find(q=>q.throwPhase!==undefined)
- const impact=m.travel?.part||m.travel?.frame
+ const impact=m.travel?.part||m.travel?.frame||m.travel?.kind==='parry'
  const rolling=m.owner&&m.roll?.p===m.owner?m.roll:null
  return {t:'frame',ric:impact?1:undefined,rv:rolling?[round(rolling.vx),round(rolling.vz),round(rolling.vy),+!!rolling.coming]:undefined,
  to:!m.owner&&m.travel?.kind==='pass'&&m.travel.target?.side===m.last?.side&&m.travel.target?ix(m.travel.target):undefined,ti:thrower?[ix(thrower),thrower.throwPhase]:undefined,p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),

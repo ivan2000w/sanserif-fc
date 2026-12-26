@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
+import {SharedMatch,packet} from '../src/multiplayer.js'
+import {GuestMotion} from '../src/guest.js'
+import {parry,tip} from '../src/rebound.js'
 import {middle,rush,sweeps,stretch,between} from '../src/keeper.js'
 import {strike,launch} from '../src/moves.js'
 import {later,aim,still} from '../src/flight.js'
@@ -45,3 +48,52 @@ assert(stretch({kind:'shot',age:.1})<.7);assert(stretch({kind:'shot',age:.9})>1.
   if(tipped){assert.equal(m.stats[0].goals,0);assert.equal(m.verdict.kind,'corner');off?wide++:over++}}
  assert(over>45,'tipped over '+over);assert.equal(wide,0)}
 console.log('keeper ok')
+
+// Force the parry branch. Even at the old singularity just outside the post
+// a gloved shot loses speed, stays finite and travels out towards the flank.
+{
+ const original=Math.random
+ try{
+  Math.random=()=>.03
+  for(const half of [1,2])for(const side of [0,1]){
+   const make=()=>new SharedMatch(squad,{seconds:90,skill:1},()=>{},[0,1])
+   const m=make(),guest=make(),motion=new GuestMotion()
+   m.half=half;m.owner=null;m.wait=false;m.dead=null
+   const d=m.dir(side),k=m.teams[1-side][0],a=m.teams[side][10],b=m.b
+   const stage=(x,z,speed,y=1)=>{
+    m.last=a;m.travel={kind:'shot',p:a,age:.4}
+    Object.assign(k,{x:d*x,z:z-(Math.sign(z)||1)*.22,block:0})
+    Object.assign(b,{x:d*x,y,z,vx:d*speed,vy:0,vz:0,sx:12,sy:-40,sz:10})
+   }
+   const speed=()=>Math.hypot(b.vx,b.vy,b.vz)
+   for(const z of [-4.66,-3.6,.1,3.6,4.66,6])for(const v of [8,17,24,34]){
+    stage(43,z,v)
+    assert(parry(m,k))
+    assert(Number.isFinite(speed())&&speed()<v&&speed()>0)
+    assert(b.vz*z>0&&abs(b.sy)<12)
+    assert.equal(m.last,k)
+   }
+   for(const x of [32,52.62]){
+    stage(x,.2,22,2.05)
+    assert(!tip(m)&&!parry(m,k))
+    assert.equal(m.travel.kind,'shot')
+   }
+   stage(51,20.25,20,2.12)
+   assert(!tip(m)&&!parry(m,k))
+   stage(52.36,.1,20,1.94)
+   assert(tip(m)&&speed()<20&&b.vx*d<0)
+   stage(51,.1,24,2.18)
+   assert(tip(m)&&speed()<24&&b.vx*d>0&&b.vy>0)
+   // Snap to the glove on the first parry frame instead of blending through it.
+   stage(48,1,23);b.x-=d*.7
+   assert(motion.snapshot(guest,packet(m),1,100))
+   b.x=d*48
+   assert(parry(m,k))
+   const frame=packet(m)
+   assert.equal(frame.ric,1)
+   assert(motion.snapshot(guest,frame,1,130))
+   assert(abs(guest.b.x-b.x)<.01&&abs(guest.b.vz-b.vz)<.01)
+  }
+ }finally{Math.random=original}
+}
+console.log('Keeper rebound speeds, restricted handling, close tips and online contacts passed.')
