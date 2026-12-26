@@ -36,7 +36,7 @@ import {judge,late,whistle,tumble,park,dismiss,setFree,holdFree,keepAway,takeFre
 import {makeRoom,jostle} from './bodies.js'
 import {timeUp,stoppage} from './clock.js'
 import {begin,tick,doing,reaching,SHOT,PASS,TACKLE,SLIDE,HEADER,STUMBLE,TRIP,DIVE,ROLL,TRAP,PUNCH,contact} from './acts.js'
-import {gait,meet,drive,facing,comeRound,unrushed,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,wayward,coming,pokeLoose,firstTouch,chaser,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
+import {gait,meet,drive,facing,comeRound,unrushed,arrive,watching,station,centre,heading,queue,playQueued,blocked,reliefs,receive,ease,shotAim,shotPick,keeperSpot,tempo,wayward,coming,pokeLoose,firstTouch,chaser,recoverBall,looseBall,caught,giveRoom,canRelease,tooClose,reaction,beaten} from './feel.js'
 const length=Math.hypot,range=(v,a,b)=>Math.max(a,Math.min(b,v)),D=(p,q)=>length(p.x-q.x,p.z-q.z)
 function unit(x,z){let d=length(x,z)||1;return [x/d,z/d]}
 function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&&q.slot&&!q.off&&D(p,q)<best){best=D(p,q);out=q}return out}
@@ -422,7 +422,7 @@ export class Match{
  face(this,p,dt,flying);return}
  if(!o&&contest(this,p,dt))return
  if(this.corner&&holdCorner(this,p,dt))return
- if(!o&&p===hunter&&this.travel?.kind==='loose'){const at=meet(this,p,7.6);this.walk(p,at.x,at.z,8.2*g,dt);return}
+ if(p===hunter&&looseBall(this)){const at=meet(this,p,7.6);this.walk(p,at.x,at.z,8.2*g,dt);return}
  if(!attack&&(caught(this)?giveRoom(this,p,dt):defend(this,p,dt)))return
  if(attack&&this.runOn(p,dt))return
  if(!o&&(this.travel?.target===p||attack&&p===hunter&&!this.travel?.target)){
@@ -698,6 +698,7 @@ export class Match{
  else if(!this.humans&&p===this.active&&p.slot){
  if(this.receiveRun(p,dt))continue
  if(!this.owner&&this.travel?.target===p&&(this.travel.land||this.travel.age<1.5&&D(p,this.b)<14))receive(this,p,8.6,dt)
+ else if(press===1&&recoverBall(this,p,dt))continue
  else if(press===2&&this.owner===p)shieldStep(this,p,m,dt)
  else if(press===2&&this.owner?.side)contain(this,p,m,dt)
  else if(press&&(this.owner?.side||!this.owner&&this.last.side&&landing(this))){const at=this.owner?this.b:landing(this);this.walk(p,at.x,at.z,8.65,dt)}

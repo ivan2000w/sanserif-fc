@@ -13,7 +13,7 @@ import {begin,packActs,readActs,validActs,SLIDE} from './acts.js'
 import {pace} from './character.js'
 import {steerKeeper} from './roam.js'
 import {pointed,sendRun} from './orders.js'
-import {coming,gait,chaser,heading,queue,reliefs,receive as collect} from './feel.js'
+import {coming,gait,chaser,recoverBall,looseBall,heading,queue,reliefs,receive as collect} from './feel.js'
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
@@ -155,9 +155,10 @@ export class SharedMatch extends Match{
   if(this.receiveRun(p,dt))return
   let t=this.travel
   if(t?.target===p&&(t.land||t.age<1.5&&dist(p,this.b)<14))collect(this,p,8.6,dt)
+  else if((h.press&1)&&recoverBall(this,p,dt))return
   else if(h.press===2&&this.owner===p)shieldStep(this,p,h.move,dt)
   else if(h.press===2&&this.owner&&this.owner.side!==p.side)contain(this,p,h.move,dt)
-  else if(h.press&&this.owner?.side!==p.side){const at=!this.owner&&this.last.side!==p.side&&landing(this)||this.b;this.walk(p,at.x,at.z,8.65,dt)}
+  else if((h.press&1)&&this.owner?.side!==p.side){const at=!this.owner&&this.last.side!==p.side&&landing(this)||this.b;this.walk(p,at.x,at.z,8.65,dt)}
   else this.move(p,...h.move,gait(h.move,h.run)*pace(this,p),dt)
  }
  // Nobody waits for ever for a friend who does not take a kick.
@@ -198,7 +199,7 @@ export function packet(m){
  const thrower=m.p.find(q=>q.throwPhase!==undefined)
  const impact=m.travel?.part||m.travel?.frame||m.travel?.kind==='parry'
  const rolling=m.owner&&m.roll?.p===m.owner?m.roll:null
- return {t:'frame',ric:impact?1:undefined,rv:rolling?[round(rolling.vx),round(rolling.vz),round(rolling.vy),+!!rolling.coming]:undefined,
+ return {t:'frame',ric:impact?1:undefined,lb:!impact&&looseBall(m)?1:undefined,rv:rolling?[round(rolling.vx),round(rolling.vz),round(rolling.vy),+!!rolling.coming]:undefined,
  to:!m.owner&&m.travel?.kind==='pass'&&m.travel.target?.side===m.last?.side&&m.travel.target?ix(m.travel.target):undefined,ti:thrower?[ix(thrower),thrower.throwPhase]:undefined,p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
  sk:m.p.flatMap((p,i)=>p.skill?[[i,p.skill.kind,round(p.skill.t),p.skill.side,round(p.skill.from),round(p.skill.to)]]:p.shield?[[i,SHIELD,0,0,0,0]]:[]),
  ac:packActs(m.p),le:m.p.some(p=>p.lean)?m.p.flatMap((p,i)=>p.lean?[[i,p.lean.side,round(p.lean.k)]]:[]):undefined,gk:m.p.findIndex(p=>p.grip),
@@ -217,6 +218,7 @@ const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x
 export function receive(m,data,seat){
  let {p,b,a,o,last,s,clock,land,calls=[-1,-1],sk=[],off=[],fk,ac=[],le=[],gk=-1}=data
  const ti=data.ti,to=data.to,rv=data.rv
+ if(data.lb!==undefined&&(data.lb!==1||o!==-1||to!==undefined||data.ric!==undefined))return
  if(data.ric!==undefined&&(data.ric!==1||o!==-1))return
  if(rv!==undefined&&(o===-1||!vector(rv,4)||rv.some(v=>Math.abs(v)>100)||![0,1].includes(rv[3])))return
  if(to!==undefined&&(!Number.isInteger(to)||!m.p[to]||o!==-1||m.p[to].side!==m.p[last]?.side))return
@@ -260,6 +262,7 @@ export function receive(m,data,seat){
  m.extra=clock[7];m.cheer=readCheer(data.ch,m)
  m.restart=clock[6]?{type:'goal'}:null
  m.travel=vector(land,2)?{land:{x:land[0],z:land[1]}}:null
+ if(data.lb)m.travel={kind:'loose',p:m.last}
  if(data.ric)m.travel={kind:'loose',part:'block',p:m.last}
  if(rv){
   if(m.roll?.p!==m.owner)m.roll={p:m.owner,t:0,T:0}

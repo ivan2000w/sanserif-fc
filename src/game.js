@@ -38,7 +38,7 @@ import {best} from './report.js'
 import {COACH} from './bench.js'
 import {tales} from './tales.js'
 import {breathe,wind} from './wind.js'
-import {heading} from './feel.js'
+import {heading,looseBall,firstOnLooseBall} from './feel.js'
 import {atmosphere} from './atmosphere.js'
 import {radar} from './radar.js'
 import {loudness,setLoudness,shown,slide,soundRow,speakerIcon,speakers} from './volume.js'
@@ -1095,7 +1095,8 @@ function paint(dt){
  return}
  const act=m.owner===a&&a.skill?skills[a.skill.kind].name:a.shield?'Protection de balle':''
  $('trick').hidden=!act;if(act)put('trick',act)
- let off=(m.owner||m.last)?.side!==a.side
+ const loose=!m.delay&&!m.wait&&looseBall(m)
+ const off=loose||(m.owner||m.last)?.side!==a.side
  const up=nextUp(m,a)
  if(!duo)mark(m,a,up)
  const taking=m.throwIn&&m.owner===a
@@ -1103,9 +1104,11 @@ function paint(dt){
  const passKey=controller?(playstation?'✕':'A'):navigator.maxTouchPoints?'Courte':'Espace'
  const longKey=controller?(playstation?'□':'X'):navigator.maxTouchPoints?'Longue':'V'
  const throwHelp='Vise · Maintiens puis relâche<br>'+passKey+' &nbsp; Courte &nbsp; · &nbsp; '+longKey+' &nbsp; Longue'
+ const pressKey=controller?(playstation?'△':'Y'):navigator.maxTouchPoints?'Presse':'C'
+ const looseTip=loose?'Ballon libre · Maintiens '+pressKey+' pour le récupérer'+(firstOnLooseBall(m,a)?'<br>'+pressKey+' bref · Passe en profondeur':''):''
  const receiveTip=controller?'Stick droit · Orienter le passeur<br>'+(playstation?'L2':'LT')+' bref · Laisser filer':'Direction + E bref · Orienter le passeur<br>G bref · Laisser filer'
  if($('tips').hidden!==(opts.helpMode===0))$('tips').hidden=opts.helpMode===0
- if(opts.helpMode!==0)put('tips',taking?throwHelp:receiving(m,a)?receiveTip:controller?off?playstation?'✕ Changer · ○ Tacle · □ Glissé<br>△ Presse · L2 Contenir · R2 Sprint<br>Stick droit &nbsp; Choisir le joueur · L1 maintenu &nbsp; Gardien':'A &nbsp; Changer &nbsp; · &nbsp; B &nbsp; Tacle &nbsp; · &nbsp; X &nbsp; Glissé<br>Y &nbsp; Presse &nbsp; · &nbsp; LT &nbsp; Contenir &nbsp; · &nbsp; RT &nbsp; Sprint<br>Stick droit &nbsp; Choisir le joueur · LB maintenu &nbsp; Gardien':a===m.owner&&a.grip?playstation?'Stick &nbsp; Marcher avec le ballon<br>✕ Relance courte · □ Dégagement<br>L2 &nbsp; Poser le ballon au pied':'Stick &nbsp; Marcher avec le ballon<br>A &nbsp; Relance courte &nbsp; · &nbsp; X &nbsp; Dégagement<br>LT &nbsp; Poser le ballon au pied':playstation?'✕ Passe · ○ Tir · L1 Lancer un appel<br>□ Lob · △ Profondeur · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe &nbsp; · &nbsp; B &nbsp; Tir &nbsp; · &nbsp; LB Lancer un appel<br>X &nbsp; Lob &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir &nbsp; · &nbsp; E maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?'Flèches &nbsp; Marcher avec le ballon<br>Espace &nbsp; Relance courte &nbsp; · &nbsp; V &nbsp; Dégagement<br>G &nbsp; Poser le ballon au pied':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur &nbsp; · &nbsp; E &nbsp; Appel<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
+ if(opts.helpMode!==0)put('tips',taking?throwHelp:loose?looseTip:receiving(m,a)?receiveTip:controller?off?playstation?'✕ Changer · ○ Tacle · □ Glissé<br>△ Presse · L2 Contenir · R2 Sprint<br>Stick droit &nbsp; Choisir le joueur · L1 maintenu &nbsp; Gardien':'A &nbsp; Changer &nbsp; · &nbsp; B &nbsp; Tacle &nbsp; · &nbsp; X &nbsp; Glissé<br>Y &nbsp; Presse &nbsp; · &nbsp; LT &nbsp; Contenir &nbsp; · &nbsp; RT &nbsp; Sprint<br>Stick droit &nbsp; Choisir le joueur · LB maintenu &nbsp; Gardien':a===m.owner&&a.grip?playstation?'Stick &nbsp; Marcher avec le ballon<br>✕ Relance courte · □ Dégagement<br>L2 &nbsp; Poser le ballon au pied':'Stick &nbsp; Marcher avec le ballon<br>A &nbsp; Relance courte &nbsp; · &nbsp; X &nbsp; Dégagement<br>LT &nbsp; Poser le ballon au pied':playstation?'✕ Passe · ○ Tir · L1 Lancer un appel<br>□ Lob · △ Profondeur · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe &nbsp; · &nbsp; B &nbsp; Tir &nbsp; · &nbsp; LB Lancer un appel<br>X &nbsp; Lob &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir &nbsp; · &nbsp; E maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?'Flèches &nbsp; Marcher avec le ballon<br>Espace &nbsp; Relance courte &nbsp; · &nbsp; V &nbsp; Dégagement<br>G &nbsp; Poser le ballon au pied':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur &nbsp; · &nbsp; E &nbsp; Appel<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
  let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir',receiving(m,a)?'Filer':m.owner===a&&carrying()?a.grip?'Au pied':'Dribble':off?'Gardien':'Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
  let txt=ttl>0?toast:m.wait?duo?duoPrompt(m):prompt(m,a):''
  if(m.throwIn){

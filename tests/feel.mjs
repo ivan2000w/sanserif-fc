@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
-import {SharedMatch,sides} from '../src/multiplayer.js'
-import {station,gait,jog,sprint,meet,ease,shotPick,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser,reaction,beaten} from '../src/feel.js'
+import {SharedMatch,sides,packet,receive} from '../src/multiplayer.js'
+import {looseBall,station,gait,jog,sprint,meet,ease,shotPick,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser,reaction,beaten} from '../src/feel.js'
 import {Coach,lessons,keyName,coversPlayer} from '../src/coach.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
 const solo=(skill=1)=>new Match(squad,{seconds:900,skill,fouls:0},()=>{})
@@ -275,3 +275,40 @@ console.log('Verified that a ball past the goalkeeper is not caught.')
  for(let i=0;i<360;i++){m.elapsed+=1/90;const a=p.ang,o=!!p.open;m.move(p,1,0,3.4+.8*Math.sin(i/9),1/90);most=Math.max(most,Math.abs(Math.atan2(Math.sin(p.ang-a),Math.cos(p.ang-a)))*90);changes+=o!==!!p.open;if(p.x>40)p.x=20}
  assert(most<6.1,`turns at ${most}`);assert(changes<=2,`changes ${changes}`)
 }
+
+// Both teams can hold pressure to intercept a loose ball, even after their
+// own last touch. A tap near the ball still requests a one-touch pass.
+for(const seat of [-1,0,1])for(const half of [1,2])for(const kind of ['loose','parry','rebound']){
+ const side=Math.max(seat,0),shared=seat>=0
+ for(const last of [0,1])for(const mode of ['hold','tap','cross','manual']){
+  const multi=()=>new SharedMatch(squad,{seconds:180,skill:1,fouls:0},()=>{},[0,1])
+  const m=shared?multi():solo()
+  Object.assign(m,{half,owner:null,dead:null,elapsed:3,manual:3})
+  const d=stage(m,side),p=m.teams[side][8],close=mode==='hold'||mode==='tap'
+  Object.assign(p,{x:0,z:close?0:5})
+  Object.assign(m.teams[side][9],{x:12*d,z:2})
+  m.active=p
+  if(shared)Object.assign(m.humans[seat],{p,manual:3,press:false})
+  m.last=m.teams[last][3];m.travel={kind,p:m.last,age:.35,target:null}
+  const speed=close?4:9
+  Object.assign(m.b,{x:(close?-2:-6)*d,z:0,y:.205,vx:d*speed,vz:0,vy:0,sz:-d*speed/.11})
+  if(shared&&mode==='cross'){
+   const guest=multi(),frame=packet(m)
+   assert(receive(guest,frame,seat)&&looseBall(guest),'loose-ball hint on a guest')
+   assert(!receive(guest,{...frame,lb:1,o:0},seat),'no loose flag with an owner')
+  }
+  if(mode!=='manual'){
+   if(shared)m.control(seat,'KeyC',[d,0],.5)
+   else m.action('KeyC',[d,0],.5)
+  }
+  for(let i=0;i<120&&!m.owner&&m.travel.kind===kind;i++){
+   const press=mode!=='manual'&&(mode!=='tap'||i<3)
+   if(shared){m.humans[seat].press=press;m.onlineUpdate(dt)}
+   else m.update(dt,[0,0],false,+press)
+  }
+  if(mode==='manual')assert.equal(p.z,5,'manual movement stays manual')
+  else if(mode==='tap')assert(m.travel?.p===p&&m.travel.through,'tap plays through')
+  else assert(m.owner===p&&!p.next,'hold to intercept and keep possession')
+ }
+}
+console.log('Verified loose-ball pressure, taps, manual movement and guest state.')

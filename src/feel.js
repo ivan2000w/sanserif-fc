@@ -110,8 +110,9 @@ export const arrive=d=>min(d*3.2,Math.sqrt(22*d))
 export const coming=(m,p)=>{const t=m.travel;return !m.owner&&!!t&&t.p.side===p.side&&(t.kind==='pass'||t.kind==='throw'||t.kind==='shot')}
 // A loose ball that is nearly his: closer to him than to anybody else.
 const free=new Set(['loose','rebound','parry'])
-function first(m,p){
- if(!free.has(m.travel?.kind))return false
+export const looseBall=m=>!m.owner&&free.has(m.travel?.kind)
+export function firstOnLooseBall(m,p){
+ if(!looseBall(m))return false
  const gap=far(p,m.b)
  return gap<4.5&&p.block<=0&&!m.p.some(q=>q!==p&&!q.off&&!(q.block>.2)&&far(q,m.b)<gap)
 }
@@ -119,9 +120,9 @@ function first(m,p){
 const early=.9
 export function queue(m,p,key,move,mod=0,power=.5){
  const t=m.travel
- if(m.owner||!p.slot||!(t?.kind==='pass'&&t.target===p&&t.p.side===p.side||key!=='KeyV'&&first(m,p)))return false
+ if(m.owner||!p.slot||!(t?.kind==='pass'&&t.target===p&&t.p.side===p.side||key!=='KeyV'&&firstOnLooseBall(m,p)))return false
  cancelStrike(p)
- p.next={key,move:[...move],mod,power,until:m.elapsed+early,flight:t.token??={}}
+ p.next={key,move:[...move],mod,power,pressOrPass:key==='KeyC'&&looseBall(m),until:m.elapsed+early,flight:t.token??={}}
  return true
 }
 export function playQueued(m,p){
@@ -129,6 +130,9 @@ export function playQueued(m,p){
  if(!n)return
  delete p.next
  if(n.until<m.elapsed||m.owner!==p||m.wait||m.throwIn)return
+ // On a loose ball, a tap requests a through pass. Still holding the
+ // pressure button at contact means win it and keep it.
+ if(n.pressOrPass&&((m.humans?m.own(p)?.press:m.presses)&1))return
  const now=m.stick(p)
  m.play(p,n.key,now?.some(Boolean)?now:n.move,n.power,n.mod)
 }
@@ -154,6 +158,14 @@ export function meet(m,p,speed=8){
   if(late<best){best=late;at={x,z}}
  }
  return at
+}
+// Press to recover a deflection, a parry or a ball off the frame. Both
+// sides can contest it, regardless of who made the last contact.
+export function recoverBall(m,p,dt){
+ if(!looseBall(m))return false
+ const at=meet(m,p,8)
+ m.walk(p,at.x,at.z,8.65,dt)
+ return true
 }
 export function receive(m,p,speed,dt){
  const {x,z}=landing(m)||m.travel.land||meet(m,p,speed*.93)
