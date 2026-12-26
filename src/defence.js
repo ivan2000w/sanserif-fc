@@ -20,11 +20,59 @@ export const mild=m=>{if(m.humans)return 0;const by=(m.opts.skill??1)-1;return c
 // friends, very little on the hardest level, most on Détente. It fades with the
 // level, because the automatic difficulty moves along it during a match.
 export const helped=(m,p)=>m.humans||p.side?0:clamp((1.2-(m.opts.skill??1))/.4,0,1)
-const available=(m,p)=>p.slot&&p.block<=0&&!p.slide&&!controlled(m,p)
+const available=(m,p)=>p.slot&&!p.off&&p.block<=0&&!p.slide&&!controlled(m,p)
 
 export function resetPress(m){
  m.pressPlan=null
  m.counterTime=0
+}
+
+const heldByHuman=(m,team,r)=>team.some(q=>q.slot&&!q.off&&q.block<=.3&&!q.slide&&controlled(m,q)&&distance(q,r)<1.8)
+
+// A defender steered alongside a runner is still in the play, even when
+// the ball is much nearer the fullback. Let go or press to chase as usual.
+export function trackingRunner(m,p){
+ const source=m.owner||(m.travel?.kind==='pass'&&m.travel.age<1.65&&m.travel.p)
+ const dir=m.dir(1-p.side)
+ if(!source||source.side===p.side||!p.slot||p.off||p.block>.3||p.x*dir<28||Math.abs(p.z)>14||
+    source.x*dir<24||Math.abs(source.z)<11||(m.humans?m.own(p)?.press:m.presses))return false
+ return m.teams[source.side].some(r=>r!==source&&r.slot&&!r.off&&distance(p,r)<1.8)
+}
+
+// On a wide attack the two nearest defenders deal with the ball. The rest
+// pick up separate runners by position and velocity, without knowing the
+// destination of the pass. Keep tracking through the flight of a cross.
+function boxCover(m,side,dir,first,second,old){
+ const source=m.owner||(m.travel?.kind==='pass'&&m.travel.age<1.65&&m.travel.p)
+ if(!source?.slot||source.side===side||m.corner||m.free||m.dead)return
+ const was=old?.side===side?old.marks:undefined
+ if(source.x*dir<(was?24:27)||Math.abs(source.z)<(was?11:13))return
+ const threats=[]
+ for(const r of m.teams[1-side]){
+  if(!r.slot||r.off||r===source||r.slide||r.block>.3)continue
+  const depth=(r.x+r.vx*.5)*dir,width=Math.abs(r.z+r.vz*.5)
+  if(depth<29||width>13||distance(r,source)<5)continue
+  threats.push({r,risk:Math.min(46,depth)-.45*width})
+ }
+ if(!threats.length)return
+ threats.sort((a,b)=>b.risk-a.risk)
+ const marks=[]
+ const team=m.teams[side]
+ for(const {r} of threats){
+  // Leave a human who is already shoulder to shoulder with the forward in charge.
+  if(heldByHuman(m,team,r))continue
+  const x=r.x+dir+r.vx*.38,z=r.z+r.vz*.38
+  let best=15,marker
+  for(const q of team){
+   if(q===first||q===second||!available(m,q)||marks.some(pair=>pair.p===q))continue
+   const stay=was?.some(pair=>pair.p===q&&pair.r===r)
+   const cost=Math.hypot(q.x+q.vx*.22-x,q.z+q.vz*.22-z)+(q.post.line===3?4:0)-(stay?2.8:0)
+   if(cost<best){best=cost;marker=q}
+  }
+  if(marker)marks.push({p:marker,r})
+  if(marks.length===3)break
+ }
+ return marks.length?marks:undefined
 }
 
 // A receiver can beat the nearest chaser. Compare where each defender
@@ -36,7 +84,7 @@ function choose(m,old){
  const counter=m.counterTime>0
  let first,second,best=Infinity
  for(const p of team){
-  if(!p.slot||p.block>0||p.slide)continue
+  if(!p.slot||p.off||p.block>0||p.slide)continue
   const d=distance(p,b),lead=o?clamp(d*.061,.07,.93):clamp(d*.036,.04,.47)
   const delta=Math.hypot(p.x-b.x-vx*lead,p.z-b.z-vz*lead)
   const behind=clamp((b.x-p.x)*dir,0,6)
@@ -59,6 +107,7 @@ function choose(m,old){
   const score=Math.hypot(x-p.x,z-p.z)+.15*distance(p,b)-(p===old?.second?1.3:0)
   if(score<best){best=score;second=p}
  }
+ const marks=boxCover(m,side,dir,first,second,old)
  // Find the closest dangerous outlet for a third player to screen.
  let outlet,screen
  best=Infinity
@@ -66,21 +115,21 @@ function choose(m,old){
   // Read the runner's movement after a short reaction delay. The marker
   // sees the direction of travel, never the destination chosen on the pad.
   const returning=p.returnRun&&p.go>m.elapsed&&m.elapsed-p.returnRun.at>.19&&Math.hypot(p.vx,p.vz)>2
-  if(p.off||p===o||p===m.last&&!returning||!p.slot)continue
+  if(p.off||p===o||p===m.last&&!returning||!p.slot||marks?.some(pair=>pair.r===p))continue
   const d=distance(p,b)
-  if(d<4||d>26)continue
+  if(d<4||d>26||p.x*dir>27&&heldByHuman(m,team,p))continue
   const score=d-.42*(p.x-b.x)*dir+.18*Math.abs(p.z)-(returning?7:0)
   if(score<best){best=score;outlet=p}
  }
  if(outlet){
   best=17
   for(const p of team){
-   if(p===first||p===second||!available(m,p))continue
+   if(p===first||p===second||!available(m,p)||marks?.some(pair=>pair.p===p))continue
    const cost=distance(p,outlet)+(p.post.line===1&&dir*(p.x-outlet.x)>9?6:0)
    if(cost<best){best=cost;screen=p}
   }
  }
- return {first,second,outlet,screen,side,dir,level,counter,owner:o,until:m.elapsed+.125}
+ return {first,second,marks,outlet,screen,side,dir,level,counter,owner:o,until:m.elapsed+.125}
 }
 
 export function organise(m,dt){
@@ -159,6 +208,16 @@ export function defend(m,p,dt){
   const x=b.x+dir*gap+o.vx*.5
   const z=b.z-clamp(b.z*.2,-gap*.78,gap*.78)+o.vz*.5
   m.walk(p,clamp(x,-50,50),clamp(z,-32,32),7.83+level*.69+burst,dt)
+  return true
+ }
+ const mark=plan.marks?.find(pair=>pair.p===p)?.r
+ if(mark&&!mark.off&&available(m,p)){
+  // Stay goal-side, shading toward the cross. Read only the next stride.
+  const room=p.side?ease(m):0
+  const t=clamp(distance(p,mark)*.055,.22,.48)*(1-.45*room)
+  const x=mark.x+dir*(1.3+.5*room)+mark.vx*t
+  const z=mark.z+mark.vz*t+clamp((b.z-mark.z)*.07,-1.05,1.05)
+  m.walk(p,clamp(x,-51,51),z,8.15+level*.42-1.45*room,dt)
   return true
  }
  if(p===screen&&outlet?.returnRun&&outlet.go>m.elapsed&&m.elapsed-outlet.returnRun.at>.19){

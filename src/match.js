@@ -10,7 +10,7 @@ import {exemptRestart,judgePass,touched,flag,hold,beyond,spotted} from './offsid
 import {ballRadius,crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
 import {pointed,sendRun} from './orders.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
-import {resetPress,helped,mild,organise,defend,challenge} from './defence.js'
+import {trackingRunner,resetPress,helped,mild,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
 import {gifts} from './gifts.js'
 import {strength} from './power.js'
@@ -649,6 +649,7 @@ export class Match{
  // Nor in the middle of a tackle: whoever went in sees it through.
  if(!q||p===q||p.slide>0||p.stab!==undefined)return false
  const gap=D(p,this.b)-D(q,this.b),behind=(this.b.x-p.x)*this.dir(1-p.side)>3,steering=!!this.stick(p)?.some(Boolean)
+ if(steering&&trackingRunner(this,p))return false
  const change=!p.slot||p.block>.4||gap>(steering?17:13)||!calm[seat]&&gap>(behind?4:steering?11:8)
  if(change)calm[seat]=1.6
  return change

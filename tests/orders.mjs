@@ -52,3 +52,50 @@ const open=m=>{m.dead=null;m.wait=false;m.guard=0;m.elapsed=9;return m}
  assert(filled>=5,filled+' in the box for two crosses')
 }
 console.log('Verified picking a player with the right stick and sending a team-mate on a run.')
+
+// A fast winger should draw pressure without leaving the far post and
+// the cutback unmarked. Mirror the same attack across both halves.
+for(const half of [1,2])for(const wing of [-1,1]){
+ const m=open(new Match(structuredClone(squad),opts,()=>{}))
+ m.half=half
+ const d=m.dir(0),[home,away]=m.teams,a=home[7]
+ const place=(p,x,z,v=0)=>Object.assign(p,{x:x*d,z:wing*z,vx:d*v,vz:0,ang:d*(p.side?-1:1)*Math.PI/2})
+ for(const p of m.p)place(p,p.side?15:0,p.slot*2-9)
+ place(home[0],-36,0);place(away[0],50,0)
+ place(a,32,23,6);place(home[10],34,3,6);place(home[9],32,-6,5);place(home[8],27,0,5)
+ place(away[1],36,12);place(away[2],37,5);place(away[3],37,-4)
+ place(away[4],33,-13);place(away[5],30,1);place(away[6],31,9)
+ m.owner=null;m.claim(a);m.active=a;m.follow()
+ for(let i=0;i<148;i++)m.update(1/90,[d,0],true,false)
+ assert.equal(m.owner,a)
+ const {marks,first,second}=m.pressPlan
+ assert.equal(marks.length,3)
+ assert.equal(new Set([first,second,...marks.map(pair=>pair.p)]).size,5)
+ assert.equal(new Set(marks.map(pair=>pair.r)).size,3)
+ assert(Math.hypot(first.x-a.x,first.z-a.z)<6)
+ for(const {p,r} of marks)assert(Math.hypot(p.x-r.x,p.z-r.z)<2.6,'marker within a step of the runner')
+ const far=marks.find(pair=>pair.r===home[9])
+ assert(far&&far.p.z*wing<0)
+ m.fire('pass',far.r,[d,-wing],2,.55)
+ m.update(1/90,[0,0],false,false)
+ assert(m.pressPlan.marks?.length,'keep watching runners during a cross')
+ m.claim(away[5]);m.update(1/90,[0,0],false,false)
+ assert(!m.pressPlan.marks,'release the assignments on turnover')
+}
+{
+ const m=open(new SharedMatch(structuredClone(squad),opts,()=>{},[0,1]))
+ const [home,away]=m.teams
+ for(const p of m.p)Object.assign(p,{x:0,z:0,vx:0,vz:0})
+ const a=home[7],f=home[9],h=away[3]
+ Object.assign(a,{x:35,z:21});Object.assign(f,{x:38,z:-5});Object.assign(h,{x:39,z:-5})
+ Object.assign(away[2],{x:37,z:-3});Object.assign(away[1],{x:34,z:18});Object.assign(away[4],{x:39,z:15})
+ m.claim(a);m.humans[0].p=a;m.humans[1].p=h;m.humans[1].move=[1,0];m.follow()
+ m.onlineUpdate(1/90)
+ assert(!m.pressPlan.marks?.some(pair=>pair.p===h||pair.r===f))
+ assert.notEqual(m.pressPlan.outlet,f)
+ assert.equal(m.humans[1].p,h)
+ m.humans[1].press=1
+ m.onlineUpdate(1/90)
+ assert.notEqual(m.humans[1].p,h,'asking to press lets the fullback take over')
+}
+console.log('Both wings, near and far posts, cutbacks, turnover and human marking passed.')
