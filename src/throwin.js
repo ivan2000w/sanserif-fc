@@ -34,7 +34,39 @@ function hold(m,p){
  Object.assign(m.b,{x:p.x+Math.sin(p.ang)*z,z:p.z+Math.cos(p.ang)*z,y:point.y*look.height,vx:0,vy:0,vz:0})
 }
 function keepClear(p,r){
- if(distance(p,r)<2.08)p.z=r.z-Math.sign(r.z)*2.1
+ // Slide along the clearance circle. Snapping straight infield can move
+ // a defender running parallel to the line two metres in a single step.
+ const radius=2.08,d=distance(p,r)
+ if(d>=radius)return
+ p.x=clamp(r.x+(p.x-r.x)*radius/(d||1),-52.38,52.38)
+ const dx=p.x-r.x,dz=-Math.sign(r.z)*Math.sqrt(Math.max(0,radius**2-dx**2))
+ p.z=clamp(r.z+dz,-33.94,33.94)
+ const inward=Math.min(0,(p.vx*dx+p.vz*dz)/radius**2)
+ p.vx-=inward*dx;p.vz-=inward*dz
+}
+// Break away from close marking without moving either player by hand.
+// Keep a short check and a longer run, even beside the corner flag.
+function planRuns(m,r){
+ const side=r.p.side,dir=m.dir(side),inside=-Math.sign(r.z)
+ const defenders=m.teams[1-side].filter(q=>!q.off)
+ const available=defenders.filter(q=>q.slot&&!human(m,q))
+ for(const option of r.options){
+  const {mate,x,z}=option,long=mate.call===2
+  let best=-Infinity
+  for(const [along,depth] of [[0,0],[0,3],[0,-3],[-3,1],[3,1],[-2,-2],[2,-2]]){
+   const spot={x:x+along*dir,z:z+depth*inside},reach=distance(r,spot)
+   if(Math.abs(spot.x)>51||Math.abs(spot.z)>31||reach<(long?11:4)||reach>(long?19:10))continue
+   if(r.options.some(q=>q!==option&&distance(q,spot)<5))continue
+   const room=Math.min(4,...defenders.map(q=>distance(q,spot)))
+   const score=room-.25*distance(spot,{x,z})-.14*distance(spot,mate)
+   if(score>best){best=score;Object.assign(option,spot)}
+  }
+  // Give each nearby defender one job. Let a human already marking the
+  // receiver keep it, and never pull a distant centre-back out to the line.
+  if(defenders.some(q=>human(m,q)&&distance(q,mate)<2.4))continue
+  const mark=available.sort((a,b)=>distance(a,mate)-distance(b,mate))[0]
+  if(mark&&distance(mark,mate)<13)option.mark=available.shift()
+ }
 }
 export function setThrow(m,p,x,z){
  const inward=-Math.sign(z),dir=m.dir(p.side)
@@ -62,6 +94,7 @@ export function setThrow(m,p,x,z){
   }
   r.options.push({mate,...dest})
  })
+ planRuns(m,r)
  m.restartName='Touche';m.wait=true
  hold(m,p)
 }
@@ -116,8 +149,16 @@ export function updateThrow(m,dt,move,run){
   if(q.side!==p.side)keepClear(q,r)
  }
  for(const option of r.options){
-  const {mate,x,z}=option
+  const {mate,x,z,mark}=option
   if(!human(m,mate))m.walk(mate,x,z,4.8,dt)
+  if(mark&&!mark.off&&!human(m,mark)){
+   // Arc around the receiver to get goal-side instead of cutting through.
+   const from=Math.atan2(mark.z-mate.z,mark.x-mate.x)
+   const turn=Math.atan2(-mate.z,m.dir(p.side)*52.5-mate.x)-from
+   const a=from+clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-.8,.8)
+   m.walk(mark,mate.x+1.9*Math.cos(a),mate.z+1.9*Math.sin(a),5.4,dt)
+   keepClear(mark,r)
+  }
  }
  // Online, nobody waits for ever for a friend who does not throw.
  if((human(m,p)?m.humans&&r.age>12:r.age>1.05)&&!r.target){

@@ -65,7 +65,7 @@ export const spotted=(m,q)=>beyond(m,q,running(m,q)?.95:.1)
 // Attackers without the ball stay level with the last defender until the
 // pass for them is on its way.
 export function hold(m,p,x){
- if(!p.slot||m.owner===p||m.travel?.target===p||!live(m))return x
+ if(!p.slot||m.throwIn||m.owner===p||m.travel?.target===p||!live(m))return x
  const o=m.owner||m.travel?.p
  if(!o||o.side!==p.side)return x
  const dir=m.dir(p.side)
