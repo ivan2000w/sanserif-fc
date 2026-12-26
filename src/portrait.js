@@ -1,3 +1,5 @@
+import {animateMaterial} from './expression.js'
+import {plaits} from './plaits.js'
 // Close-up head of a player marked fine. Its file holds a face of its own,
 // shaped after the real player, with painted skin, the middle lines of all
 // curls and the root of every short hair. No photo is used.
@@ -86,10 +88,17 @@ export function growCurls(pack){
   for(let i=0;i<total;i++,at+=10){
    root.set(view.getInt16(at,true),view.getInt16(at+2,true),view.getInt16(at+4,true)).multiplyScalar(UNIT)
    way.set(view.getInt8(at+6),view.getInt8(at+7),view.getInt8(at+8)).normalize()
-   const length=view.getUint8(at+9)*1e-4,first=count
+   // Trim the beard at the root, keeping the beard line and moustache.
+   let trim=1
+   if(kind===0){
+    const lip=root.y>-.073&&Math.abs(root.x)<.033
+    if(pack.id===16)trim=lip?.48:.17
+    if(pack.id===24)trim=lip?.52:Math.abs(root.x)<.011?.95:.25
+   }
+   const length=view.getUint8(at+9)*1e-4*trim,first=count
    out.copy(root).sub(middle).normalize();a.crossVectors(way,out).normalize()
    if(kind===3)out.set(0,-1,0)
-   const width=thin+vary*random(),curl=(random()-.5)*2*wave,lit=.6+.75*random()
+   const width=(thin+vary*random())*Math.sqrt(trim),curl=(random()-.5)*2*wave,lit=.6+.75*random()
    for(let j=0;j<3;j++){
     const t=j/2
     c.copy(root).addScaledVector(way,t*length).addScaledVector(out,-bend*length*t*t).addScaledVector(a,curl*length*sin(t*4))
@@ -109,23 +118,32 @@ export function growCurls(pack){
 // the fibres of the iris and the pupil, under a clear wet front.
 const BROWN=[[.075,.032,.014],[.022,.009,.005]]
 function eyeMaterial(iris,tone=BROWN){
- const material=new T.MeshStandardMaterial({roughness:.08,side:T.DoubleSide})
+ const material=new T.MeshStandardMaterial({roughness:.22,side:T.DoubleSide})
  material.onBeforeCompile=shader=>{
   shader.uniforms.iris={value:new T.Vector3(...iris)}
   shader.uniforms.tones={value:tone.map(c=>new T.Vector3(...c))}
-  shader.vertexShader='varying vec3 vSpot;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSpot=position;')
+  shader.vertexShader='attribute vec3 irisPoint;varying vec3 vSpot;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSpot=irisPoint;')
   shader.fragmentShader=`varying vec3 vSpot;uniform vec3 iris;uniform vec3 tones[2];\n`+shader.fragmentShader.replace('#include <color_fragment>',`
-   vec2 q=(vSpot.xy-vec2(sign(vSpot.x)*iris.x,iris.y))*1000.;float r=length(q),turn=atan(q.y,q.x);
-   vec3 white=mix(vec3(.62,.56,.53),vec3(.46,.27,.22),smoothstep(8.,14.,abs(q.x)));
-   float fibres=.5+.5*sin(turn*37.+3.*sin(turn*11.)+r*1.3);
-   vec3 ring=mix(tones[0],tones[1],smoothstep(2.2,5.9,r))*(.7+.6*fibres);
-   vec3 tone=mix(ring,vec3(.006,.004,.003),1.-smoothstep(1.7,2.1,r));
-   tone=mix(tone,white,smoothstep(5.7,6.4,r));
-   // The upper lid and its lashes shade the ball.
-   tone*=mix(1.,.45,smoothstep(1.8,5.8,q.y))*mix(1.,.8,smoothstep(3.,6.,-q.y));
+   vec2 local=vSpot.xy*1000.-vec2(sign(vSpot.x)*iris.x*1000.,uLid.y);
+   vec2 q=local-uGaze.xy-vec2(0.,.75+uTune.y);
+   float r=length(q),turn=atan(q.y,q.x);
+   float corner=smoothstep(6.,13.,abs(local.x));
+   vec3 white=mix(vec3(.52,.475,.43),vec3(.37,.19,.17),corner);
+   float streak=sin(turn*39.+2.5*sin(turn*11.)+r*1.4);
+   float fibre=.96+.18*streak+.1*sin(75.*turn+r*.6);
+   vec3 ring=mix(tones[0],tones[1],smoothstep(2.1,5.8,r))*fibre;
+   ring*=1.24-.32*smoothstep(-3.,3.,q.y);
+   ring=mix(ring,vec3(.012,.009,.008),smoothstep(4.75,5.78,r));
+   vec3 tone=mix(vec3(.004,.003,.003),ring,smoothstep(1.93,2.36,r));
+   tone=mix(tone,white,smoothstep(5.49,6.17,r));
+   float top=max(3.9,.5*uLid.z)+uTune.x-.017*local.x*local.x;
+   float occlusion=smoothstep(top-3.6,top+.45,local.y+uMood.x*5.);
+   tone*=mix(1.,.36,occlusion)*mix(1.,.72,smoothstep(2.7,5.4,-local.y));
    diffuseColor.rgb=tone;`).replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+fill()).replace('#include <opaque_fragment>',`
    // The bright sky mirrored in the wet front: a small light above the pupil.
-   outgoingLight+=.8*smoothstep(.95,.35,length((q-vec2(1.1,1.5))*vec2(1.,.8)));
+   float glint=1.-smoothstep(.18,.94,length((q-vec2(-1.48,1.35))*vec2(.79,1.25)));
+   float rim=1.-smoothstep(.12,.54,length(q-vec2(2.2,.08)));
+   outgoingLight+=(glint*.55+rim*.21)*(1.-uMood.x)*(1.-.7*occlusion);
    #include <opaque_fragment>`)
  }
  material.customProgramCacheKey=()=>'eye'
@@ -134,19 +152,28 @@ function eyeMaterial(iris,tone=BROWN){
 
 export function portrait(pack){
  const head=new T.Group(),add=(g,m,shadow,name='')=>{const o=new T.Mesh(g,m);o.castShadow=shadow;o.name=name;head.add(o)}
- const flesh=faceSkin(new T.MeshStandardMaterial({roughness:.6,bumpScale:1.6,side:T.DoubleSide}),pack.bare)
+ const flesh=faceSkin(new T.MeshStandardMaterial({roughness:.6,bumpScale:1.6,side:T.DoubleSide}),pack.bare,pack.id===16?.52:pack.id===24?.24:0)
  head.userData.painted=Promise.all([paint(flesh,'map',pack.block('skin')),paint(flesh,'bumpMap',pack.block('relief'))])
- add(smooth(solid(pack.block('face'),pack.face,true)),flesh,true)
- add(smooth(solid(pack.block('eyes'),pack.eyes)),eyeMaterial(pack.iris,pack.tone),false)
- add(growCurls(pack),hairLight(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.9,alphaTest:.4,alphaToCoverage:true}),.9,true),true,'hair')
+ add(smooth(solid(pack.block('face'),pack.face,true)),animateMaterial(flesh,false,false,pack.id),true)
+ // Keep the iris attached to the eye if its position is edited in the studio.
+ const eyes=smooth(solid(pack.block('eyes'),pack.eyes))
+ eyes.setAttribute('irisPoint',eyes.attributes.position.clone())
+ add(eyes,animateMaterial(eyeMaterial(pack.iris,pack.tone),true,false,pack.id),false)
+ add(growCurls(pack),animateMaterial(hairLight(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.9,alphaTest:.4,alphaToCoverage:true}),.9,true),false,false,pack.id),true,'hair')
  // Twisted locs are ropes, with thin hairs of the groups above around them.
+ if(pack.id===12)add(plaits(),new T.MeshStandardMaterial({vertexColors:true,roughness:.72,side:T.DoubleSide}),true,'braids')
  if(pack.locks)add(growHair({...pack,hairs:[]}),new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.85}),true,'hair')
- if(pack.extra)add(worn(pack,'extra'),new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}),true)
+ if(pack.extra){
+  const accessories=worn(pack,'extra')
+  // The nose tape and earring are stored in the same indexed mesh.
+  if(pack.id===12)accessories.userData.ringStart=accessories.index.array.findIndex(k=>accessories.attributes.position.getZ(k)<.05)
+  add(accessories,new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide}),true)
+ }
  if(pack.teeth){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.3,side:T.DoubleSide})
   // the back of the mouth is dark and dull, only the teeth shine
-  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,.3,smoothstep(.12,.4,vColor.g));').replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+fill())}
-  add(worn(pack,'teeth'),m,false)
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,.47,smoothstep(.12,.4,vColor.g)); diffuseColor.rgb*=vec3(1.,.985,.94)*(.12+.55*uMood.y+.07*uMood.w);').replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+fill())}
+  add(worn(pack,'teeth'),animateMaterial(m,false,true,pack.id),false)
  }
  return head
 }

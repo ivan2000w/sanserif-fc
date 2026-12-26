@@ -1,3 +1,4 @@
+import {receiving} from './combinations.js'
 import {stick} from './stick.js'
 import {commands,neutral} from './multiplayer.js'
 import {level} from './power.js'
@@ -48,23 +49,36 @@ class Seat{
    if(style!==undefined)m.control(this.index,'Cheer',[0,0],.5,style)
    return
   }
-  if(action==='out')this.nod=this.owns(m)&&!this.charge?now:null
+  if(action==='out'){
+   this.returnPlayer=receiving(m,m.humans[this.index].p)?m.humans[this.index].p:null
+   this.nod=(this.owns(m)||this.returnPlayer)&&!this.charge?now:null
+  }
   if(key)this.nod=null
   if(!key||!this.ready(m))return
   const p=m.humans[this.index].p,mine=m.owner===p
   if(m.throwIn){if(mine&&!m.throwIn.target&&key!=='Skill')this.charge={key,action,player:p,at:now};return}
   if(key==='Skill'&&mine&&p.grip){this.ball=null;this.send(m,'Skill');return}
-  if(key==='Skill'){this.ball=mine&&(p.slot||!m.wait)?now:null;return}
-  if(mine){
+  if(key==='Skill'){this.waiting=receiving(m,p)?p:null;this.ball=mine&&(p.slot||!m.wait)||this.waiting?now:null;return}
+  if(mine||p.slot&&m.travel?.kind==='pass'&&m.travel.target===p){
    if(this.charge?.key==='KeyX'&&key==='Space'){this.drop();this.send(m,'Feint');return}
    if(!this.charge)this.charge={key,action,player:p,at:now}
   }else this.send(m,key)
  }
  release(m,action,now){
   this.held.delete(action)
-  if(action==='out'){if(this.nod!==null&&now-this.nod<TAP&&this.owns(m))this.send(m,'Run');this.nod=null;return}
+  if(action==='out'){
+   if(this.nod!==null&&now-this.nod<TAP){
+    if(this.returnPlayer){if(receiving(m,this.returnPlayer))this.send(m,'Switch',.5,0,this.aim(m))}
+    else if(this.owns(m))this.send(m,'Run')
+   }
+   this.nod=this.returnPlayer=null;return
+  }
   if(action==='skill'){
-   if(this.ball!==null&&now-this.ball<TAP&&this.owns(m))this.send(m,'Skill',.5,0,[0,0])
+   if(this.ball!==null&&now-this.ball<TAP){
+    if(this.waiting){if(receiving(m,this.waiting)&&!this.charge)this.send(m,'Leave')}
+    else if(this.owns(m))this.send(m,'Skill',.5,0,[0,0])
+   }
+   this.waiting=null
    this.ball=null;return
   }
   if(this.charge?.action!==action)return
@@ -78,7 +92,7 @@ class Seat{
   this.send(m,'Skill',.5,+close,turn(m,x,z))
  }
  owns(m){return this.ready(m)&&!m.throwIn&&m.owner===m.humans[this.index].p&&(!!m.owner.slot||!m.wait)}
- valid(m){return this.ready(m)&&m.owner===this.charge.player&&m.humans[this.index].p===this.charge.player}
+ valid(m){return this.ready(m)&&(m.owner===this.charge.player||m.travel?.kind==='pass'&&m.travel.target===this.charge.player)&&m.humans[this.index].p===this.charge.player}
  drop(){this.charge.player.windup=0;this.charge=null}
  send(m,key,power,mod=0,aim=[0,0]){if(commands.includes(key))m.control(this.index,key,this.aim(m),power,mod,aim)}
  power(now){return this.charge?level(now-this.charge.at):0}

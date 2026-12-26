@@ -490,7 +490,10 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
  if(p.slot&&!p.preview&&!joy&&!calm&&!p.grip)wait(lend,s,o,{rest:hasBall||ready||meets||strike?0:rest,far:hypot(ball.x-p.x,ball.z-p.z),clock,dt,id,jump})
  // Leg drawn back while the player loads a shot.
  if(windup>.01&&!w)blend(s,sample(clips.shot,mix(.02,.12,windup),B,o.leg>0),windup*.85)
- else o.leg=cos(p.phase)<0?1:-1
+ else{
+  const across=(ball.x-p.x)*c-(ball.z-p.z)*n
+  o.leg=hasBall&&abs(across)>.045?Math.sign(across):cos(p.phase)<0?1:-1
+ }
  if(extra.arm)for(const q of [-1,1])setArm(s,q,extra.arm(q),.75)
  if(arms)for(const q of [-1,1])setArm(s,q,arms(q),1)
  // Shoulder to shoulder with an opponent: lean in and hold him off.
@@ -528,7 +531,10 @@ export function perform(p,v,dt,clock,ball,hasBall,size,{wave=0,signal=0,arms=nul
    // Meet the ball with the inside of a foot and give with it.
    solve(s);const q=act.s,i=q<0?8:14,m=sin(PI*clamp(act.t/lasts[TRAP]))
    limb(s,i,foot.copy(P[i+2]).lerp(hold.set(q*.1,.17,.34),w*m),[0,0,1]);turn(s,i+2,-.2*m*w,q*.7*m*w,0)
-   s.root[1]-=.03*w*m
+   // Yield through hip and shoulder as the foot cushions the pass.
+   s.root[1]-=.045*w*m
+   turn(s,1,.065*w*m,-q*.10*w*m,-q*.035*w*m)
+   turn(s,2,-.025*w*m,q*.04*w*m,0)
   }else if(act.k===WALL){
    crouch(s,.03*w,0,.14*w);turn(s,4,.12*w,0,0);guarded(s,w)
   }else if(act.k===ARMS){

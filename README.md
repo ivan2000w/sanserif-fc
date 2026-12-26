@@ -8,6 +8,14 @@ Crée un nouveau salon pour cette version. Dans **Entre amis**, tu peux coller l
 
 Le jeu essaie une liaison directe par WebRTC via PeerJS. Si elle tarde, il essaie aussi le relais [itty.ws](https://ittysockets.com/). Les deux modes peuvent coexister dans un même salon. Les réseaux stricts passent par les serveurs TURN de PeerJS, sans déchiffrement. En direct, les positions passent par un canal sans retransmission : un paquet perdu ne fige plus l’image. Le temps de réponse s’affiche en haut à gauche. Le relais peut ajouter de la latence. Les échanges du relais sont chiffrés dans le navigateur avec une clé dérivée du code du salon. Les photos restent sur les appareils. Garde le lien et le code entre amis. En connexion directe, les joueurs peuvent voir leurs adresses IP respectives.
 
+## Visages et expressions
+
+Dans [l’Atelier 3D](https://ivan2000w.github.io/sanserif-fc/#atelier-5), sélectionne un joueur, puis **Comparer**. Fais glisser le modèle pour le tourner. Passe de **Concentration** à **Joie** pour vérifier les yeux et le sourire en mouvement. Modifie l’ouverture des yeux, la hauteur du regard et les coins de la bouche. Les changements restent sur ton appareil. **Exporter les réglages** permet de les reprendre dans un autre navigateur.
+
+## Jeu en une touche
+
+Pour doser une remise ou une reprise, maintiens la commande pendant le trajet du ballon et relâche avant la réception. Pour orienter la course du passeur, donne un coup de stick droit ou choisis une direction et appuie brièvement sur **E**. Sur une passe au sol, une impulsion sur **G**, **L2** ou **LT** permet au receveur de s’écarter pour laisser passer le ballon. Anticipe le geste, une passe trop proche peut toucher ton joueur.
+
 ## Pressing et récupération
 
 À la perte du ballon, les joueurs proches tentent de le récupérer pendant quelques secondes. Un joueur attaque le porteur, un autre couvre l’intérieur et un troisième peut couper une ligne de passe. Si tu élimines le premier défenseur, surveille celui qui vient en couverture. Une remise rapide ou un changement d’aile peut libérer un coéquipier.

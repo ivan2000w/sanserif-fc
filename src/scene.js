@@ -182,8 +182,10 @@ export function view(root,people,roster){
  else{cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-.4)}}
  }
  const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last,ran:m.cheer?.ran,chase:!hero&&chase}:null,goal||m.shot?null:deadBall(m),style)
- if(held?.shift){const {x,y,z}=held.shift;orb.position.x+=x;orb.position.y=Math.max(radius,orb.position.y+y);orb.position.z+=z;shadow.position.x+=x;shadow.position.z+=z}
- else if(held){orb.position.set(held.x,held.y,held.z);shadow.position.set(held.x,.019,held.z)}
+ // A blocked shot has already left the boot. Never drag the rebound
+ // back along the pre-contact flight to finish the striking animation.
+ if(held?.shift&&!m.travel?.part&&!m.travel?.frame){const {x,y,z}=held.shift;orb.position.x+=x;orb.position.y=Math.max(radius,orb.position.y+y);orb.position.z+=z;shadow.position.x+=x;shadow.position.z+=z}
+ else if(held&&!held.shift){orb.position.set(held.x,held.y,held.z);shadow.position.set(held.x,.019,held.z)}
  turn(b,radius,dt)
  gala(m.gala,squad.grasp,dt,cam)
  // An upright video stays closer to the scorer.

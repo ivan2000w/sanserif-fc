@@ -1,3 +1,4 @@
+import {directReturn,leave} from './combinations.js'
 import {beginThrow} from './throwin.js'
 import {Match} from './match.js'
 import {validMod} from './moves.js'
@@ -16,7 +17,7 @@ import {coming,gait,chaser,heading,queue,reliefs,receive as collect} from './fee
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const sides=(coop,n)=>Array.from({length:n},(_,i)=>coop?0:i%2)
 export const neutral=()=>({move:[0,0],run:false,press:false,out:false})
-export const commands=['Space','KeyX','KeyC','KeyV','Skill','Feint','Cheer','Switch','Run']
+export const commands=['Space','KeyX','KeyC','KeyV','Skill','Feint','Cheer','Switch','Run','Leave']
 export function input(data){
  if(!Array.isArray(data)||data.length!==6&&data.length!==9||!data.every(Number.isFinite))return
  const [x,z,r,c,t,power,mod=0,ax=0,az=0]=data,d=Math.max(1,Math.hypot(x,z))
@@ -95,6 +96,8 @@ export class SharedMatch extends Match{
   m=heading(m)
   let h=this.humans[index],p=this.owner,a=h.p
   if(this.throwIn){if(a===p)beginThrow(this,k,m,power);return}
+  if(k==='Leave'){leave(this,a,m);return}
+  if(k==='Switch'&&directReturn(this,a,aim||m))return
   if(k==='Run'){if(a===p&&p.slot&&!this.free&&!this.corner&&!this.dead)sendRun(this,p,m,q=>!!this.own(q));return}
   if(k==='Switch'){
    if(p?.side===h.side||coming(this,a)||a===this.travel?.target)return
@@ -102,15 +105,16 @@ export class SharedMatch extends Match{
    if(q){h.passed=a;h.p=q;h.manual=2.2}
    this.active=this.local;return
   }
+  if(this.travel?.leave&&this.travel.target===a)delete this.travel.leave
   if(a===p){
    this.play(p,k,m,power,mod,aim)
   }else if(k==='Space'){
-   if(queue(this,a,k,m,mod))return
+   if(queue(this,a,k,m,mod,power))return
    const q=this.relief(h)
    if(q&&a!==this.travel?.target){h.passed=a;h.p=q;h.manual=2}
-  }else if((k==='KeyC'||k==='KeyV')&&queue(this,a,k,m,mod)){
+  }else if((k==='KeyC'||k==='KeyV')&&queue(this,a,k,m,mod,power)){
    // Played first time as well.
-  }else if(!this.wait&&k==='KeyX'&&(jumpFor(this,a,m)|firstTime(this,a,m))){
+  }else if(!this.wait&&k==='KeyX'&&(jumpFor(this,a,m)|firstTime(this,a,m,power,mod))){
    // The strike happens when the ball arrives.
   }else if(!this.wait&&p?.side!==h.side&&a.block<=0&&!coming(this,a)&&(k==='KeyX'||k==='KeyV')){
    let [x,z]=k==='KeyV'&&(m[0]||m[1])?m:[this.b.x-a.x,this.b.z-a.z],d=Math.hypot(x,z)||1
@@ -166,7 +170,10 @@ const round=n=>Math.round(n*1000)/1000
 export function packet(m){
  const ix=p=>m.p.indexOf(p)
  const thrower=m.p.find(q=>q.throwPhase!==undefined)
- return {t:'frame',ti:thrower?[ix(thrower),thrower.throwPhase]:undefined,p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
+ const impact=m.travel?.part||m.travel?.frame
+ const rolling=m.owner&&m.roll?.p===m.owner?m.roll:null
+ return {t:'frame',ric:impact?1:undefined,rv:rolling?[round(rolling.vx),round(rolling.vz),round(rolling.vy),+!!rolling.coming]:undefined,
+ to:!m.owner&&m.travel?.kind==='pass'&&m.travel.target?.side===m.last?.side&&m.travel.target?ix(m.travel.target):undefined,ti:thrower?[ix(thrower),thrower.throwPhase]:undefined,p:m.p.flatMap(p=>keys.map(k=>round(p[k]))),b:ballKeys.map(k=>round(m.b[k])),
  sk:m.p.flatMap((p,i)=>p.skill?[[i,p.skill.kind,round(p.skill.t),p.skill.side,round(p.skill.from),round(p.skill.to)]]:p.shield?[[i,SHIELD,0,0,0,0]]:[]),
  ac:packActs(m.p),le:m.p.some(p=>p.lean)?m.p.flatMap((p,i)=>p.lean?[[i,p.lean.side,round(p.lean.k)]]:[]):undefined,gk:m.p.findIndex(p=>p.grip),
  off:m.p.flatMap((p,i)=>p.off?[i]:[]),fk:m.free?[ix(m.free.p),+!!m.free.direct,+!!m.free.penalty]:undefined,
@@ -183,7 +190,10 @@ const kinds=['goal','foul','penalty','offside','throw','corner','clear']
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)
 export function receive(m,data,seat){
  let {p,b,a,o,last,s,clock,land,calls=[-1,-1],sk=[],off=[],fk,ac=[],le=[],gk=-1}=data
- const ti=data.ti
+ const ti=data.ti,to=data.to,rv=data.rv
+ if(data.ric!==undefined&&(data.ric!==1||o!==-1))return
+ if(rv!==undefined&&(o===-1||!vector(rv,4)||rv.some(v=>Math.abs(v)>100)||![0,1].includes(rv[3])))return
+ if(to!==undefined&&(!Number.isInteger(to)||!m.p[to]||o!==-1||m.p[to].side!==m.p[last]?.side))return
  if(ti!==undefined&&(!vector(ti,2)||!Number.isInteger(ti[0])||!m.p[ti[0]]||ti[1]<0||ti[1]>2))return
  if(!Array.isArray(sk)||sk.length>22||!sk.every(q=>vector(q,6)&&m.p[q[0]]&&Number.isInteger(q[1])&&q[1]>=0&&q[1]<=SHIELD))return
  if(!Array.isArray(off)||!off.every(i=>Number.isInteger(i)&&m.p[i])||fk!==undefined&&(!vector(fk,3)||!m.p[fk[0]]))return
@@ -224,6 +234,12 @@ export function receive(m,data,seat){
  m.extra=clock[7];m.cheer=readCheer(data.ch,m)
  m.restart=clock[6]?{type:'goal'}:null
  m.travel=vector(land,2)?{land:{x:land[0],z:land[1]}}:null
+ if(data.ric)m.travel={kind:'loose',part:'block',p:m.last}
+ if(rv){
+  if(m.roll?.p!==m.owner)m.roll={p:m.owner,t:0,T:0}
+  Object.assign(m.roll,{vx:rv[0],vz:rv[1],vy:rv[2],coming:!!rv[3]})
+ }else m.roll=null
+ if(to!==undefined)m.travel={...m.travel,kind:'pass',p:m.last,target:m.p[to]}
  return true
 }
 

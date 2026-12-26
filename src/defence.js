@@ -63,10 +63,13 @@ function choose(m,old){
  let outlet,screen
  best=Infinity
  for(const p of m.teams[1-side]){
-  if(p===o||p===m.last||!p.slot)continue
+  // Read the runner's movement after a short reaction delay. The marker
+  // sees the direction of travel, never the destination chosen on the pad.
+  const returning=p.returnRun&&p.go>m.elapsed&&m.elapsed-p.returnRun.at>.19&&Math.hypot(p.vx,p.vz)>2
+  if(p.off||p===o||p===m.last&&!returning||!p.slot)continue
   const d=distance(p,b)
   if(d<4||d>26)continue
-  const score=d-.42*(p.x-b.x)*dir+.18*Math.abs(p.z)
+  const score=d-.42*(p.x-b.x)*dir+.18*Math.abs(p.z)-(returning?7:0)
   if(score<best){best=score;outlet=p}
  }
  if(outlet){
@@ -156,6 +159,13 @@ export function defend(m,p,dt){
   const x=b.x+dir*gap+o.vx*.5
   const z=b.z-clamp(b.z*.2,-gap*.78,gap*.78)+o.vz*.5
   m.walk(p,clamp(x,-50,50),clamp(z,-32,32),7.83+level*.69+burst,dt)
+  return true
+ }
+ if(p===screen&&outlet?.returnRun&&outlet.go>m.elapsed&&m.elapsed-outlet.returnRun.at>.19){
+  const at=o||m.travel?.target||b,gap=distance(at,outlet)||1
+  const step=clamp(gap/32,.14,.45)
+  m.walk(p,clamp(outlet.x+outlet.vx*step+1.1*(at.x-outlet.x)/gap,-51,51),
+   clamp(outlet.z+outlet.vz*step+1.1*(at.z-outlet.z)/gap,-33,33),8.2+.4*level,dt)
   return true
  }
  if(p===screen&&o){

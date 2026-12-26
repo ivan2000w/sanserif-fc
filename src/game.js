@@ -1,3 +1,5 @@
+import {atelier} from './atelier.js'
+import {receiving} from './combinations.js'
 import {goalCue,goalMusic,songControls} from './anthem.js'
 import {targetFor} from './throwin.js'
 import {strengths,gifts,give,offered} from './gifts.js'
@@ -254,9 +256,14 @@ function profile(id){
  bind('back',backFromCard)
  bind('choose',()=>{if(sel>=0&&sel!==index){swap(index)}else sel=index;board=true;showRoster()})
 }
+function showAtelier(id){
+ modal('','atelierMode')
+ state='studio'
+ atelier($('modal'),def,id,i=>GSphotos[i],showStudio)
+}
 function showStudio(id){
  const player=roster.find(q=>q.id===id)
- modal('<div class="bar"><div><small>Sanserif FC &nbsp; / &nbsp; N° '+num(player)+' · '+player.role+'</small><h2>'+player.full+'</h2></div><button id="back">Retour</button></div>'+
+ modal('<div class="bar"><div><small>Sanserif FC &nbsp; / &nbsp; N° '+num(player)+' · '+player.role+'</small><h2>'+player.full+'</h2></div><button id="editFace">Atelier 3D</button><button id="back">Retour</button></div>'+
  '<div class="preview"><div id="model"></div><img class="sourcePhoto" alt="Portrait du club" src="'+GSphotos[id]+'"><div class="dragNote">↔ &nbsp; Fais glisser pour tourner</div></div>'+
  '<div class="poseControls"><button id="prev" aria-label="Joueur précédent">←</button><button data-pose="0" aria-pressed="true">Visage</button><button data-pose="1" aria-pressed="false">Maillot</button><button data-pose="4" aria-pressed="false">Corps</button><button data-pose="2" aria-pressed="false">Course</button><button id="next" aria-label="Joueur suivant">→</button></div>'+
  '<div class="choiceBar"><label for="celebration">Célébration</label><select id="celebration">'+[...styles].map(([k,name])=>'<option value="'+k+'" '+(choices[id]===k?'selected':'')+'>'+name+'</option>').join('')+'</select><button data-pose="3" aria-pressed="false">Aperçu</button></div><div id="saved" role="status">Le choix de l’hôte s’applique en ligne.</div>','studio')
@@ -265,6 +272,7 @@ function showStudio(id){
   document.querySelector('[data-pose="3"]').click()
  }
  bind('back',()=>profile(id))
+ bind('editFace',()=>showAtelier(id))
  const changePlayer=delta=>{
   const pose=document.querySelector('[data-pose][aria-pressed=true]')?.dataset.pose
   showStudio((id+delta+32)%32)
@@ -756,6 +764,7 @@ let ball=null
 const stamp=()=>window.event?.timeStamp||performance.now()
 const carrying=()=>!!match&&!match.pk&&!match.throwIn&&!match.delay&&match.owner===match.active&&(!!match.active.slot||!match.wait)
 // Holding this without the ball sends the own goalkeeper out.
+const awaiting=()=>!!match&&!match.pk&&!match.delay&&!match.throwIn&&receiving(match,match.active)
 const guarding=()=>!!match&&!match.pk&&(match.owner||match.last)?.side!==match.active.side
 const shielding=()=>down('KeyG')&&(!carrying()||!!ball&&performance.now()-ball.at>230)
 const pressing=()=>(shielding()?2:down('KeyC')?1:0)+(down('KeyE')&&guarding()?4:0)
@@ -767,7 +776,7 @@ function flickStick(aim){
  execute('Switch',.5,0,aim)
 }
 // A tap on L1 or E alone sends a team-mate on a run.
-let nod=null
+let nod=null,returnPlayer=null
 function dribble(aim){
  if(state!=='game'||!carrying())return
  const close=down('KeyG')&&!!ball&&stamp()-ball.at>300
@@ -788,11 +797,12 @@ function hit(k){
   }
   return
  }
- nod=k==='KeyE'&&carrying()&&!meter.key?stamp():null
+ returnPlayer=k==='KeyE'&&awaiting()&&!meter.key?match.active:null
+ nod=k==='KeyE'&&(carrying()||returnPlayer)&&!meter.key?stamp():null
  const label={Space:'Passe',KeyX:shoots(match,match.active)?'Frappe':'Relance',KeyC:'Profondeur',KeyV:'Lob'}[k]
  if(!match.throwIn){
   if(k==='KeyG'&&carrying()&&match.active.grip)return execute('Skill',.5)
-  if(k==='KeyG'){ball=carrying()?{at:stamp(),used:false}:null;return}
+  if(k==='KeyG'){ball=carrying()||awaiting()?{at:stamp(),used:false,waiting:awaiting()?match.active:null}:null;return}
   if(k==='Skill')return dribble([0,0])
   if(steps[k]&&down('KeyG'))return dribble(world(...steps[k]))
   // Shoot, then pass: a fake shot.
@@ -803,7 +813,7 @@ function hit(k){
   if(match.active===match.owner&&!match.throwIn.target)meter.start(k,k==='Space'?'Touche':'Touche longue',match)
   return
  }
- if(match.owner===match.active){latched=pads();meter.start(k,label,match)}
+ if(match.owner===match.active||match.active.slot&&match.travel?.kind==='pass'&&match.travel.target===match.active){latched=pads();meter.start(k,label,match)}
  else execute(k)
 }
 // The celebration of this goal, picked while the scorer runs.
@@ -845,12 +855,17 @@ function release(key){
  keys.delete(key)
  if(state!=='game')return
  if(key==='KeyE'&&nod!==null){
-  if(stamp()-nod<260&&carrying()&&!meter.key)execute('Run')
+  if(stamp()-nod<260&&!meter.key){
+   if(returnPlayer){if(awaiting()&&match.active===returnPlayer)execute('Switch',.5,0,move())}
+   else if(carrying())execute('Run')
+  }
+  returnPlayer=null
   nod=null;return
  }
  if(key==='KeyG'){
   const tap=ball&&!ball.used&&stamp()-ball.at<230
-  if(tap)dribble([0,0])
+  if(tap&&ball.waiting){if(awaiting()&&match.active===ball.waiting&&!meter.key)execute('Leave')}
+  else if(tap)dribble([0,0])
   ball=null;return
  }
  const mod=match.pk||match.throwIn?0:chosen(key)
@@ -872,11 +887,14 @@ window.addEventListener('blur',()=>{resetKeys();if(state==='game'){if(online.pla
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='game'){if(online.playing)online.halt();else pause()}})
 const touch=thumbs($('pad'),$('petals'),{
  // The sprint button dribbles while you have the ball; the stick still sprints.
- key:key=>key!=='ShiftLeft'||!match?key:carrying()?'KeyG':guarding()?'KeyE':key,
+ key:key=>key!=='ShiftLeft'||!match?key:carrying()||awaiting()?'KeyG':guarding()?'KeyE':key,
  // Variations exist only for the player on the ball.
  slides:key=>key==='KeyG'?'skill':['Space','KeyX','KeyC','KeyV'].includes(key)&&carrying()&&(key==='KeyX'?'shot':'pass'),
  name:(key,mod)=>mod===4?'Feinte':moveLabel(match,match.active,key,mod),
- hit,release,skill:(x,z)=>dribble(world(x,z)),
+ hit,release,skill:(x,z)=>{
+  if(awaiting()&&ball?.waiting){ball.used=true;execute('Switch',.5,0,world(x,z))}
+  else dribble(world(x,z))
+ },
  abort:key=>{meter.abort(key);keys.delete(key);if(key==='KeyG')ball=null}
 })
 // The stick appears under the thumb, anywhere on the left of the screen.
@@ -1056,8 +1074,9 @@ function paint(dt){
  const passKey=controller?(playstation?'✕':'A'):navigator.maxTouchPoints?'Courte':'Espace'
  const longKey=controller?(playstation?'□':'X'):navigator.maxTouchPoints?'Longue':'V'
  const throwHelp='Vise · Maintiens puis relâche<br>'+passKey+' &nbsp; Courte &nbsp; · &nbsp; '+longKey+' &nbsp; Longue'
- put('tips',taking?throwHelp:controller?off?playstation?'✕ Changer · ○ Tacle · □ Glissé<br>△ Presse · L2 Contenir · R2 Sprint<br>Stick droit &nbsp; Choisir le joueur · L1 maintenu &nbsp; Gardien':'A &nbsp; Changer &nbsp; · &nbsp; B &nbsp; Tacle &nbsp; · &nbsp; X &nbsp; Glissé<br>Y &nbsp; Presse &nbsp; · &nbsp; LT &nbsp; Contenir &nbsp; · &nbsp; RT &nbsp; Sprint<br>Stick droit &nbsp; Choisir le joueur · LB maintenu &nbsp; Gardien':a===m.owner&&a.grip?playstation?'Stick &nbsp; Marcher avec le ballon<br>✕ Relance courte · □ Dégagement<br>L2 &nbsp; Poser le ballon au pied':'Stick &nbsp; Marcher avec le ballon<br>A &nbsp; Relance courte &nbsp; · &nbsp; X &nbsp; Dégagement<br>LT &nbsp; Poser le ballon au pied':playstation?'✕ Passe · ○ Tir · L1 Lancer un appel<br>□ Lob · △ Profondeur · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe &nbsp; · &nbsp; B &nbsp; Tir &nbsp; · &nbsp; LB Lancer un appel<br>X &nbsp; Lob &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir &nbsp; · &nbsp; E maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?'Flèches &nbsp; Marcher avec le ballon<br>Espace &nbsp; Relance courte &nbsp; · &nbsp; V &nbsp; Dégagement<br>G &nbsp; Poser le ballon au pied':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur &nbsp; · &nbsp; E &nbsp; Appel<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
- let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir',m.owner===a&&carrying()?a.grip?'Au pied':'Dribble':off?'Gardien':'Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
+ const receiveTip=controller?'Stick droit · Orienter le passeur<br>'+(playstation?'L2':'LT')+' bref · Laisser filer':'Direction + E bref · Orienter le passeur<br>G bref · Laisser filer'
+ put('tips',taking?throwHelp:receiving(m,a)?receiveTip:controller?off?playstation?'✕ Changer · ○ Tacle · □ Glissé<br>△ Presse · L2 Contenir · R2 Sprint<br>Stick droit &nbsp; Choisir le joueur · L1 maintenu &nbsp; Gardien':'A &nbsp; Changer &nbsp; · &nbsp; B &nbsp; Tacle &nbsp; · &nbsp; X &nbsp; Glissé<br>Y &nbsp; Presse &nbsp; · &nbsp; LT &nbsp; Contenir &nbsp; · &nbsp; RT &nbsp; Sprint<br>Stick droit &nbsp; Choisir le joueur · LB maintenu &nbsp; Gardien':a===m.owner&&a.grip?playstation?'Stick &nbsp; Marcher avec le ballon<br>✕ Relance courte · □ Dégagement<br>L2 &nbsp; Poser le ballon au pied':'Stick &nbsp; Marcher avec le ballon<br>A &nbsp; Relance courte &nbsp; · &nbsp; X &nbsp; Dégagement<br>LT &nbsp; Poser le ballon au pied':playstation?'✕ Passe · ○ Tir · L1 Lancer un appel<br>□ Lob · △ Profondeur · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe &nbsp; · &nbsp; B &nbsp; Tir &nbsp; · &nbsp; LB Lancer un appel<br>X &nbsp; Lob &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir &nbsp; · &nbsp; E maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?'Flèches &nbsp; Marcher avec le ballon<br>Espace &nbsp; Relance courte &nbsp; · &nbsp; V &nbsp; Dégagement<br>G &nbsp; Poser le ballon au pied':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur &nbsp; · &nbsp; E &nbsp; Appel<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
+ let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir',receiving(m,a)?'Filer':m.owner===a&&carrying()?a.grip?'Au pied':'Dribble':off?'Gardien':'Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
  let txt=ttl>0?toast:m.wait?duo?duoPrompt(m):prompt(m,a):''
  if(m.throwIn){
   const side=m.owner.side?m.rival.name.slice(4):'Sanserif'
@@ -1084,6 +1103,10 @@ window.addEventListener('hashchange',()=>{
 for(const type of ['pointerdown','keydown'])window.addEventListener(type,()=>{if(online.room||sound&&sound.state!=='running')unlock()},{capture:true,passive:true})
 if(online.invited)online.arrive()
 else if(location.hash==='#musique'){before='home';setup()}
+else if(/^#atelier(-[0-9]+)?$/.test(location.hash)){
+ fromCard='home';before='home'
+ showAtelier(def.find(p=>p.no===Number(location.hash.slice(9)))?.id??13)
+}
 else if(location.hash==='#joueurs'||/^#visage-\d+$/.test(location.hash)){
  fromCard='home';before='home'
  showStudio(def.find(p=>p.no===Number(location.hash.slice(8)))?.id??2)

@@ -2,27 +2,48 @@
 import {begin,doing,HEADER} from './acts.js'
 import {missed} from './pause.js'
 const range=(v,a,b)=>Math.max(a,Math.min(b,v))
-const post=3.66,bar=2.44,touch=.18
+const post=3.66
+const {abs,hypot,sign,min,max,sqrt}=Math
 
 function loose(m,kind,p){
  m.travel={kind,p,age:0,target:null,through:false,lead:null,land:null}
  m.setup=null
 }
-// The frame of the goal, tested where the ball crosses the line this tick.
-export function rebound(m,x0,z0){
- const b=m.b
- if(Math.abs(x0)>=52.5||Math.abs(b.x)<52.5||m.travel?.kind==='throw')return false
- const end=Math.sign(b.x),k=(52.5-Math.abs(x0))/Math.abs(b.x-x0),z=z0+(b.z-z0)*k
- const side=Math.abs(z)-post
- const upright=Math.abs(side)<touch&&b.y<bar+touch
- const across=!upright&&side<0&&Math.abs(b.y-bar)<touch
- if(!upright&&!across)return false
- b.x=end*52.28;b.z=z
- b.vx*=-(.38+Math.random()*.2)
- if(upright)b.vz=Math.sign(z)*Math.sign(side||1)*(1.5+Math.random()*4)
- else b.vy=b.y>bar?2.2:-2.5
+// Sweep the ball against the three cylinders. A fast shot can travel
+// farther than the diameter of the post in a single physics step.
+function woodwork(b,x0,y0,z0,dt,until=1){
+ if(max(abs(x0),abs(b.x))<52.31||min(z0,b.z)>3.84||max(z0,b.z)<-3.84||min(y0,b.y)>2.62)return
+ const end=sign(x0||b.x)*52.5,dx=b.x-x0,dy=b.y-y0,dz=b.z-z0
+ let hit=null
+ function pole(bar,center){
+  const x=x0-end,r=(bar?y0:z0)-center,v=bar?dy:dz
+  const a=dx*dx+v*v,k=x*dx+r*v,c=x*x+r*r-.18**2
+  if(a<1e-10||k>=0||k*k<a*c)return
+  const t=max(0,(-k-sqrt(k*k-a*c))/a)
+  if(t>until||hit&&t>=hit.t)return
+  if(bar?abs(z0+dz*t)>3.66:y0+dy*t>2.44)return
+  const length=hypot(x+dx*t,r+v*t)||1
+  hit={t,nx:(x+dx*t)/length,n:(r+v*t)/length,bar}
+ }
+ pole(false,-3.66);pole(false,3.66);pole(true,2.44)
+ if(!hit)return
+ const {t,nx,n,bar}=hit,ny=bar?n:0,nz=bar?0:n
+ const impulse=1.74*(b.vx*nx+b.vy*ny+b.vz*nz)
+ b.vx-=impulse*nx;b.vy-=impulse*ny;b.vz-=impulse*nz
+ const remaining=dt*(1-t)
+ b.x=x0+dx*t+b.vx*remaining+.002*nx
+ b.y=max(.205,y0+dy*t+b.vy*remaining+.002*ny)
+ b.z=z0+dz*t+b.vz*remaining+.002*nz
+ return bar?'bar':'post'
+}
+
+export function rebound(m,x0,z0,y0=m.b.y,dt=0,until=1){
+ if(m.travel?.kind==='throw')return false
+ const frame=woodwork(m.b,x0,y0,z0,dt,until)
+ if(!frame)return false
  loose(m,'rebound',m.last)
- m.fx('post',upright?'Sur le poteau !':'Sur la barre !')
+ m.travel.frame=frame
+ m.fx('post',frame==='post'?'Sur le poteau !':'Sur la barre !')
  return true
 }
 // Hard shots are pushed away, either behind for a corner or back into play.
@@ -60,22 +81,23 @@ export function tip(m){
  return true
 }
 // Shoot pressed before the ball arrives: strike it at first touch.
-export function firstTime(m,p,move){
+export function firstTime(m,p,move,power,mod){
  const t=m.travel
  if(m.owner||!t||!p.slot||p.block>0)return false
  const goal=Math.hypot(52.5*m.dir(p.side)-p.x,p.z),gap=Math.hypot(m.b.x-p.x,m.b.z-p.z)
  const mine=t.target===p&&t.p.side===p.side||(t.kind==='parry'||t.kind==='rebound')&&gap<7
- if(!mine||goal>30)return false
- p.volley={until:m.elapsed+Math.max(1.7,t.land&&t.target===p?2.6-t.age:0),move:[...move]}
+ if(!mine||goal>30&&power===undefined)return false
+ p.volley={flight:t.token??={},power,mod,until:m.elapsed+Math.max(1.7,t.land&&t.target===p?2.6-t.age:0),move:[...move]}
  return true
 }
 export function finish(m,p,height){
  const v=p.volley
  delete p.volley
  if(!v||v.until<m.elapsed||m.owner!==p)return
- const header=height>1.25,q=header?.1:.55
+ const header=height>1.25,q=header?.1:v.power??.55
  const foe=Math.min(...m.teams[1-p.side].map(f=>Math.hypot(f.x-p.x,f.z-p.z)))
- m.fire('shot',null,v.move,false,q)
+ if(v.mod&&!header)m.play(p,'KeyX',v.move,q,v.mod)
+ else m.fire('shot',null,v.move,false,q)
  // Start from the height of the contact and still arrive under the bar.
  const b=m.b,flight=Math.max(.1,m.travel.flight||0)
  b.vy-=(height-b.y)/flight;b.y=height

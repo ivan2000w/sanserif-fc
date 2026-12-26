@@ -1,3 +1,5 @@
+import {contact as sweep,deflect as reflect} from './impact.js'
+import {directReturn,leave,bypass} from './combinations.js'
 import {thread} from './lane.js'
 import {face,shuffle,soar} from './guard.js'
 import {comeOut,reacts,stretch,smother,between} from './keeper.js'
@@ -40,7 +42,7 @@ function nearest(list,p,exc){let best=Infinity,out;for(let q of list)if(q!==exc&
 export class Match{
  constructor(squad,opts,fx){
  this.rival=opts.rival||rivals.rouges;this.marks=new Map();this.celebrations=choices;this.gifts=gifts;this.opts=opts;this.fx=fx;this.squad=squad
- this.p=[];this.b={x:0,y:.2,z:0,vx:0,vz:0,vy:0};this.half=1;this.elapsed=0;this.fouls=[0,0];this.sentOff=[];this.extra=0;this.lost=0;this.stats=[0,1].map(()=>({goals:0,passes:0,tries:0,shots:0,steals:0,time:0}));this.log=[]
+ this.p=[];this.b={wet:+(opts.weather===2),x:0,y:.2,z:0,vx:0,vz:0,vy:0};this.half=1;this.elapsed=0;this.fouls=[0,0];this.sentOff=[];this.extra=0;this.lost=0;this.stats=[0,1].map(()=>({goals:0,passes:0,tries:0,shots:0,steals:0,time:0}));this.log=[]
  for(let i=0;i<22;i++){let slot=i%11,side=+(i>10),q={slot,side,slide:0,dive:0,phase:i,ang:0,kick:0,tired:0,block:0}
  this.p.push(q)}
  const [blue,red]=[0,1].map(i=>readTactic(opts.tactics?.[i]))
@@ -64,7 +66,7 @@ export class Match{
  resetPress(this)
  this.throwIn=null;this.delay=0;this.manual=0;this.restart=null;this.time=0;this.last=null;this.travel=null
  // The clock may have started again: forget every moment noted on it.
- for(let p of this.p){for(const k of ['guard','settled','chase','cover','coverAt','challengeAt','turned','throwPhase','out','lean','up','volley','next','skill','skillAt','trickAt','boost','go','shield','contain','act','grip','stab','sent'])delete p[k];p.fall=0;let {x,z}=p.post,dir=this.dir(p.side)
+ for(let p of this.p){for(const k of ['guard','settled','chase','cover','coverAt','challengeAt','turned','throwPhase','out','lean','up','volley','next','skill','skillAt','trickAt','boost','go','shield','contain','act','grip','stab','sent','returnRun'])delete p[k];p.fall=0;let {x,z}=p.post,dir=this.dir(p.side)
  Object.assign(p,{x:dir*(!p.slot?-50.5:p.slot===10&&p.side===side?-.7:Math.min(p.side===side?-3:-10,x-6)),z:dir*z,vx:0,vz:0,block:0,slide:0,dive:0,ang:dir*Math.PI/2,kick:0})
  if(p.side===side&&p.slot===formations[this.shapes[side]].second){p.x=-5*dir;p.z=(z<0?-3:3)*dir}
  // Leave the centre circle open in front of the kick-off.
@@ -83,13 +85,18 @@ export class Match{
  this.corner=null;this.free=null;this.dead=null
  clearCalls(this)
  const previous=(q||this.travel?.p)
- endSkill(q);delete p.go;p.held=0
+ endSkill(q);delete p.go;delete p.returnRun;p.held=0
+ if(previous&&previous.side!==p.side)for(const r of this.teams[previous.side])if(r.returnRun){delete r.returnRun;delete r.go}
  const turnover=previous&&previous.side!==p.side
  // Hands on everything but what a team-mate plays to him on purpose.
  p.grip=hands(this,p,this.b)&&(previous?.side!==p.side||!q&&!['pass','throw'].includes(this.travel?.kind))
  this.touched(p,q);touched(this,p)
  if(turnover)this.counterTime=2.65
- for(const player of this.p)delete player.challengeAt
+ for(const player of this.p){
+  delete player.challengeAt
+  if(player.next&&(player!==p||player.next.flight!==this.travel?.token))delete player.next
+  if(player.volley?.flight&&(player!==p||player.volley.flight!==this.travel?.token))delete player.volley
+ }
  this.pressPlan=null
  if(this.travel&&this.travel.kind==='pass'&&this.travel.p.side===p.side&&this.travel.p!==p){
  this.stats[p.side].passes++;this.mark(this.travel.p,'passes');this.setup={from:this.travel.p,to:p}
@@ -191,7 +198,9 @@ export class Match{
  endSkill(p);p.slide=0
  // Nobody plays their own restart twice in a row.
  const fresh=!!(this.dead||this.corner||this.free);this.dead=null
- begin(p,kind==='shot'||through===2?SHOT:p.grip?ROLL:PASS,undefined);p.grip=false
+ // The boot nearest the ball leads. Use the natural stride when centred.
+ const lateral=(this.b.x-p.x)*Math.cos(p.ang)-(this.b.z-p.z)*Math.sin(p.ang)
+ begin(p,kind==='shot'||through===2?SHOT:p.grip?ROLL:PASS,Math.abs(lateral)>.045?Math.sign(lateral):undefined);p.grip=false
  let dir=this.dir(p.side),b=this.b,s=this.stats[p.side],x,z,speed,shot=null
  const driven=style==='driven'
  if(kind==='pass'){
@@ -239,6 +248,7 @@ export class Match{
  judgePass(this,p,!!this.corner||kind==='throw'||!p.slot&&this.restartName==='Relance du gardien'&&this.time<3)
  const penalty=!!this.free?.penalty;if(this.free)release(this,kind==='shot');this.free=null
  this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null,style,curl:shot?.curl||0,flight:shot?.flight||0,pace:shot?.speed||0,near:!!shot&&dir*x-dir*b.x<17,penalty,fresh}
+ delete p.returnRun
  if(style==='onetwo')p.go=this.elapsed+2.4
  if(!p.side&&kind==='pass')this.active=target
  }
@@ -276,6 +286,11 @@ export class Match{
  // The passer keeps going after a one-two and offers the return ball.
  runOn(p,dt){
  if(!(p.go>this.elapsed)||(this.owner||this.last).side!==p.side)return false
+ if(p.returnRun){
+  const {x,z}=p.returnRun
+  if(length(p.x-x,p.z-z)<.8){delete p.go;delete p.returnRun;return false}
+  this.walk(p,x,z,8.9,dt);return true
+ }
  const dir=this.dir(p.side)
  this.walk(p,dir*Math.min(49,dir*p.x+9),p.z*.96,8.9,dt)
  return true
@@ -287,25 +302,28 @@ export class Match{
  m=heading(m)
  if(this.throwIn){if(this.active===this.owner)beginThrow(this,key,m,power);return}
  let a=this.active,p=this.owner
+ if(key==='Leave'){leave(this,a,m);return}
+ if(key==='Switch'&&directReturn(this,a,aim||m))return
  if(key==='Run'){if(p===a&&p.slot&&!this.free&&!this.corner&&!this.dead)sendRun(this,p,m);return}
  if(key==='Switch'){
  if(p&&!p.side||coming(this,a))return
  const q=pointed(this,a,aim||m);if(q){this.passed=a;this.active=q;this.manual=2.2}
  return
  }
+ if(this.travel?.leave&&this.travel.target===a)delete this.travel.leave
  if(p&&!p.side){this.play(p,key,m,power,mod,aim);return}
  if(key==='Skill'||key==='Feint')return
  this.wait=false
  if(key==='Space'){
- if(queue(this,a,key,m,mod))return
+ if(queue(this,a,key,m,mod,power))return
  const best=this.relief()
  if(best){this.passed=a;this.active=best;this.manual=1.8}
- }else if((key==='KeyV'||key==='KeyC')&&queue(this,a,key,m,mod)){
+ }else if((key==='KeyV'||key==='KeyC')&&queue(this,a,key,m,mod,power)){
  return
  }else if(key==='KeyV'&&a.block<=0&&!coming(this,a)){
  let [dx,dz]=(m[0]||m[1])?unit(...m):unit(this.b.x-a.x,this.b.z-a.z)
  a.vx=dx*10.9;a.vz=dz*10.9;a.ang=Math.atan2(dx,dz);a.slide=.57;a.block=.84;begin(a,SLIDE)
- }else if(key==='KeyX'&&(jumpFor(this,a,m)|firstTime(this,a,m))){
+ }else if(key==='KeyX'&&(jumpFor(this,a,m)|firstTime(this,a,m,power,mod))){
  return
  }else if(key==='KeyX'&&a.block<=0&&!coming(this,a)){
  a.kick=1;let [dx,dz]=unit(this.b.x-a.x,this.b.z-a.z)
@@ -326,7 +344,7 @@ export class Match{
  if(!o||o.side===p.side||p.off){delete p.stab;return}
  const d=D(b,p),{tackle}=trait(this,p),help=helped(this,p)
  if(t<.15&&d>.5){const [x,z]=unit(b.x+o.vx*.06-p.x,b.z+o.vz*.06-p.z);p.vx=x*11;p.vz=z*11}
- if(t>.06&&d<1.02+.45*help+tackle&&d<D(o,p)+.3+.5*help&&this.canTackle(p)){
+ if(t>.06&&(b.x-p.x)*p.vx+(b.z-p.z)*p.vz>=-.1&&d<1.02+.45*help+tackle&&d<D(o,p)+.3+.5*help&&this.canTackle(p)){
   delete p.stab
   if(D(o,p)<1.9&&judge(this,p,o,'lunge'))return
   if(!pokeLoose(this,p,o,false,.15+.5*range((d-.5)/.6,0,1)))this.claim(p)
@@ -342,7 +360,8 @@ export class Match{
   const open=o.shield||!protectedFrom(this,p)
   // One verdict per slide.
   if(p.judged!==this.touch&&(open||D(p,o)<1.15)){p.judged=this.touch;if(judge(this,p,o,'slide'))return}
-  if(open){if(!pokeLoose(this,p,o,true)){p.block=0;this.claim(p)}}
+  const b=this.b,facing=(b.x-p.x)*Math.sin(p.ang)+(b.z-p.z)*Math.cos(p.ang)
+  if(open&&D(p,b)<1.57&&facing>-.17&&D(p,b)<=D(p,o)+.21){if(!pokeLoose(this,p,o,true)){p.block=0;this.claim(p)}}
  }
  return}
  p.dive=Math.sign(p.dive||0)*Math.max(0,Math.abs(p.dive||0)-dt*2.4)
@@ -497,8 +516,23 @@ export class Match{
  }
  ball(dt){
  let b=this.b,o=this.owner,t=this.travel
- const x0=b.x,z0=b.z
+ const x0=b.x,y0=b.y,z0=b.z
  if(o){this.follow(dt)
+ // During a dribble the ball has its own rolling velocity. Avoid treating
+ // placed balls, scripted skills and an initial trap as a full-speed kick.
+ if(dt>0&&this.roll&&!this.roll.coming&&this.guard<=0&&atFeet(this,o)&&!o.skill&&this.opts.loose!==0&&length(b.x-x0,b.z-z0)<.6){
+  const hit=sweep(this,x0,y0,z0,dt)
+  if(hit){
+   const p=hit.p
+   if(this.beforeContact(hit,x0,z0))return
+   b.vx=range((b.x-x0)/dt,-17,17);b.vz=range((b.z-z0)/dt,-17,17)
+   if(length(b.vx-p.vx,b.vz-p.vz)>8.8||p.side===o.side||p.block>0){
+    reflect(this,hit,dt);this.outOfPlay(hit.x,hit.z);return
+   }
+   Object.assign(b,{x:hit.x,y:hit.y,z:hit.z})
+   this.claim(p);this.follow();return
+  }
+ }
  if(this.outOfPlay(x0,z0))return
  if(this.guard<=0&&atFeet(this,o)){
  let close=this.teams[1-o.side].find(p=>p.block<=0&&challenge(this,p))
@@ -508,7 +542,29 @@ export class Match{
  }else{
  t.age+=dt
  fly(b,dt)
- if(rebound(this,x0,z0))return
+ // Find the first contact over the whole flight segment, before testing
+ // for a nearby receiver. A shot can clear an entire leg in one tick.
+ const fast=length(b.vx,b.vz,b.vy)>8
+ const hit=this.opts.loose!==0&&(fast||b.y>1||t.kind==='shot')&&!(t.kind==='throw'&&!t.entered)?sweep(this,x0,y0,z0,dt):null
+ if(rebound(this,x0,z0,y0,dt,hit?.f)){this.outOfPlay(x0,z0);return}
+ if(hit){
+  if(this.beforeContact(hit,x0,z0))return
+  const {p,part}=hit,glove=hands(this,p,hit)
+  const control=part==='boot'||part==='shin'||part==='thigh'
+  const deliberate=t.kind!=='shot'&&(!t.leave&&p===t.target||p.volley?.until>this.elapsed||doing(p,HEADER))
+  const hard=length(b.vx-p.vx,b.vz-p.vz,b.vy)
+  // Resolve actual keeper contact even on a shot that outruns the
+  // assisted catch radius. A clean catch keeps the existing keeper rules.
+  if(glove&&t.kind==='shot'&&hard<=29&&p.block<=0){
+   Object.assign(b,{x:hit.x,y:hit.y,z:hit.z})
+   this.mark(p,'saves');missed(t.p)
+   if(parry(this,p))return
+   p.dive=0;this.claim(p);this.follow();this.fx('save','Arrêt du gardien');return
+  }
+  if(!deliberate&&(t.leave&&p===t.target||!control||t.kind==='shot'||p.block>0||hard>13)){
+   reflect(this,hit,dt);this.outOfPlay(hit.x,hit.z);return
+  }
+ }
  astray(this)
  if(tip(this)){this.outOfPlay(x0,z0);return}
  const high=duel(this)
@@ -518,7 +574,8 @@ export class Match{
  if(high!=='wait'&&Math.abs(b.x)<=52.5+ballRadius&&Math.abs(b.z)<=34+ballRadius){
  let best,d=1e8,wide=1
  for(let p of this.p){
- if(p===t.p&&(t.kind==='throw'||t.fresh||t.age<.45)||p.block>0)continue
+ if(p.off||p===t.p&&(t.kind==='throw'||t.fresh||t.age<.45)||p.block>0||p===t.skip&&t.age<.14)continue
+ if(t.part&&t.age<.085||t.leave&&t.target===p)continue
  if(t.kind==='shot'&&t.p.side===p.side&&t.age<1.45)continue
  if(tooClose(t,p)||beaten(this,t,p))continue
  // A team-mate standing beside the passer lets the ball go by, and so does
@@ -527,6 +584,12 @@ export class Match{
  if(p.slot===0&&p.side===t.p.side&&Math.abs(p.x-b.x)>1.05)continue
  // Outside his area a goalkeeper has only his feet.
  const feet=p.slot||!hands(this,p,b)
+ if(feet&&fast&&this.opts.loose!==0){
+  if(t.kind==='shot'||t.part&&t.age<.14)continue
+  // Keep assisted low interceptions, but do not trap a chest-high pass
+  // or change a driven pass from a distance.
+  if(p!==t.target&&!p.volley&&(b.y>.94||length(b.vx,b.vz)>21)&&hit?.p!==p)continue
+ }
  let radius=feet?(t.target===p?1.6:t.kind==='shot'?.62:.88):this.reach(t,p)*stretch(t)
  radius*=reaction(this,t,p)
  if(t.kind==='pass'&&p.side!==t.p.side)radius*=trait(this,t.p).thread
@@ -546,6 +609,11 @@ export class Match{
   t.entered=true
  }
  this.outOfPlay(x0,z0)
+ }
+ beforeContact(hit,x0,z0){
+ if(Math.abs(hit.x)<=52.5+ballRadius&&Math.abs(hit.z)<=34+ballRadius)return false
+ Object.assign(this.b,{x:hit.x,y:hit.y,z:hit.z})
+ return this.outOfPlay(x0,z0)
  }
  outOfPlay(x0,z0){
  const b=this.b,exit=crossing(x0,z0,b)
@@ -611,6 +679,7 @@ export class Match{
  for(let p of this.p){
  p.shield=p.contain=false
  if(p.off)continue
+ if(this.travel?.leave&&bypass(this,p,dt))continue
  if(p.skill&&skillStep(this,p,dt))continue
  let human=this.humans&&this.own(p)
  if(human)this.humanStep(p,human,dt)

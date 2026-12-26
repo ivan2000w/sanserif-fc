@@ -11,6 +11,8 @@ const groups=[
   ['Couper ou remettre le son','M','Pause, puis □','Pause, puis X'],
   ['Régler le volume','Menu pause ou Réglages','Pause, puis ← →','Pause, puis ← →']]],
  ['Passes et centres',[
+  ['Orienter la course du passeur','Pendant la passe, direction + E bref','Stick droit','Stick droit'],
+  ['Laisser filer le ballon','G bref à la réception','L2 bref','LT bref'],
   ['Passe au sol','Espace','✕','A'],
   ['Passe tendue','R + Espace','R1 + ✕','RB + A'],
   ['Une-deux','E + Espace','L1 + ✕','LB + A'],
@@ -88,7 +90,7 @@ export const guideHTML=`
  ['Dribble, puis glisse','Sur le côté : crochet ou élastico. En arrière : râteau. Vers l’avant : coup du sombrero.'],
  ['Dribble maintenu','Protège le ballon avec le corps. Glisse ensuite sur le côté pour une roulette, vers l’avant pour un petit pont.']
  ])+tricks+`<h3>Touche</h3><p class="mini">Vise, puis choisis Courte ou Longue.</p>
- <h3>Passe à l’avance</h3><p class="mini">Appuie sur Passe, Appel ou Lob avant de recevoir le ballon : ton joueur le joue en une touche.</p>
+ <h3>Passe à l’avance</h3><p class="mini">Maintiens la passe ou le tir pendant que le ballon arrive. Relâche avant la réception pour jouer en une touche avec la puissance choisie.</p>
  <h3>Fautes</h3><p class="mini">Un tacle glissé par derrière est presque toujours sifflé. Au coup franc, vise un côté et maintiens Tir. Glisse à gauche pour contourner le mur, vers le haut pour passer au-dessus. Deux cartons jaunes font un rouge.</p>
  <h3>Hors-jeu</h3><p class="mini">Le nom du receveur passe au rouge s’il est trop avancé : attends qu’il revienne, ou joue vers un autre. Chaque hors-jeu sifflé est revu au ralenti, avec les deux lignes.</p>
  <p class="mini">Le jeu marche dans les deux sens. Le mode paysage montre plus de terrain. Pour jouer en plein écran sur iPhone, ouvre le menu Partager de Safari puis « Sur l’écran d’accueil ».</p></div>
@@ -96,10 +98,13 @@ export const guideHTML=`
  <p>Le triangle doré indique ton joueur. Une touche fait le geste simple. Ajoute <b>R</b> (R1, RB) pour la version tendue ou enroulée, <b>E</b> (L1, LB) pour la version lobée ou piquée. Tu peux l’ajouter pendant que tu charges : le nom du geste s’affiche sur la jauge.</p>
  <p><b>Puissance</b> · Maintiens puis relâche pour passer ou tirer. La jauge atteint 100 % en 0,85 s. Un appui bref suffit pour une passe courte.</p>`+groups.map(table).join('')+tricks+`
  <p><b>Dribbles au clavier</b> · Garde G enfoncé et appuie sur une nouvelle direction. Le geste part tout de suite.</p>
+ <p><b>Après la passe</b> · Pendant le trajet du ballon, indique au passeur où courir avec le stick droit ou une direction et un appui bref sur E. Si un ami contrôle le passeur, il choisit sa course.</p>
+ <p><b>Laisser filer</b> · Sur une passe au sol, donne une impulsion sur G, L2 ou LT assez tôt pour t’écarter. Un joueur placé derrière toi peut reprendre le ballon. Sinon, poursuis ta course. Sur écran tactile, touche Filer pour laisser passer le ballon ou glisse depuis ce bouton pour orienter la course du passeur.</p>
+ <p><b>Conduite</b> · Incline légèrement le stick pour garder le ballon près du pied. Relâche le sprint avant de tourner. Les frappes peuvent dévier sur un joueur ou le cadre du but.</p>
  <p><b>Touche</b> · Vise avec les flèches ou le stick. Maintiens puis relâche la passe (Espace, ✕ ou A) pour servir le joueur proche. Au-delà de 73 %, la touche devient longue. Utilise le lob (V, □ ou X) pour jouer long.</p>
  <p><b>Fautes</b> · Un tacle glissé par derrière est presque toujours sifflé. À portée de but, vise un côté et dose le tir (X, ○ ou B), avec R pour contourner le mur ou E pour passer au-dessus. Une faute dans la surface donne un penalty. Deux cartons jaunes font un rouge.</p>
  <p><b>Hors-jeu</b> · Le nom du receveur passe au rouge s’il est trop avancé : attends qu’il revienne, ou joue vers un autre. Chaque hors-jeu sifflé est revu au ralenti, avec les deux lignes. Pas de hors-jeu sur une touche, un corner ou une relance du gardien.</p>
- <p><b>En une touche</b> · Appuie sur une passe avant de recevoir le ballon : ton joueur la donne dès qu’il le touche. Une étiquette verte montre qui recevra ta passe. En défense, le triangle blanc montre le joueur que tu vas prendre.</p>
+ <p><b>En une touche</b> · Dose la passe ou la frappe pendant le trajet du ballon. Relâche avant le contrôle. Une interception annule le geste. Une étiquette verte montre qui recevra ta passe. En défense, le triangle blanc montre le joueur que tu vas prendre.</p>
  <p><b>Mini-carte</b> · Toi en jaune, ton équipe en ronds numérotés, l’adversaire en carrés. La ligne pointillée et le nom montrent qui recevra ta passe : change de direction pour choisir quelqu’un d’autre. Taille dans les Réglages.</p>
  <p><b>Appels de balle</b> · Repère la main levée et le cercle vert sur la mini-carte. Sans viser, joue court (Espace, ✕ ou A) ou en profondeur (C, △ ou Y) pour servir le coéquipier qui fait cet appel. Pour choisir un autre joueur, vise dans sa direction. Tu peux aussi demander l’appel toi-même : un appui bref sur E (L1, LB) envoie un coéquipier vers le but, de préférence dans la direction où tu cours. Attends qu’il parte, puis joue en profondeur.</p>
  <p><b>Corner et reprise</b> · Au corner, le lob (V, □ ou X) envoie un centre dans la surface. Appuie sur le tir (X, ○ ou B) avant l’arrivée du ballon pour reprendre de la tête ou de volée. Le même geste marche sur une passe ou un ballon repoussé.</p>

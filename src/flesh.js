@@ -81,14 +81,53 @@ export function hairLight(material,gloss=1,ribbons=false){
 // Skin of the head: pores, softer light, a drier forehead and shinier nose.
 // `bare` is the green of the player's plain skin. Where the paint is much darker
 // there is beard, and hair does not shine like skin.
-export function faceSkin(material,bare=.05){
+// Features are anchored in the undeformed head. Keep the fine relief out of
+// the beard, warm the cheeks during effort and vary oil across the T-zone.
+const complexion=`
+vec3 skinP=vRest*1000.;
+float skinX=abs(skinP.x), skinY=skinP.y;
+// Soften painted beard shadow as well as the individual shortened hairs.
+if(trim>0.){
+ float beard=(1.-smoothstep(-56.,-32.,skinY))*smoothstep(-20.,49.,skinP.z);
+ float away=1.-smoothstep(0.,1.,(skinY+82.)/12.)*(1.-smoothstep(16.,25.,skinX));
+ float tint=trim*beard*away*(1.-smoothstep(.23,.7,diffuseColor.g/bare));
+ diffuseColor.rgb=mix(diffuseColor.rgb,bare*vec3(1.38,.72,.51),tint);
+}
+float mask=smoothstep(22.,75.,skinP.z)*smoothstep(.35,.9,diffuseColor.g/bare);
+vec2 cheekUV=(vec2(skinX,skinY)-vec2(45.,-24.))/vec2(23.,20.);
+float blush=exp(-dot(cheekUV,cheekUV))*mask;
+float nose=(1.-smoothstep(8.,24.,skinX))*smoothstep(-47.,-23.,skinY)*(1.-smoothstep(15.,39.,skinY))*mask;
+float browOil=smoothstep(18.,46.,skinY)*(1.-smoothstep(55.,86.,skinY))*mask;
+vec2 socketUV=(vec2(skinX,skinY)-uLid.xy)/vec2(21.,13.);
+float socket=exp(-dot(socketUV,socketUV))*mask;
+vec2 lipUV=(vec2(skinX,skinY)-vec2(0.,uMouth.x))/vec2(uMouth.z,7.+.5*uMouth.y);
+float lip=(1.-smoothstep(.52,1.28,length(lipUV)))*mask;
+vec2 flow=vRest.xy+vec2(vRest.z*.42,-vRest.z*.31);
+float mottling=texture2D(pores,flow*4.6).g-.5;
+float detail=texture2D(pores,flow*22.7).r-.5;
+vec3 warmth=vec3(.094,-.046,-.042);
+diffuseColor.rgb*=1.+warmth*(blush*(.54+.61*uGaze.z)+.48*nose+.55*lip)
+ +mask*(mottling*vec3(.17,.085,.065)+detail*.135)
+ -socket*vec3(.17,.20,.21);
+// Shallow folds from the nostril to the corner of the mouth during a smile.
+float lineX=skinX-(24.-.51*(skinY+36.)+.86*sin(skinY*.12));
+float fold=exp(-lineX*lineX*.13)*smoothstep(-75.,-54.,skinY)*(1.-smoothstep(-43.,-29.,skinY));
+diffuseColor.rgb*=1.-mask*fold*(.024+.092*uMood.y);
+float creases=abs(skinY+12.+.009*(skinX-31.)*(skinX-31.));
+diffuseColor.rgb*=1.-(.045+.085*uMood.y)*exp(-creases*creases*.52)*smoothstep(12.,23.,skinX)*(1.-smoothstep(38.,58.,skinX))*mask;
+`
+export function faceSkin(material,bare=.05,trim=0){
  material.onBeforeCompile=shader=>{
-  shader.uniforms.pores=skinRelief();shader.uniforms.bare={value:bare}
+  shader.uniforms.pores=skinRelief();shader.uniforms.bare={value:bare};shader.uniforms.trim={value:trim}
   shader.vertexShader='varying vec3 vRest,vRestNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;vRestNormal=normal;')
-  shader.fragmentShader=shader.fragmentShader.replace('void main() {','uniform float bare;\n'+poreCode+'void main() {')
-   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nfloat shine=smoothstep(.4,.85,diffuseColor.g/bare);roughnessFactor=mix(1.,roughnessFactor,shine);')
-   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nporous(normal,diffuseColor.rgb,1.,46.,vec2(1.,0.));')
-   .replace('#include <lights_fragment_end>',scatter('1.','shine*smoothstep(.01,.12,diffuseColor.g)'))
+  shader.fragmentShader=shader.fragmentShader.replace('void main() {','uniform float bare,trim;\n'+poreCode+'void main() {')
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+complexion+`
+   float shine=smoothstep(.4,.85,diffuseColor.g/bare);
+   float oil=clamp(.52*nose+.35*browOil+.36*lip+.12*uGaze.z+.16*detail,0.,1.);
+   roughnessFactor=mix(.93,clamp(.66-.31*oil+.075*mottling,.38,.79),shine);
+   `)
+   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nporous(normal,diffuseColor.rgb,shine*(.98+.53*blush),38.,vec2(1.,0.));')
+   .replace('#include <lights_fragment_end>',scatter('1.','shine*(.38+.81*oil)*smoothstep(.005,.07,diffuseColor.g)'))
  }
  material.customProgramCacheKey=()=>'face'
  return material

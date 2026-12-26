@@ -1,3 +1,4 @@
+import {expression} from './expression.js'
 import distance from './distance.sfc'
 import faces from './faces.sfc'
 import brown from './eye-0.webp'
@@ -138,6 +139,11 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    if(vest)printVest(v.map.image.getContext('2d'))
    else printKit(v.map.image.getContext('2d'),shirt,!tale&&roster[k],no,crest,colours,tale)
    v.map.needsUpdate=true
+  }
+  const face=v.head.userData.expression
+  if(face&&!wide){
+   const joy=age>=0||!!track||!!scored&&scored.side===side
+   expression(face,clock,dt,player,ball,p===owner?player:owner,Math.max(age,afterGoal),joy,p.expression)
   }
   const m=pose(player,v,dt,clock,ball,p===owner,p)
   let planned=0

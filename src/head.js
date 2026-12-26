@@ -1,3 +1,5 @@
+import {bindFace,fitExpression} from './expression.js'
+import {shape,reshape} from './sculpt.js'
 import {fill} from './flesh.js'
 import * as T from 'three'
 import {lookalike,readPack} from './lookalike.js'
@@ -47,7 +49,7 @@ export function heads(faces,distant,load=fetchHead){
  mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+fill())}
  const light=new Map(),near=new Map()
  const far=id=>{
-  if(!light.has(id))light.set(id,readMesh(distant.get(id)))
+  if(!light.has(id)){const g=readMesh(distant.get(id));reshape(g,shape(id),id);light.set(id,g)}
   const head=new T.Mesh(light.get(id),mat)
   head.castShadow=true
   return head
@@ -56,7 +58,7 @@ export function heads(faces,distant,load=fetchHead){
  // does not hold up a single frame.
  let queue=Promise.resolve()
  function request(id){
-  const entry={waiting:new Set(),model:null}
+  const entry={id,waiting:new Set(),model:null}
   near.set(id,entry)
   const file=load(id)
   file.catch(()=>{})
@@ -64,14 +66,14 @@ export function heads(faces,distant,load=fetchHead){
    const model=lookalike(faces,readPack(bytes))
    return model.userData.painted.then(()=>model)
   }).then(model=>{
-   entry.model=model
+   entry.model=model;newHead.adjust(id,shape(id))
    for(const group of entry.waiting)show(group,entry)
    entry.waiting.clear()
    return new Promise(done=>setTimeout(done,16))
   }).catch(()=>{entry.failed=Date.now()})
   return entry
  }
- const show=(group,entry)=>{group.clear();group.add(entry.model.clone())}
+ const show=(group,entry)=>{group.clear();group.add(entry.model.clone());bindFace(group,entry.id)}
  function newHead(f,wide=false){
   if(wide)return far(f.id)
   let entry=near.get(f.id)
@@ -83,6 +85,15 @@ export function heads(faces,distant,load=fetchHead){
   return group
  }
  // Fetch the files ahead of time, for instance for the starting eleven.
+ newHead.adjust=(id,values,previous=false)=>{
+  const fit=previous?undefined:id
+  near.get(id)?.model?.traverse(o=>{
+   if(!o.isMesh)return
+   fitExpression(o.material,values)
+   reshape(o.geometry,values,fit)
+  })
+  if(light.has(id))reshape(light.get(id),values,fit)
+ }
  newHead.ready=id=>!!near.get(id)?.model
  newHead.prepare=ids=>ids.forEach(id=>near.has(id)||request(id))
  return newHead

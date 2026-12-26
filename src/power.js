@@ -28,7 +28,7 @@ export function gauge(element){
   update(match){
    if(!action){if(hideAt&&performance.now()>hideAt)cancel();return}
    if(match.delay||match.over||match.interval||match.active!==action.player||
-    (match.pk?match.pk.stage!=='aim'||match.pk.turn!==action.turn:match.owner!==action.player))return cancel()
+    (match.pk?match.pk.stage!=='aim'||match.pk.turn!==action.turn:match.owner!==action.player&&!(match.travel?.kind==='pass'&&match.travel.target===action.player)))return cancel()
    const progress=level(performance.now()-action.start)
    if(!match.pk)action.player.windup=progress
    paint(progress)

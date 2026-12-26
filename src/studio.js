@@ -1,12 +1,12 @@
 import {closeTime,choices,real,SURPRISE} from './celebrations.js'
 import {isParty,partyLoop} from './parties.js'
 import * as T from 'three'
-import {buildTeam} from './eleven.js'
+import {buildTeam,newHead} from './eleven.js'
 import {cadence} from './motion.js'
 import {looks} from './looks.js'
 
 // Each player opens on the angle of the club portrait.
-const portraitAngles=[-.77,.85,.08,-.41,.43,-.85,-.43,-.78,-.62,-.85,.31,-.23,-.18,.59,.46,-.03,
+export const portraitAngles=[-.77,.85,.08,-.41,.43,-.85,-.43,-.78,-.62,-.85,.31,-.23,-.18,.59,.46,-.03,
  -.38,.4,.57,-.85,-.48,.47,-.01,-.81,.24,.08,-.62,.21,.06,.17,.35,.49]
 let studio
 function makeStudio(roster){
@@ -29,7 +29,7 @@ function makeStudio(roster){
  const draw=buildTeam({make,tex,dark,people:[p],scene,flat:()=>new T.Object3D(),roster})
  return {ren,cam,draw,scene,p}
 }
-export function showPlayer(el,player,roster){
+export function showPlayer(el,player,roster,control){
  try{studio??=makeStudio(roster)}catch{
   el.textContent='Aperçu 3D indisponible. Active WebGL dans ton navigateur.';return
  }
@@ -41,6 +41,7 @@ export function showPlayer(el,player,roster){
  const portraitAngle=portraitAngles[player.id]
  let angle=portraitAngle,previous,last=0,action=0,elapsed=0
  function turn(d){angle+=d}
+ if(!control){
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);previous=e.clientX}
  el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId)){turn((e.clientX-previous)*.014);previous=e.clientX}}
  el.closest('.studio').querySelectorAll('[data-pose]').forEach(btn=>btn.onclick=()=>{
@@ -48,6 +49,7 @@ export function showPlayer(el,player,roster){
   el.closest('.studio').querySelectorAll('[data-pose]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))
   angle=action===1?Math.PI:action===2?1.02:action===0?portraitAngle:.08
  })
+ }
  function frame(t){
   if(!el.isConnected)return
   requestAnimationFrame(frame)
@@ -58,16 +60,25 @@ export function showPlayer(el,player,roster){
   if(canvas.style.width!==w+'px'||canvas.style.height!==h+'px'){
    ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()
   }
+  if(control){action=control.pose;angle=control.yaw}
   const running=action===2,full=running||action===3||action===4
-  p.ang=angle+.068*Math.sin(.92*elapsed)
+  p.expression=control?.expression||undefined
+  p.ang=angle+(control?0:.068*Math.sin(.92*elapsed))
   const speed=running?7.7:0
   p.vx=speed*Math.sin(p.ang);p.vz=speed*Math.cos(p.ang);p.phase+=dt*cadence(speed)
   cam.position.set(0,(full?1.09:1.64)*ht,(full?Math.max(action===3?5.18:4.02,2.46/cam.aspect):Math.max(.86,.89/cam.aspect))*ht)
   cam.lookAt(0,(full?(action===3?1.13:.93):1.635)*ht,0)
+  if(control){
+   const look=(full?.94:1.627)*ht,pitch=control.pitch
+   const distance=(full?Math.max(4.2,2.5/cam.aspect):Math.max(.90,.66/cam.aspect))*ht/control.zoom
+   cam.position.set(0,look+distance*Math.sin(pitch),distance*Math.cos(pitch))
+   cam.lookAt(0,look,0)
+  }
   // A surprise shows them all, one after the other.
   const chosen=choices[player.id],style=chosen===SURPRISE?real[Math.floor(elapsed/partyLoop)%real.length]:chosen
   draw([p],null,dt,{x:Math.sin(p.ang),z:Math.cos(p.ang)},null,action===3?p:null,elapsed%(isParty(style)||chosen===SURPRISE?partyLoop:closeTime),{[player.id]:style})
   ren.render(scene,cam)
+  if(control&&newHead.ready(player.id))control.ready?.(canvas)
  }
  requestAnimationFrame(frame)
 }

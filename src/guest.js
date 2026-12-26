@@ -37,7 +37,7 @@ export class GuestMotion{
  }
  snapshot(m,data,seat,now){
   const active=m.active,owner=m.owner,half=m.half,live=moving(m)
-  const oldBall={...m.b}
+  const oldBall={...m.b},wasImpact=m.travel?.part
   m.p.forEach((p,i)=>copyPose(this.display[i],p))
   if(!receive(m,data,seat))return false
   const continuous=live&&moving(m)&&half===m.half&&now-this.at<300&&!data.final
@@ -53,7 +53,7 @@ export class GuestMotion{
     copyPose(p,this.display[i])
   })
   if(!this.live)return true
-  if(continuous&&owner===m.owner&&gap(oldBall,m.b)<3.5){
+  if(continuous&&(!data.ric||wasImpact&&oldBall.vx*m.b.vx+oldBall.vz*m.b.vz>0)&&owner===m.owner&&gap(oldBall,m.b)<3.5){
    m.b.x=oldBall.x;m.b.y=oldBall.y;m.b.z=oldBall.z
   }
   const target=this.positions[data.a[seat]]

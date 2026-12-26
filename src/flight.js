@@ -21,7 +21,7 @@ function grip(b,most){
 }
 export function bounce(b){
  spun(b)
- const hit=abs(b.vy),back=max(.5,.64-.009*hit)
+ const hit=abs(b.vy),back=max(.5,.64-.009*hit)*(b.wet?.79:1)
  grip(b,bite*(1+back)*hit)
  b.y=low;b.vy=hit*back
  if(b.vy<.45)b.vy=0
@@ -31,7 +31,7 @@ export function fly(b,dt){
  const {vx,vy,vz}=b
  if(b.y<=low&&!vy){
   grip(b,skid*dt)
-  const v=hypot(b.vx,b.vz),left=v?max(0,v-rolling(v)*dt)/v:0
+  const v=hypot(b.vx,b.vz),left=v?max(0,v-rolling(v)*dt*(b.wet?.81:1))/v:0
   b.vx*=left;b.vz*=left;b.sx*=left;b.sz*=left;b.sy*=exp(-2*dt);b.y=low
  }else{
   const v=hypot(vx,vy,vz),d=air(v)*v
@@ -42,15 +42,15 @@ export function fly(b,dt){
  b.x+=(vx+b.vx)/2*dt;b.y+=(vy+b.vy)/2*dt;b.z+=(vz+b.vz)/2*dt
  if(b.y<low){if(b.vy<0)bounce(b);else b.y=low}
 }
-const copy=({x,y,z,vx,vy,vz,sx=0,sy=0,sz=0})=>({x,y,z,vx,vy,vz,sx,sy,sz})
+const copy=({x,y,z,vx,vy,vz,sx=0,sy=0,sz=0,wet})=>({x,y,z,vx,vy,vz,sx,sy,sz,wet})
 
 // Where it will be: worked out once for all who ask at the same moment.
 const tick=1/40,ahead=160
 let known={}
 function course(b){
- if(known.b===b&&known.x===b.x&&known.y===b.y&&known.z===b.z&&known.vx===b.vx&&known.vy===b.vy&&known.vz===b.vz)return known
+ if(known.b===b&&known.x===b.x&&known.y===b.y&&known.z===b.z&&known.vx===b.vx&&known.vy===b.vy&&known.vz===b.vz&&known.sx===b.sx&&known.sy===b.sy&&known.sz===b.sz&&known.wet===b.wet)return known
  const q=copy(b)
- return known={b,x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz,q,way:[copy(b)]}
+ return known={b,x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz,sx:b.sx,sy:b.sy,sz:b.sz,wet:b.wet,q,way:[copy(b)]}
 }
 function until(c,i){while(c.way.length<=i){fly(c.q,tick);c.way.push(copy(c.q))}return c.way[i]}
 export function later(b,t){

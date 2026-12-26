@@ -11,7 +11,7 @@ export const heading=([x,z])=>{const d=hypot(x,z);return d?[x/d,z/d]:[0,0]}
 export const jog=7.22,sprint=9.25
 export function gait([x,z],run){
  const push=hypot(x,z)
- return run?sprint:jog*clamp(push/.7,.25,1)
+ return (run?sprint:jog)*clamp(push/.7,0,1)
 }
 // A body has weight: legs push it forward, brake it and swing it round only so
 // hard, in m/s². The first steps are the strongest, close to a sprint little is
@@ -26,7 +26,12 @@ export function drive(p,dx,dz,speed,dt,keen=1){
  const along=v>.3?(ax*p.vx+az*p.vz)/(need*v):1,k=along*along
  const most=(along>0?gain*(1-.66*min(1,v/9.4)**1.6):brake)*k+swerve*(1-k)
  const change=min(need*(1-Math.exp(-dt*(keen>1.5?22:12))),(keen>1.5?min(limit,most*keen):most*keen)*dt)/need
- p.vx+=ax*change;p.vz+=az*change
+ // On a hard cut, shed the old lateral component before pushing off.
+ const cross=(p.vx*dz-p.vz*dx)/d
+ const cut=keen>1.5&&speed>1&&v>4?min(.075,max(0,Math.abs(cross)-.79*v)*.045):0
+ const tx=ax*change-dx/d*speed*change*cut,tz=az*change-dz/d*speed*change*cut
+ const scale=cut?min(1,limit*dt/(hypot(tx,tz)||1)):1
+ p.vx+=tx*scale;p.vz+=tz*scale
 }
 // Where the body turns to: the way it runs, and already towards where it wants
 // to go next while it slows down for that.
@@ -111,10 +116,10 @@ function first(m,p){
 }
 // A pass asked for while the ball is on its way is played first time.
 const early=.9
-export function queue(m,p,key,move,mod=0){
+export function queue(m,p,key,move,mod=0,power=.5){
  const t=m.travel
  if(m.owner||!p.slot||!(t?.kind==='pass'&&t.target===p&&t.p.side===p.side||key!=='KeyV'&&first(m,p)))return false
- p.next={key,move:[...move],mod,until:m.elapsed+early}
+ p.next={key,move:[...move],mod,power,until:m.elapsed+early,flight:t.token??={}}
  return true
 }
 export function playQueued(m,p){
@@ -123,7 +128,7 @@ export function playQueued(m,p){
  delete p.next
  if(n.until<m.elapsed||m.owner!==p||m.wait||m.throwIn)return
  const now=m.stick(p)
- m.play(p,n.key,now?.some(Boolean)?now:n.move,.5,n.mod)
+ m.play(p,n.key,now?.some(Boolean)?now:n.move,n.power,n.mod)
 }
 
 // Is an opponent standing in the way of a pass along the ground?
