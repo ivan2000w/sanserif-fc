@@ -1,4 +1,5 @@
 import {gait,turnLimit} from './feel.js'
+import {fly,low} from './flight.js'
 import {pace} from './character.js'
 import {receive} from './multiplayer.js'
 import {stepRate} from './motion.js'
@@ -19,6 +20,18 @@ function copyPose(out,p){
 function step(m,p,move,run,ms){
  const n=Math.ceil(ms/10),fast=pace(m,m.active)
  for(let i=0;i<n;i++)m.move(p,move[0],move[1],gait(move,run)*fast,ms/n/1000)
+}
+// Only the host judges play. Between updates, fly a private copy for up
+// to 95 ms with the same gravity, drag, spin and ground contacts.
+const horizon=95
+function forecast(path,now,confirmed=0){
+ const age=clamp(now-path.at,0,horizon+confirmed),dt=(age-path.age)/1000
+ const n=Math.ceil(dt*90-1e-9),b=path.b
+ for(let i=0;i<n;i++)fly(b,dt/n)
+ path.age=age
+ // Finish the correction by the time extrapolation stops.
+ const fade=Math.max(0,1-age/horizon)**2
+ return {x:b.x+path.dx*fade,y:Math.max(low,b.y+path.dy*fade),z:b.z+path.dz*fade}
 }
 export class GuestMotion{
  constructor(){
@@ -46,6 +59,8 @@ export class GuestMotion{
   this.predicted=null
   this.live=moving(m)&&!data.final
   Object.assign(this.ball,m.b)
+  const previous=this.flight
+  this.flight=this.live&&!m.owner&&!m.delay?{b:{...m.b},at:now,age:0,dx:0,dy:0,dz:0}:null
   m.p.forEach((p,i)=>{
    const target=this.positions[i]
    copyPose(target,p)
@@ -53,8 +68,21 @@ export class GuestMotion{
     copyPose(p,this.display[i])
   })
   if(!this.live)return true
-  if(continuous&&(!data.ric||wasImpact&&oldBall.vx*m.b.vx+oldBall.vz*m.b.vz>0)&&owner===m.owner&&gap(oldBall,m.b)<3.5){
-   m.b.x=oldBall.x;m.b.y=oldBall.y;m.b.z=oldBall.z
+  const along=oldBall.vx*m.b.vx+oldBall.vz*m.b.vz
+  const impact=data.ric?(!wasImpact||along<=0):this.flight&&along<0
+  if(continuous&&!impact&&owner===m.owner&&gap(oldBall,m.b)<3.5){
+   if(previous&&this.flight){
+    // Bring the previous arc to the packet arrival time, then fade out
+    // only the position correction. A new impact bypasses this blend.
+    // If prediction had stopped, the new frame now confirms play went
+    // on. Allow one display step to resume without another frozen frame.
+    const at=forecast(previous,now,clamp(now-this.last,0,50))
+    this.flight.dx=at.x-m.b.x;this.flight.dz=at.z-m.b.z
+    this.flight.dy=at.y-m.b.y
+    Object.assign(m.b,at)
+   }else if(!this.flight){
+    m.b.x=oldBall.x;m.b.y=oldBall.y;m.b.z=oldBall.z
+   }
   }
   const target=this.positions[data.a[seat]]
   if(!continuous||m.delay||active!==m.active||!m.active.slot||m.active.slide||m.active.dive||m.active.skill||data.auto?.[seat])return true
@@ -82,7 +110,7 @@ export class GuestMotion{
   const dt=clamp(now-this.last,0,50)/1000
   this.last=now
   if(!dt)return
-  const ahead=Math.min(.095,age/1000),blend=1-Math.exp(-dt*22)
+  const ahead=Math.min(horizon,age)/1000,blend=1-Math.exp(-dt*22)
   press&=3
   if(press===2||press&&m.owner?.side!==m.active.side)this.predicted=null
   if(this.predicted)step(m,this.predicted,move,run,Math.min(age,dt*1000))
@@ -90,7 +118,7 @@ export class GuestMotion{
    if(m.p[i].off)continue
    const p=m.p[i],local=p===m.active&&!p.skill&&this.predicted,q=local||this.positions[i]
    const t=local?0:ahead,k=local?1-Math.exp(-dt*14):blend
-   const drift=age>95&&!local?0:dt
+   const drift=age>horizon&&!local?0:dt
    const dx=p.x+q.vx*drift,dz=p.z+q.vz*drift
    p.x=clamp(dx+(q.x+q.vx*t-dx)*k,-52.38,52.38)
    p.z=clamp(dz+(q.z+q.vz*t-dz)*k,-33.94,33.94)
@@ -106,11 +134,12 @@ export class GuestMotion{
    p.phase+=angle(p.phase,q.phase+rate*t)*k
   }
   if(m.owner&&!m.delay){m.follow(dt);return}
+  if(this.flight){Object.assign(m.b,forecast(this.flight,now));return}
   // The scorer runs on while the ball lies in the net.
   if(m.cheer){Object.assign(m.b,this.ball);return}
   for(const key of ['x','y','z']){
    const velocity=this.ball['v'+key]
-   const x=m.b[key]+velocity*(age>95?0:dt)
+   const x=m.b[key]+velocity*(age>horizon?0:dt)
    m.b[key]=x+(this.ball[key]+velocity*ahead-x)*blend
   }
   m.b.y=Math.max(.18,m.b.y)

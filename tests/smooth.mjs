@@ -8,6 +8,7 @@ import {pacer,levels,report} from '../src/pace.js'
 import {Match} from '../src/match.js'
 import {SharedMatch,packet,packPlayers} from '../src/multiplayer.js'
 import {GuestMotion} from '../src/guest.js'
+import {fly,low} from '../src/flight.js'
 import {turnLimit} from '../src/feel.js'
 const {hypot,atan2,abs,PI,sin,cos}=Math,squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url)))
 // Every direction of the stick arrives as it is, and speed starts from nothing
@@ -82,5 +83,42 @@ for(const hz of [30,60,120])for(const coop of [true,false])for(const carrying of
  }
  const count=hz*(directions.length-1)
  assert(error/count<.05&&heading/count<.09,'guest follows local changes of direction')
+}
+// The guest sees the ball bounce, bend and slow down between frames. No
+// local ruling, score or possession change can be produced by prediction.
+for(const hz of [30,60,90,120])for(const wet of [0,1])for(const spin of [-45,45])for(const mode of ['bounce','curve','roll']){
+ const make=()=>new SharedMatch(squad,{seconds:180,skill:1,weather:wet?2:0},()=>{},[0,1])
+ const host=make(),guest=make(),motion=new GuestMotion()
+ Object.assign(host,{wait:false,dead:null,owner:null,last:host.teams[0][8]})
+ host.travel={kind:'pass',p:host.last,age:.3}
+ const b=host.b
+ Object.assign(b,{x:0,z:4,y:mode==='bounce'?.51:mode==='roll'?low:2.2,vx:22,vy:mode==='bounce'?-10:mode==='roll'?0:8,vz:-6,sx:spin/2,sy:spin,sz:-spin})
+ const frame=packet(host)
+ frame.p=packPlayers(frame.p)
+ assert(motion.snapshot(guest,frame,1,0))
+ assert.equal(guest.b.sy,spin)
+ const sub=Math.ceil(90/hz)
+ for(let i=1;i*1000/hz<=95;i++){
+  for(let j=0;j<sub;j++)fly(b,1/hz/sub)
+  motion.advance(guest,i*1000/hz,[0,0],false,0)
+  assert(guest.b.y>=low&&hypot(guest.b.x-b.x,guest.b.y-b.y,guest.b.z-b.z)<.002,'follow the host arc')
+  assert(!guest.owner&&!guest.delay&&guest.elapsed===host.elapsed)
+ }
+ motion.advance(guest,100,[0,0],false,0)
+ const stopped={...guest.b}
+ for(const at of [120,220])motion.advance(guest,at,[0,0],false,0)
+ assert.deepEqual(guest.b,stopped,'freeze the forecast in an outage')
+ for(const spin of [[0,1],[0,NaN,0],[0,2000,0]])assert(!motion.snapshot(guest,{...frame,spin},1,225))
+ assert.deepEqual(guest.b,stopped)
+ // A new strike has reversed the direction since the last snapshot.
+ const fresh=packet(host)
+ delete fresh.spin
+ fresh.b[3]=-15
+ assert(motion.snapshot(guest,fresh,1,230))
+ assert.equal(guest.b.x,fresh.b[0])
+ assert.equal(guest.b.sy,0,'old hosts do not leave stale spin')
+ host.claim(host.teams[0][7]);host.follow()
+ assert(motion.snapshot(guest,packet(host),1,260))
+ assert(guest.owner===guest.teams[0][7]&&!motion.flight)
 }
 console.log('smooth ok')
