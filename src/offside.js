@@ -24,6 +24,8 @@ export function limit(m,side,ball=m.b.x){
 }
 export const line=(m,side,ball)=>limit(m,side,ball).at
 export const beyond=(m,q,by=margin)=>live(m)&&q.x*m.dir(q.side)>line(m,q.side)+by
+// A goal kick stays exempt for as long as it takes to choose a pass.
+export const exemptRestart=(m,p)=>m.corner?.p===p||m.dead?.kind==='goal'&&m.dead.p===p
 // Called as the ball leaves the foot. Throws, corners and goal kicks are free.
 export function judgePass(m,p,exempt){
  m.ahead=null

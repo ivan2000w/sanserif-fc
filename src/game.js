@@ -1000,7 +1000,7 @@ function nextUp(m,a){
  if(m.owner!==a||meter.key==='KeyX'&&a.slot)return null
  const key=passKeys.includes(meter.key)?meter.key:'Space'
  // The same direction as the kick itself, however far the stick is pushed.
- return m.receiver(a,key,heading(move()),chosen(key))||null
+ return m.receiver(a,key,heading(move()),chosen(key),meter.key===key?a.windup:undefined)||null
 }
 // Above the pitch: that mate, or which defender the Change button would pick.
 let targetMarker,activeMarker

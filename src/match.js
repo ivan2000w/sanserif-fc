@@ -1,19 +1,19 @@
 import {endFlight} from './first-touch.js'
 import {contact as sweep,deflect as reflect} from './impact.js'
 import {directReturn,leave,bypass} from './combinations.js'
-import {thread} from './lane.js'
+import {groundPace,meetingPoint,thread} from './lane.js'
 import {face,shuffle,soar} from './guard.js'
 import {comeOut,reacts,stretch,smother,between} from './keeper.js'
 import {decide} from './decide.js'
 import {deflect,astray} from './deflect.js'
-import {judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
+import {exemptRestart,judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
 import {ballRadius,crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
 import {pointed,sendRun} from './orders.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
 import {resetPress,helped,mild,organise,defend,challenge} from './defence.js'
 import {goalDelay,choices} from './celebrations.js'
 import {gifts} from './gifts.js'
-import {strength,passSpeed} from './power.js'
+import {strength} from './power.js'
 import {variant,strike,launch,crossTarget} from './moves.js'
 import {startSkill,startFeint,endSkill,skillStep,skillBall,shieldStep,contain,protectedFrom} from './skills.js'
 import {stepRate} from './motion.js'
@@ -146,28 +146,32 @@ export class Match{
  this.roll=null;this.settle=null;still(b)
  b.x+=(x-b.x)*k;b.z+=(z-b.z)*k;b.y+=(.205-b.y)*k
  }
- passTarget(p,move,through=false){
+ passTarget(p,move,through=false,power,driven=false){
  let best=-1e8,out,dir=this.dir(p.side),[ux,uz]=move,aim=!!(ux||uz)
  const human=this.humans?!!this.own(p):p===this.active&&!p.side
  // Easier levels read the direction more freely, towards a mate who is free.
  const help=human&&p.slot&&!through?ease(this):0
  if(this.corner?.p===p&&through===2)return cornerTarget(this,move)
+ // A neutral pass should never automatically select a player already offside.
+ // Keep the timing tolerance for a deliberate directional pass.
+ const exempt=exemptRestart(this,p)
+ const unavailable=t=>!exempt&&(human?beyond(this,t,aim?1.3:undefined):spotted(this,t))
  if(!aim){
   const runner=through&&this.teams[p.side].find(t=>t!==p&&t.go>this.elapsed)
   const call=runner||this.teams[p.side].find(t=>t.call===(through?2:1))
-  if(call&&!(human?beyond(this,call,1.3):spotted(this,call))&&(!human||!blocked(this,p,call)))return call
+  if(call&&!call.off&&!unavailable(call)&&(!human||!blocked(this,p,call,power,driven)))return call
  }
- for(let t of this.teams[p.side])if(t!==p&&!t.off&&!(human?beyond(this,t,1.3):spotted(this,t))){
+ for(let t of this.teams[p.side])if(t!==p&&!t.off&&!unavailable(t)){
  let dx=t.x-p.x,dz=t.z-p.z,d=length(dx,dz)||1,dot=aim?(dx*ux+dz*uz)/d:dir*dx/d
  let score=dot*(aim?45-9*help:13)-Math.abs(d-(through?22:13))*.6+(t.slot===0?-12:0)
  if(aim&&dot>.88&&t.call===(through?2:1))score+=3
  if(!aim||!p.slot)score+=Math.min(10,D(nearest(this.teams[1-p.side],t),t))*(p.slot?.8:1.9)
- if(!p.slot||p.side){for(let foe of this.teams[1-p.side]){
+ if(!p.slot||p.side&&(!human||through)){for(let foe of this.teams[1-p.side]){
  let v=((foe.x-p.x)*dx+(foe.z-p.z)*dz)/(d*d)
  if(v>.03&&v<1&&length(p.x+v*dx-foe.x,p.z+v*dz-foe.z)<1.9)score-=p.slot?13:80
  }}
  // Among mates in the same direction, prefer the one the ball can reach.
- if(human&&!through&&p.slot&&blocked(this,p,t))score-=12+7*help
+ if(human&&!through&&p.slot&&blocked(this,p,t,power,driven))score-=12+7*help
  if(help&&aim)score+=help*Math.min(6,D(nearest(this.teams[1-p.side],t),t))
  if(score>best){best=score;out=t}
  }return out
@@ -195,6 +199,7 @@ export class Match{
  const p=this.owner;if(!p)return
  endSkill(p);p.slide=0
  // Nobody plays their own restart twice in a row.
+ const exempt=exemptRestart(this,p)||kind==='throw'
  const fresh=!!(this.dead||this.corner||this.free);this.dead=null
  // The boot nearest the ball leads. Use the natural stride when centred.
  const lateral=(this.b.x-p.x)*Math.cos(p.ang)-(this.b.z-p.z)*Math.sin(p.ang)
@@ -202,9 +207,9 @@ export class Match{
  let dir=this.dir(p.side),b=this.b,s=this.stats[p.side],x,z,speed,shot=null
  const driven=style==='driven'
  if(kind==='pass'){
- s.tries++;let dt=Math.min(1,D(p,target)/19)
- x=range(target.x+target.vx*dt*.68+(through?dir*(2+6*q):0),-50,50);z=range(target.z+target.vz*dt*.65,-32,32)
- const pace=d=>{const v=passSpeed(range(d*.55+12,14,31),q);return driven?Math.min(37,v*1.27):v}
+ s.tries++
+ ;({x,z}=meetingPoint(p,target,through?dir*(2+6*q):0))
+ const pace=d=>groundPace(d,q,driven)
  if(through===true&&p.slot&&(this.humans||!p.side)&&this.opts.lane!==0)({x,z}=thread(this,p,target,x,z,pace))
  speed=pace(length(x-b.x,z-b.z))
  }else{
@@ -243,7 +248,7 @@ export class Match{
  const lead=through===true&&target?.call===2?{x,z}:null
  clearCalls(this)
  if(this.corner)this.corner.taken=true
- judgePass(this,p,!!this.corner||kind==='throw'||!p.slot&&this.restartName==='Relance du gardien'&&this.time<3)
+ judgePass(this,p,exempt)
  const penalty=!!this.free?.penalty;if(this.free)release(this,kind==='shot');this.free=null
  this.fx(kind);this.owner=null;this.guard=0;this.last=p;this.travel={kind,p,target,age:0,through,lead,land:through===2?{x,z}:null,style,curl:shot?.curl||0,flight:shot?.flight||0,pace:shot?.speed||0,near:!!shot&&dir*x-dir*b.x<17,penalty,fresh}
  delete p.returnRun
@@ -264,9 +269,9 @@ export class Match{
  return t.kind==='shot'?1.28-.022*range((t.pace||0)-24,0,14)+extra-(t.near?trait(this,t.p).finish:0):1.28
  }
  // Who gets the ball for this button and direction.
- receiver(p,key,m,mod=0){
- const {through,cross}=variant(key,mod)
- return cross&&crossTarget(this,p,m,!through)||this.passTarget(p,m,through)
+ receiver(p,key,m,mod=0,power){
+ const {through,cross,style}=variant(key,mod)
+ return cross&&crossTarget(this,p,m,!through)||this.passTarget(p,m,through,power,style==='driven')
  }
  // One button press by the player on the ball.
  play(p,key,m,power,mod=0,aim=[0,0]){
@@ -278,7 +283,7 @@ export class Match{
  m=heading(m)
  const {through,style}=variant(key,mod)
  if(key==='KeyX'&&shoots(this,p)){this.fire('shot',null,shotAim(this,p,m),false,power,style);return}
- this.fire('pass',this.receiver(p,key,m,mod),m,through,power,key==='KeyX'?'':style)
+ this.fire('pass',this.receiver(p,key,m,mod,power),m,through,power,key==='KeyX'?'':style)
  }
  shoot(p){const {aim,power,style}=shotPick(this,p);this.fire('shot',null,aim,false,power,style)}
  // The passer keeps going after a one-two and offers the return ball.

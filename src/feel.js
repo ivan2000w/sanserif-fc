@@ -133,15 +133,7 @@ export function playQueued(m,p){
  m.play(p,n.key,now?.some(Boolean)?now:n.move,n.power,n.mod)
 }
 
-// Is an opponent standing in the way of a pass along the ground?
-export function blocked(m,p,t){
- const dx=t.x-p.x,dz=t.z-p.z,dd=dx*dx+dz*dz||1
- return m.teams[1-p.side].some(q=>{
-  if(q.off||q.block>.3)return false
-  const v=((q.x-p.x)*dx+(q.z-p.z)*dz)/dd
-  return v>.06&&v<.97&&hypot(p.x+v*dx-q.x,p.z+v*dz-q.z)<1+1.1*v
- })
-}
+export {cutsAcross as blocked} from './lane.js'
 // The best defender to take over: close to where the ball is going, and not
 // already passed by it. Pressing again moves on to the next one.
 export function reliefs(m,side,taken){

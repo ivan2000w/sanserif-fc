@@ -1,10 +1,12 @@
 // Each side can form a passing triangle and send one runner into a channel.
 // Only the host plans movement. Human teammates always keep their controls.
+import {beyond,exemptRestart} from './offside.js'
+import {cutsAcross,meetingPoint} from './lane.js'
 import {sentBy} from './orders.js'
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 const human=(m,p)=>m.humans?!!m.own(p):p===m.active
-const eligible=(m,p)=>p.slot&&p.block<=0&&!p.slide&&!human(m,p)
+const eligible=(m,p)=>p.slot&&!p.off&&p.block<=0&&!p.slide&&!human(m,p)
 const options=[
  // forward and lateral offsets relative to the ball
  [[-8,4],[-6,8],[-2,9],[3,8],[-10,1]],
@@ -129,18 +131,17 @@ function plan(m,o,old){
 function signal(m,o){
  const dir=m.dir(o.side),foes=m.teams[1-o.side]
  let runner,far=-Infinity
- const close=[]
+ const close=[],exempt=exemptRestart(m,o)
  for(const p of m.teams[o.side]){
-  if(p===o||!eligible(m,p)||p.kick>.5)continue
+  if(p===o||!eligible(m,p)||p.kick>.5||!exempt&&beyond(m,p))continue
   const d=dist(o,p)
   const told=p.sent?.until>m.elapsed
   if(d<4.5||d>(told?38:26))continue
   const run=m.support.runs.find(r=>r.p===p)
   // Check where the player will meet the ball, including a moving receiver.
-  const t=Math.min(1,d/19)
-  const to={x:p.x+p.vx*t*.68,z:p.z+p.vz*t*.65}
+  const to=meetingPoint(o,p)
   const {lane,space}=room(foes,m.b,to)
-  if(Math.abs(to.z)>33)continue
+  if(Math.abs(p.z)>33)continue
   const progress=(p.x-o.x)*dir
   const value=Math.min(lane,3)*1.3+Math.min(space,6)-Math.abs(d-10)*.48
    +(run?1.4:0)+clamp(progress*.36,-3.4,4.8)
@@ -153,7 +154,7 @@ function signal(m,o){
     far=score;runner=p
    }
   }
-  if(d<17&&lane>=1.55&&space>=3)close.push({p,score:value+(p.call===1?2:0)})
+  if(d<17&&lane>=1.55&&space>=3&&!cutsAcross(m,o,p))close.push({p,score:value+(p.call===1?2:0)})
  }
  close.sort((a,b)=>b.score-a.score)
  // Keep a live through-ball offer when a second player can show short.
