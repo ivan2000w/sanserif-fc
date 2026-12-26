@@ -23,13 +23,13 @@ const watch=(film,m,aspect=1.7,each=()=>{})=>{
  assert.equal(picture(m),before);assert(!film.playing);return {names,time}
 }
 {
- // Walking out: three shots, both teams in step, nobody inside anybody.
+ // Walking out: the approach, both teams in step, nobody inside anybody.
  const m=solo(),film=new Film();film.open(m)
  const seen=watch(film,m,1.7,()=>{
   const all=m.p.filter(p=>!p.off)
   for(const a of all)for(const b of all)if(a!==b)assert(Math.hypot(a.x-b.x,a.z-b.z)>(film.name in lines?.55:.9),'room between players')
  })
- assert.deepEqual(seen.names,walkOut());assert(seen.time>24&&seen.time<29)
+ assert.deepEqual(seen.names,walkOut());assert.equal(seen.names[0],'street');assert(seen.time>29&&seen.time<34)
  film.open(m,false);assert.deepEqual(watch(film,m,.5).names,['stadium'])
 }
 {

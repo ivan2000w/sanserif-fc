@@ -16,11 +16,28 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun,s
  const lawn={value:plain(128,128,128,255)}
  decor('herbe',t=>{t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?1:4;lawn.value=t})
  turf.onBeforeCompile=shader=>{
-  shader.uniforms.blades=lawn;shader.uniforms.wet=wet
-  shader.fragmentShader='uniform sampler2D blades;\n'+wetTurf(shader.fragmentShader).replace('#include <map_fragment>',
+  shader.uniforms.blades=lawn;shader.uniforms.wet=wet;shader.uniforms.dusk=dusk
+  shader.fragmentShader='uniform sampler2D blades;uniform float dusk;\n'+wetTurf(shader.fragmentShader).replace('#include <map_fragment>',
    `#include <map_fragment>
+   // Soft overlapping pools below the two long banks of lights.
+   vec2 metres=abs(vMapUv-.5)*vec2(112.,74.);
+   vec2 off=vec2(mod(metres.x,19.)-9.5,metres.y-12.);
+   float pools=exp(-dot(off,off)*.006);
+   float edge=smoothstep(23.,37.,metres.y)+.45*smoothstep(40.,56.,metres.x);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.93,1.,1.08)*(.94+.28*pools-.28*edge),dusk);
+   // Directional sheen along the alternating cut and gentle variations in
+   // blade colour. Keep the texture stable as the TV camera moves.
+   vec2 pitchXY=vMapUv*vec2(112.,74.);
+   float direction=sin((pitchXY.x-3.5)*3.14159/6.5625);
+   float rake=sin(pitchXY.y*2.087+.2*sin(pitchXY.x*.65));
+   float field=sin(pitchXY.y*.81+2.*cos(pitchXY.x*.275))*sin(pitchXY.x*.76);
+   float graze=1.-abs(dot(normalize(vViewPosition),normalize(vNormal)));
+   diffuseColor.rgb*=1.+.022*rake+.047*field+.09*direction*graze;
    vec2 lawnAt=vMapUv*vec2(50.9,33.6);
-   diffuseColor.rgb*=mix(vec3(1.),texture2D(blades,lawnAt).rgb*2.,.8);
+   float clump=texture2D(blades,lawnAt*.105).r-.5;
+   diffuseColor.rgb*=vec3(1.+clump*.31,1.+clump*.26,1.+clump*.19);
+   diffuseColor.rgb+=vec3(.017,.026,.012)*graze*graze;
+   diffuseColor.rgb*=mix(vec3(1.),texture2D(blades,lawnAt).rgb*2.,.94);
    ${small?'':'diffuseColor.rgb*=mix(vec3(1.),texture2D(blades,mat2(.8,-.6,.6,.8)*lawnAt*.31).rgb*2.,.45);'}`)
  }
  const pitch=flat(112,74,0,turf);pitch.receiveShadow=true
@@ -61,6 +78,7 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun,s
   c.fillStyle=g;c.fillRect(0,0,128,128)
  })
  const glow=new T.PointsMaterial({map:halo,size:7,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false})
+ glow.color.multiplyScalar(3.2)
  let rim
  for(let r=0;r<4;r++){
   const s=build(r,r===2?'middle':'all'),g=s.group
@@ -71,10 +89,29 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun,s
   const lights=new T.Points(lamps,glow);g.add(lights);night.push(lights)
   const props=s.body(),NAVY=0x142a55,GOLD=0xe2b85f,DARK=0x2b323b,WHITE=0xeceff0
   banners.add(g,s,props)
+  // Safety rail, cable channels and pitch-facing housings. The extra
+  // geometry is merged into each stand's existing vertex buffers.
+  props.box(0,1.78,-1.41,2*s.half,.043,.06,0x6e7b88)
+  props.box(0,2.62,-1.44,2*s.half,.057,.048,0x94a6b6)
+  for(let i=-s.half;i<=s.half;i+=1.5){
+   props.box(i,2.29,-1.44,.043,.69,.048,0x738593)
+   props.box(i,1.35,-1.37,.044,.56,.055,0x142137)
+  }
+  for(let i=-s.half+2;i<s.half;i+=5.8){
+   props.box(i,1.185,-.29,.64,.13,.31,0x0e192c)
+   for(const offset of [-.18,0,.18])props.box(i+offset,1.205,-.122,.14,.053,.045,0xbddfff,0,{glow:.22,late:3.6})
+  }
   if(!r)for(const {x} of shelters){
    // Dugouts: a clear canopy over a row of padded seats.
    props.box(x,.08,1.25,9.6,.16,1.9,0x8a9096);props.box(x,1.05,.4,9.6,2,.08,0xb9c4d0)
    for(let i=0;i<5;i++)props.box(x,2.02+.13*Math.sin(i*.75),0.5+i*.36,9.6,.05,.4,0xa9c3d4,0,{glow:.25})
+   for(let j=-5;j<=5;j++){
+    props.beam([x+j*.94,2.05,.42],[x+j*.94,2.13,1.35],.055,DARK)
+    props.beam([x+j*.94,2.13,1.35],[x+j*.94,2.04,2.11],.055,DARK)
+   }
+   props.box(x,2.045,2.13,9.6,.13,.085,NAVY)
+   props.box(x,1.99,2.18,9.6,.035,.028,GOLD,0,{late:1.4})
+   props.box(x,1.78,.48,9.48,.21,.06,NAVY)
    for(const e of [-4.8,4.8])props.box(x+e,1.05,1.15,.07,2,1.6,0x9fb8c8,0,{glow:.2})
   }
   if(!r)for(const {x,i,side} of seats){
@@ -114,13 +151,13 @@ export function stadium({scene,make,box,tex,basic,lit,rand,flat,grass,hemi,sun,s
  if(current!==weather){
  current=weather;night.forEach(glow=>glow.visible=!!weather);rain.visible=weather===2
  shade.forEach(m=>m.visible=!weather)
- scene.background.set(weather?0x081426:0x9ec3e0);fog.color.copy(scene.background);fog.density=weather?.005:.0038
- hemi.color.set(weather?0xe2ebfa:0xeef5ff);hemi.groundColor.set(weather?0x8f9f8c:0x9dab84);hemi.intensity=weather?1.4:1.5
- sun.color.set(weather?0xf6f6ff:0xfff0cf);sun.intensity=weather?2.15:2.75
+ scene.background.set(weather?0x081426:0x9ec3e0);fog.color.copy(scene.background);fog.density=weather===2?.007:weather?.0049:.0046
+ hemi.color.set(weather?0xe2ebfa:0xeef5ff);hemi.groundColor.set(weather?0x8f9f8c:0x9dab84);hemi.intensity=weather?1.39:1.42
+ sun.color.set(weather?0xf6f6ff:0xfff0cf);sun.intensity=weather?2.14:2.71
  turf.color.set(weather===2?0xb9cdb6:weather?0xdde6c8:0xffffff)
   wet.value=weather===2?1:0;splash.show(weather===2);sky.show(weather);reflect?.(weather)
  }
- sky.follow(cam);standing?.(cam,quick)
+ sky.follow(cam);standing?.(cam,quick,dt,ball,m.owner||m.active)
  if(rain.visible){
  splash.tick(dt,cam)
  let delta=17*Math.min(.1,dt)

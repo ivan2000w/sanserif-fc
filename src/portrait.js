@@ -128,7 +128,10 @@ function eyeMaterial(iris,tone=BROWN){
    vec2 q=local-uGaze.xy-vec2(0.,.75+uTune.y);
    float r=length(q),turn=atan(q.y,q.x);
    float corner=smoothstep(6.,13.,abs(local.x));
-   vec3 white=mix(vec3(.52,.475,.43),vec3(.37,.19,.17),corner);
+   vec3 white=mix(vec3(.46,.43,.39),vec3(.31,.16,.14),corner);
+   float duct=(1.-smoothstep(-11.8,-8.,sign(vSpot.x)*local.x))*(1.-smoothstep(.3,2.6,abs(local.y)));
+   white=mix(white,vec3(.39,.145,.118),duct*.55);
+   white*=.94-.22*smoothstep(4.,13.,length(local));
    float streak=sin(turn*39.+2.5*sin(turn*11.)+r*1.4);
    float fibre=.96+.18*streak+.1*sin(75.*turn+r*.6);
    vec3 ring=mix(tones[0],tones[1],smoothstep(2.1,5.8,r))*fibre;
@@ -141,9 +144,13 @@ function eyeMaterial(iris,tone=BROWN){
    tone*=mix(1.,.36,occlusion)*mix(1.,.72,smoothstep(2.7,5.4,-local.y));
    diffuseColor.rgb=tone;`).replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+fill()).replace('#include <opaque_fragment>',`
    // The bright sky mirrored in the wet front: a small light above the pupil.
-   float glint=1.-smoothstep(.18,.94,length((q-vec2(-1.48,1.35))*vec2(.79,1.25)));
+   vec3 view=normalize(vViewPosition);
+   vec2 glintAt=vec2(-1.55,1.42)+.96*view.xy;
+   float glint=1.-smoothstep(.14,.85,length((q-glintAt)*vec2(.84,1.31)));
+   float tear=exp(-abs(local.y+.45*uLid.z-.014*local.x*local.x)*2.6);
+   float rimLight=tear*(1.-smoothstep(5.,11.,abs(local.x)))*.056;
    float rim=1.-smoothstep(.12,.54,length(q-vec2(2.2,.08)));
-   outgoingLight+=(glint*.55+rim*.21)*(1.-uMood.x)*(1.-.7*occlusion);
+   outgoingLight+=(glint*.64+rim*.125+rimLight)*(1.-uMood.x)*(1.-.7*occlusion);
    #include <opaque_fragment>`)
  }
  material.customProgramCacheKey=()=>'eye'
@@ -152,7 +159,7 @@ function eyeMaterial(iris,tone=BROWN){
 
 export function portrait(pack){
  const head=new T.Group(),add=(g,m,shadow,name='')=>{const o=new T.Mesh(g,m);o.castShadow=shadow;o.name=name;head.add(o)}
- const flesh=faceSkin(new T.MeshStandardMaterial({roughness:.6,bumpScale:1.6,side:T.DoubleSide}),pack.bare,pack.id===16?.52:pack.id===24?.24:0)
+ const flesh=faceSkin(new T.MeshStandardMaterial({roughness:.6,bumpScale:.0035,side:T.DoubleSide}),pack.bare,pack.id===16?.52:pack.id===24?.24:0)
  head.userData.painted=Promise.all([paint(flesh,'map',pack.block('skin')),paint(flesh,'bumpMap',pack.block('relief'))])
  add(smooth(solid(pack.block('face'),pack.face,true)),animateMaterial(flesh,false,false,pack.id),true)
  // Keep the iris attached to the eye if its position is edited in the studio.

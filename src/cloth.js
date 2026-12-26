@@ -12,29 +12,92 @@ function fetchKnit(){
 // How much of the cloth each colour slot of the body has: shirt, shorts, socks.
 // Below zero is the polish of the boots and their soles. A second number is
 // one on bare skin.
-const amount={2:1,3:.75,4:.55,6:-1,7:-1}
+const amount={0:1,2:1,3:.75,4:.55,6:-1,7:-1}
 export function clothOf(geometry,surface){
- return geometry.userData.cloth??=new T.BufferAttribute(Float32Array.from(Array.from(surface).flatMap(s=>[amount[s]||0,+(s===1)])),2)
+ return geometry.userData.cloth??=new T.BufferAttribute(Float32Array.from(Array.from(surface).flatMap(s=>[amount[s]||0,+(s===1),s])),3)
 }
 // flesh.value is 1 for a player whose skin is drawn in full detail.
-export function wearCloth(material,flesh){
+export function wearCloth(material,flesh,motion,kit){
  fetchKnit()
  material.onBeforeCompile=shader=>{
-  shader.uniforms.knit=knit;shader.uniforms.pores=skinRelief();shader.uniforms.flesh=flesh
-  shader.vertexShader='attribute vec2 cloth;uniform float flesh;varying float vCloth,vSkin;varying vec3 vRest,vRestNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCloth=cloth.x;vSkin=cloth.y*flesh;vRest=position;vRestNormal=normal;')
+  shader.uniforms.kit=kit;shader.uniforms.motion=motion;shader.uniforms.knit=knit;shader.uniforms.pores=skinRelief();shader.uniforms.flesh=flesh
+  shader.vertexShader=`attribute vec3 cloth;
+  uniform vec2 kit;uniform float flesh;
+  uniform vec4 motion;
+  varying float vCloth,vSkin,vPanel;
+  varying vec3 vRest,vRestNormal;
+  `+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   vCloth=cloth.x;vSkin=(cloth.y+kit.x*float(cloth.z==9.))*flesh;vPanel=cloth.z;vRest=position;vRestNormal=normal;
+   // The jersey stretches between the shoulders and waist as the spine
+   // rotates. Pin the neckline, side seams and waistband to the skeleton.
+   if(cloth.z<.5){
+    float edge=1.-smoothstep(.133,.207,abs(position.x));
+    float belly=smoothstep(-.07,.028,position.y)*(1.-smoothstep(.41,.52,position.y));
+    float slack=sin(position.y*47.+position.x*26.+motion.x+motion.z*5.);
+    float chest=exp(-pow(abs(position.y-.376)*13.,2.));
+    float waist=exp(-pow(abs(position.y-.118)*11.,2.));
+    transformed.z+=edge*belly*(.006*chest+.004*max(0.,motion.y)*slack+.003*motion.w)*normal.z;
+    transformed.x+=belly*position.x*(.046*chest-.051*waist);
+   }else if(abs(cloth.z-1.)<.1){
+    float x=abs(position.x);
+    float calf=exp(-pow(abs(position.y+.49)*17.,2.))*(1.-smoothstep(.15,.24,x));
+    float thigh=exp(-pow(abs(position.y+.34)*15.,2.))*(1.-smoothstep(.15,.24,x));
+    float elbow=smoothstep(.32,.41,x)*(1.-smoothstep(.48,.54,x));
+    transformed+=normal*(.004*calf+.005*thigh+.003*elbow);
+   }
+  `)
   // The relief is laid on the body at rest, so it moves with the cloth.
-  shader.fragmentShader=shader.fragmentShader.replace('void main() {',poreCode+`uniform sampler2D knit;varying float vCloth,vSkin;
+  shader.fragmentShader=shader.fragmentShader.replace('void main() {',poreCode+`uniform sampler2D knit;uniform vec4 motion;uniform vec2 kit;varying float vCloth,vSkin,vPanel;
   vec2 onCloth(vec3 p,vec3 n){return n.x>n.y&&n.x>n.z?p.zy:n.y>n.z?p.xz:p.xy;}
   // Folds that fan out from the armpits and hang towards the hem.
   float folds(vec3 p){
-   float side=abs(p.x),down=p.y;
+   float side=abs(p.x),down=p.y+motion.z*p.x*.15;
+   float bunch=sin(p.y*73.+p.x*16.+motion.x*.7+sin(p.x*21.))*exp(-abs(p.y-.04)*10.);
    float a=sin(side*34.+down*21.+2.2*sin(down*9.+p.z*7.)+p.z*11.);
    float b=sin(side*19.-down*37.+1.9*sin(side*13.+down*6.)-p.z*17.);
    float c=sin(p.x*47.+1.6*sin(down*8.+p.z*5.)+p.z*39.);
-   return a*a*a*.45+b*b*b*.35+c*.3;
+   return bunch*.48+a*a*a*.45+b*b*b*.35+c*.3;
   }
   void main() {`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   if(vCloth>.01){
+   float side=abs(vRest.x),at=vRest.y;
+   vec3 gold=vec3(.77,.53,.19);
+   float seam=0.;
+   if(vPanel<.5){
+    // Underarm vents, twin overlocked seams and raised heat transfer.
+    float seamD=abs(vRest.z+.005)-.041;
+    float vent=(1.-smoothstep(.0,.006,seamD))*smoothstep(.105,.16,side);
+    seam=(1.-smoothstep(.001,.004,abs(seamD)))*smoothstep(.105,.16,side);
+    diffuseColor.rgb*=1.-.28*vent;
+    float ink=smoothstep(.27,.71,diffuseColor.g);
+    roughnessFactor-=.22*ink;
+    float edge=clamp(fwidth(ink),0.,1.);
+    diffuseColor.rgb*=1.+.09*edge;
+   }else if(abs(vPanel-3.)<.1){
+    seam=(1.-smoothstep(.006,.012,abs(vRest.z+.003)))*smoothstep(.13,.165,side);
+    // The leg number reuses the shirt print, so substitutions and edited
+    // squad numbers agree with the back of the jersey.
+    vec2 mark=vec2((vRest.x+.105)/.10,(at+.24)/.106);
+    if(kit.y>.5&&vRest.z>.05&&max(abs(mark.x),abs(mark.y))<.5){
+     vec3 ink=texture2D(map,vec2(.75,.525)+mark*vec2(.245,.462)).rgb;
+     diffuseColor.rgb=mix(diffuseColor.rgb,ink,smoothstep(.14,.52,ink.g));
+    }
+   }else if(abs(vPanel-4.)<.1){
+    float band=abs(abs(at+.57)-.009);
+    seam=1.-smoothstep(.002,.005,band);
+    float rib=sin(atan(vRest.z,side-.104)*41.);
+    diffuseColor.rgb*=1.+.065*rib*(1.-smoothstep(.001,.005,fwidth(vRest.y)));
+   }
+   diffuseColor.rgb=mix(diffuseColor.rgb,gold,.81*seam*step(.5,kit.y));
+   if(vPanel<.5){
+    float neck=length(vec2(vRest.x,vRest.y-.555));
+    float underarm=length(vec2(abs(vRest.x)-.164,vRest.y-.356));
+    diffuseColor.rgb*=1.-.42*exp(-neck*14.)-.36*exp(-underarm*27.);
+   }else if(abs(vPanel-3.)<.1){
+    diffuseColor.rgb*=1.-.47*smoothstep(-.13,-.068,at);
+   }
+  }
+  if(vCloth>.01&&motion.y>=0.){
    vec3 rn=abs(vRestNormal),dx=dFdx(vRest),dy=dFdy(vRest);
    float h0=folds(vRest);
    vec2 slope=.0042*vec2(folds(vRest+dx)-h0,folds(vRest+dy)-h0);
@@ -47,13 +110,24 @@ export function wearCloth(material,flesh){
    float det=dot(px,r1);
    normal=normalize(abs(det)*normal-sign(det)*(slope.x*r1+slope.y*r2));
    diffuseColor.rgb*=1.+vCloth*(.5*(k0-.5));
-  }else if(vSkin>.5){
-   porous(normal,diffuseColor.rgb,1.6,24.,vec2(.35,.65));
+  }else if(vSkin>.5&&motion.y>=0.){
+   porous(normal,diffuseColor.rgb,1.05,24.,vec2(.35,.65));
    // Warmer hands, elbows and knees; uneven tone along the arm and leg.
    float patchy=sin(vRest.x*23.+4.*sin(vRest.y*11.))*sin(vRest.y*17.+3.*sin(vRest.z*19.));
-   float hand=smoothstep(.62,.74,abs(vRest.x));
-   diffuseColor.rgb*=mix(vec3(1.),vec3(1.03,.9,.87),.35*patchy+.65*hand);
-  }`).replace('#include <lights_fragment_end>',scatter('step(.5,vSkin)')).replaceAll('KNIT','4.6')
+   float hand=smoothstep(.44,.54,abs(vRest.x));
+   float knee=exp(-abs(vRest.y+.433)*33.);
+   float cuff=min(abs(vRest.y+.335),abs(vRest.y+.523));
+   diffuseColor.rgb*=(1.-.19*exp(-cuff*102.))*mix(vec3(1.),vec3(1.03,.91,.85),knee);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(1.01,.93,.89),.28*patchy+.48*hand);
+  }`).replace('#include <lights_fragment_end>',scatter('step(.5,vSkin)')+`
+    float fres=pow(1.-abs(clamp(dot(normal,normalize(vViewPosition)),-1.,1.)),3.);
+    reflectedLight.indirectSpecular+=fres*max(vCloth,0.)*vec3(.014,.021,.03);
+    if(vCloth>.0)reflectedLight.indirectDiffuse*=.88;
+    if(vSkin>.5){
+     reflectedLight.indirectDiffuse*=.84;
+     reflectedLight.directSpecular*=.68;
+    }
+   `).replaceAll('KNIT','4.6')
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=vCloth<-.5?.34:roughness-.16*max(vCloth,0.);')
  }
  return material

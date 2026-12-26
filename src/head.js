@@ -46,7 +46,18 @@ export const fetchHead=id=>fetch('tetes/'+id+'.bin'+version).then(r=>{
 export function heads(faces,distant,load=fetchHead){
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.77,side:T.DoubleSide})
  // Same light on the skin as in close-ups.
- mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+fill())}
+ mat.onBeforeCompile=s=>{
+  s.vertexShader='varying vec3 vHead;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHead=position*1000.;')
+  s.fragmentShader='varying vec3 vHead;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float front=smoothstep(24.,72.,vHead.z);
+   vec2 socket=(vec2(abs(vHead.x),vHead.y)-vec2(31.,2.))/vec2(16.,10.);
+   float shade=front*(.2*exp(-dot(socket,socket))+.21*(1.-smoothstep(-104.,-76.,vHead.y)));
+   // A subpixel triangle at an MSAA edge can extrapolate vertex
+   // colours past black. Bound them before the ambient-light division.
+   diffuseColor.rgb=clamp(diffuseColor.rgb,0.,1.)*vec3(1.,.974,.953)*(1.-shade);`)
+   .replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+fill())
+ }
+
  const light=new Map(),near=new Map()
  const far=id=>{
   if(!light.has(id)){const g=readMesh(distant.get(id));reshape(g,shape(id),id);light.set(id,g)}
@@ -73,7 +84,11 @@ export function heads(faces,distant,load=fetchHead){
   }).catch(()=>{entry.failed=Date.now()})
   return entry
  }
- const show=(group,entry)=>{group.clear();group.add(entry.model.clone());bindFace(group,entry.id)}
+ const show=(group,entry)=>{
+  const full=entry.model.clone()
+  full.traverse(o=>{if(o.isMesh&&o.name!=='hair')o.receiveShadow=true})
+  group.clear();group.add(full);bindFace(group,entry.id)
+ }
  function newHead(f,wide=false){
   if(wide)return far(f.id)
   let entry=near.get(f.id)

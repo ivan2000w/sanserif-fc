@@ -1,3 +1,4 @@
+import {bootShade} from './bootShade.js'
 import {expression} from './expression.js'
 import distance from './distance.sfc'
 import faces from './faces.sfc'
@@ -41,11 +42,12 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
  const vs=people.map(()=>{
   const map=tex(1024,512,()=>{})
   const model=createBody(rig,map,farRig)
+  model.kit.y=1
   scene.add(model.body)
   return {...model,map,shadow:flat(.85,.59,.012,dark)}
  })
  let cloth=null,friend=null
- const boot=striker()
+ const boot=striker(),contactShadows=bootShade(scene,people.length)
  let clock=0,colours=rivals.rouges,held=null
  // How close the nearest opponent runs beside the player on the ball, from
  // -1 on the right to 1 on the left, and the same seen by the opponent.
@@ -118,7 +120,12 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const flag=track?.party||(age>=0&&p.preview?{style,t:age,role:0}:null),holds=flag&&!flag.role&&(flag.style===SHIRT||flag.style===FRIEND)&&(!track||track.party.on),vest=holds&&flag.style===SHIRT
   const identity=[k,tale?.key,no,shirt,!!crest?.naturalWidth,vest].join('-')
   // Use the same full sculpt in close-ups, with hysteresis near the switch.
-  const wide=!!camera&&Math.hypot(camera.x-x,camera.y-1.6,camera.z-z)>(v.wide?12:15)
+  const metres=camera?Math.hypot(camera.x-x,camera.y-1.6,camera.z-z):0
+  const wide=metres>(v.wide?12:15)
+  const simple=wide&&metres>(v.drawn?18:21)&&p!==owner
+  const effort=Math.min(1,Math.hypot(p.vx||0,p.vz||0)/8)
+  body.receiveShadow=!wide
+  v.motion.set((p.phase||0)*2,simple?-1:effort,Math.sin((p.phase||0)*2)*effort,Math.sin(clock*(3.2+effort*2.6)+k))
   const build=.96+(width-1)*.8
   if(v.key!==identity||v.wide!==wide){
    v.wide=wide
@@ -126,6 +133,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    v.head=tale?taleHead(tale,wide):newHead(look,wide);bones[4].add(v.head)
    v.head.position.set(0,.086,.005)
    v.head.scale.set(.99/build,.993,.99)
+   v.head.traverse(o=>{if(o.isMesh&&o.name!=='hair')o.receiveShadow=!wide})
   }
   if(v.key!==identity){
    v.key=identity
@@ -176,7 +184,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    coming:!p.slot&&!owner&&!p.off&&drift?arrival(p,ball,drift):null,still:!!track,thrown,strike:track||afterGoal&&scored?null:boot.swing(p),touching,meets:p===meeting?1-meetIn/.34:0,rub:afterGoal?0:p===owner?duel:p===rubbing?duelBack:0})
   writeBones(bones,s)
   v.cocked=p.windup>.05&&!p.act?v.acting.leg:0
-  if(v.fist!==s.fist||v.wide!==v.drawn){v.fist=s.fist;v.drawn=v.wide;v.detail(v.wide,v.fist)}
+  if(v.fist!==s.fist||simple!==v.drawn){v.fist=s.fist;v.drawn=simple;v.detail(simple,v.fist)}
   const c=Math.cos(ang),n=Math.sin(ang),rx=s.root[0]*v.size[0],rz=s.root[2]*v.size[2]
   const px=x+rx*c+rz*n,pz=z-rx*n+rz*c
   // On the podium the grass is a little higher.
@@ -215,6 +223,10 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   if(phone&&!v.phone){v.phone=new T.Mesh(new T.BoxGeometry(.076,.15,.01),new T.MeshStandardMaterial({color:0x11151d,roughness:.35}));bones[7].add(v.phone);v.phone.position.set(.02,-.12,.03)}
   if(v.phone)v.phone.visible=!!phone
   v.shadow.position.set(px,.012+floor,pz)
+  if(metres<48){
+   contactShadows.plant(bones[10],floor)
+   contactShadows.plant(bones[16],floor)
+  }
   if(p.medal&&!v.medal){v.medal=medal(tex);bones[2].add(v.medal)}
   if(v.medal)v.medal.visible=!!p.medal
   if(player.act?.k===CUP&&(player.act.h===LIFT||player.act.h===PRIZE)){
@@ -234,6 +246,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   expect(team,ball,shootout?ball:owner,dt)
   if(scored&&!group)scored={...scored,spots:around(team,scored)}
   if(shift)ball={...ball,x:ball.x+shift.x,y:ball.y+shift.y,z:ball.z+shift.z}
+  contactShadows.begin()
   team.forEach((p,i)=>{
    const track=group?.get(p),center=group?.get(hero)
    const visible=center?track||Math.hypot(p.x-(center.view||center).x,p.z-(center.view||center).z)>(center.view?8:3.8):!shootout||p===shootout.kicker||p===shootout.keeper
@@ -241,6 +254,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    const c=scored?.chase,blocks=c&&p!==c.p&&p.z>c.z+1.3&&Math.abs(p.x-c.x)<4.6
    draw(p,i,!!visible&&!blocks,dt,ball,owner,p===hero?elapsed:-1,p===hero?style??styles[p.id]:1,afterGoal,track,camera,scored,dead)
   })
+  contactShadows.end()
   if(!owner?.grip)catching=null
   if(drift&&!owner)pace=Math.hypot(drift.x,drift.y,drift.z)
   before={x:ball.x,y:ball.y,z:ball.z};last=held||before

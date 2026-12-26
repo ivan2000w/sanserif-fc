@@ -17,10 +17,13 @@ export function expression(state,t,dt,p,ball,owner,goalTime,celebrating,preview)
  const strike=clamp((p.windup||0)*1.3+(p.kick||0)*3)
  const happy=preview==='happy'?1:celebrating?ramp((goalTime-.04)/.58):0
  const focus=preview==='focus'?1:preview==='calm'?0:clamp(.64*running+strike+(p===owner ? .26 : 0))*(1-happy)
- const jaw=happy*(.58+.38*Math.sin(t*5+seed))+.12*breath+.24*focus
+ // Breathing quickens with effort. Keep the mouth relaxed while scanning.
+ const jaw=happy*(.58+.38*Math.sin(t*5+seed))+.08*breath+focus*(.12+.22*breath)
  const dx=ball.x-p.x,dz=ball.z-p.z
  const side=(dx*Math.cos(p.ang)-dz*Math.sin(p.ang))/Math.max(1,Math.hypot(dx,dz))
- const gaze=(p.preview||happy?0:side*1.65)+.33*Math.tanh(4*Math.sin(t*1.38+seed))
+ const scanning=p===owner?1:.22
+ const glance=Math.tanh(5*Math.sin(t*2.25+seed))*ramp(Math.sin(t*4.1+seed)+.34)
+ const gaze=(p.preview||happy?0:side*1.48+scanning*glance*1.32)+.24*Math.tanh(4*Math.sin(t*1.38+seed))
  const up=(p.preview?0:Math.max(-1.4,Math.min(1.25,((ball.y||0)-1.3)*.84)))*(1-happy)+happy*.42
  const f=1-Math.exp(-Math.min(.1,Math.max(0,dt))*13)
  pose.x=blink

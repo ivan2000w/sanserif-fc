@@ -23,8 +23,8 @@ const eachSun=body=>`
 export const fill=(on='1.')=>`
 {
  vec3 around=reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.001));
- float level=dot(around,vec3(.3,.4,.3));
- reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,level*vec3(1.5,1.42,1.42)*diffuseColor.rgb,${on});
+ float level=clamp(dot(around,vec3(.3,.4,.3)),0.,1.25);
+ reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,level*vec3(1.33,1.29,1.27)*diffuseColor.rgb,${on});
 }`
 // Light enters skin and comes out a little further on, redder: the edge of a
 // shadow glows and is never hard. `on` says how much of it is skin.
@@ -105,6 +105,26 @@ float lip=(1.-smoothstep(.52,1.28,length(lipUV)))*mask;
 vec2 flow=vRest.xy+vec2(vRest.z*.42,-vRest.z*.31);
 float mottling=texture2D(pores,flow*4.6).g-.5;
 float detail=texture2D(pores,flow*22.7).r-.5;
+// Use each sculpt's measurements for the tear trough, brow ridge and lips.
+// Fade fine markings before they turn into a single dark pixel.
+float pixels=length(fwidth(skinP));
+float nearFace=1.-smoothstep(1.7,6.8,pixels);
+float eyeOffset=skinX-uLid.x;
+float eyeY=skinY-uLid.y;
+float orbit=exp(-eyeOffset*eyeOffset*.005);
+float lidBand=eyeY-uLid.z*.59+.016*eyeOffset*eyeOffset;
+float lidShadow=orbit*exp(-lidBand*lidBand*.093);
+float trough=orbit*exp(-pow(abs(eyeY+7.3-.011*eyeOffset*eyeOffset)*.26,2.));
+float philtrum=exp(-skinX*skinX*.052)*exp(-abs(skinY-uMouth.x-11.)*.18);
+float underLip=exp(-skinX*skinX*.004)*exp(-abs(skinY-uMouth.x+10.)*.3);
+float upperLip=lip*smoothstep(-1.6,2.1,skinY-uMouth.x);
+float ear=smoothstep(66.,81.,skinX)*(1.-smoothstep(23.,52.,abs(skinY+14.)));
+float chin=(1.-smoothstep(-107.,-73.,skinY))*smoothstep(15.,65.,skinP.z);
+vec3 naturalShade=vec3(1.)-vec3(.84,.94,1.)*(.24*chin+mask*(.095*trough+.19*lidShadow+.095*underLip+.075*philtrum)*(.45+.55*nearFace));
+diffuseColor.rgb*=naturalShade*mix(vec3(1.),vec3(1.07,.88,.84),ear);
+diffuseColor.rgb*=mix(vec3(1.),vec3(.89,.78,.81),upperLip);
+float sweat=mask*max(browOil,max(blush*.52,nose))*uGaze.z*nearFace;
+float beads=smoothstep(.54,.75,texture2D(pores,flow*11.4).g)*sweat;
 vec3 warmth=vec3(.094,-.046,-.042);
 diffuseColor.rgb*=1.+warmth*(blush*(.54+.61*uGaze.z)+.48*nose+.55*lip)
  +mask*(mottling*vec3(.17,.085,.065)+detail*.135)
@@ -124,10 +144,10 @@ export function faceSkin(material,bare=.05,trim=0){
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+complexion+`
    float shine=smoothstep(.4,.85,diffuseColor.g/bare);
    float oil=clamp(.52*nose+.35*browOil+.36*lip+.12*uGaze.z+.16*detail,0.,1.);
-   roughnessFactor=mix(.93,clamp(.66-.31*oil+.075*mottling,.38,.79),shine);
+   roughnessFactor=mix(.93,clamp(.69-.29*oil+.085*mottling-.1*sweat-.16*beads,.31,.8),shine);
    `)
-   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nporous(normal,diffuseColor.rgb,shine*(.98+.53*blush),38.,vec2(1.,0.));')
-   .replace('#include <lights_fragment_end>',scatter('1.','shine*(.38+.81*oil)*smoothstep(.005,.07,diffuseColor.g)'))
+   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nporous(normal,diffuseColor.rgb,shine*(.68+.32*blush)*nearFace,38.,vec2(1.,0.));')
+   .replace('#include <lights_fragment_end>',scatter('1.','shine*(.27+.62*oil+.42*beads)*smoothstep(.005,.07,diffuseColor.g)'))
  }
  material.customProgramCacheKey=()=>'face'
  return material

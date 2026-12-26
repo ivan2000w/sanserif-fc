@@ -1,3 +1,6 @@
+import {matchBall} from './matchBall.js'
+import {cinema} from './cinema.js'
+import {parvis} from './parvis.js'
 import {turning} from './turning.js'
 import {pacer,report} from './pace.js'
 import {follower} from './follow.js'
@@ -42,16 +45,41 @@ export function view(root,people,roster){
  function flat(w,d,y,mat,x=0,z=0){let n=make(new T.PlaneGeometry(w,d),mat,x,y,z);n.rotation.x=-PI/2;return n}
  const grass=tex(small?1792:3584,small?1184:2368,(c,w,h)=>{
  const unit=w/112
- c.fillStyle='#56803c';c.fillRect(0,0,w,h)
- for(let j=-2;j<19;j++){c.fillStyle=j%2?'#47793a':'#578c43';c.fillRect((3.5+j*6.5625)*unit,0,6.6*unit,h)}
+ c.fillStyle='#407942';c.fillRect(0,0,w,h)
+ for(let j=-2;j<19;j++){c.fillStyle=j%2?'#387237':'#4c843c';c.fillRect((3.5+j*6.5625)*unit,0,6.6*unit,h)}
  for(let i=0;i<4;i++){
  let k=2**(i+3),q=document.createElement('canvas');q.width=k*2;q.height=k;let t=q.getContext('2d')
  for(let x=0;x<k*2;x++)for(let y=0;y<k;y++){t.fillStyle=rand()<.53?'#1c4624':'#bce397';t.fillRect(x,y,1,1)}
  c.globalAlpha=.045;c.drawImage(q,0,0,w,h);c.globalAlpha=1}
  for(let n=0;n<(small?5000:20000);n++){let x=rand()*w,y=rand()*h;c.fillStyle=rand()<.5?'#274f2024':'#e4e99e19';c.fillRect(x,y,rand()*2,rand()*7)}
+ // The mower doubles back, leaving a narrow overlap between passes.
+ for(let i=0;i<=16;i++){
+  const x=(3.5+i*6.5625)*unit
+  c.fillStyle='#122b231c';c.fillRect(x-.12*unit,0,.115*unit,h)
+  c.fillStyle='#d3dc9e14';c.fillRect(x,0,.12*unit,h)
+ }
+ // Build up wear where players pivot most, especially between the posts.
+ // A local seed keeps the environment independent of the player animations.
+ let state=209
+ const rnd=()=>((state=state*16807%2147483647)/2147483647)
+ c.save();c.translate(w/2,h/2);c.scale(unit,unit)
+ for(const end of [-1,1]){
+  for(const [x,rx,rz,density] of [[51.3,1.9,4.2,2400],[41.5,1.8,2.2,460],[0,7,7,620],[35,11,17,1030]]){
+   for(let i=0;i<density;i++){
+    const X=end*(x+rx*(rnd()-rnd())),Z=rz*(rnd()-rnd())
+    c.fillStyle=rnd()<.43?'#9a753f50':'#85944748'
+    c.fillRect(X,Z,.05+rnd()*.19,.033+rnd()*.06)
+   }
+  }
+ }
+ for(let i=0;i<5200;i++){
+  c.fillStyle=i%2?'#0a301d44':'#a6b55a40'
+  c.fillRect(rnd()*107-53.5,rnd()*69-34.5,.035+rnd()*.158,.025+rnd()*.05)
+ }
+ c.restore()
  let a=c.getImageData(0,0,w,h)
  for(let i=0;i<a.data.length;i+=4){let k=(rand()-.5)*16;for(let q=0;q<3;q++)a.data[i+q]+=k}
- c.putImageData(a,0,0);c.translate(w/2,h/2);c.scale(unit,unit);c.strokeStyle='#efffe5';c.fillStyle='#f4ffe9';c.lineWidth=.145
+ c.putImageData(a,0,0);c.translate(w/2,h/2);c.scale(unit,unit);c.strokeStyle='#efffe5';c.fillStyle='#f4ffe9';c.lineWidth=.125
  function line(x,z,X,Z){c.beginPath();c.moveTo(x,z);c.lineTo(X,Z);c.stroke()}
  function arc(x,z,r,start=0,end=PI*2,fill=false){c.beginPath();c.arc(x,z,r,start,end);fill?c.fill():c.stroke()}
  c.strokeRect(-52.5,-34,105,68);line(0,-34,0,34);arc(0,0,9.15);arc(0,0,.21,0,PI*2,true)
@@ -69,17 +97,8 @@ export function view(root,people,roster){
  for(let k of [-34,34]){box(x,.7,k,.055,1.4,.055,white);box(x+side*.22,1.28,k,.44,.29,.045,basic(0xffdf52))}}
  const circle=tex(64,64,(c,w,h)=>{let a=c.createRadialGradient(32,32,5,32,32,32);a.addColorStop(0,'#01182aaf');a.addColorStop(1,'#05112500');c.fillStyle=a;c.fillRect(0,0,w,h)})
  const dark=basic(0x061120,circle);dark.transparent=true;dark.depthWrite=false
- let orb=make(new T.IcosahedronGeometry(.15,5),new T.MeshStandardMaterial({color:0xffffff,roughness:.42}),0,.2,0)
- const spot=new T.MeshStandardMaterial({color:0x09142e,roughness:.7})
- let pt=new T.Vector3(),geo=new T.IcosahedronGeometry(1,0),seen=new Set()
- for(let j=0;j<geo.attributes.position.count;j++){pt.fromBufferAttribute(geo.attributes.position,j);let s=pt.toArray().join();if(!seen.has(s)){seen.add(s);let n=make(new T.CircleGeometry(.057,5),spot,0,0,0,orb);n.position.copy(pt).multiplyScalar(.151);n.lookAt(pt.clone().multiplyScalar(2))}}
- const turn=turning(orb);orb.castShadow=true;let shadow=flat(.75,.54,.019,dark)
- const stitch=new T.MeshStandardMaterial({color:0x475772,roughness:.6})
- for(const p of orb.children){
-  let rim=new T.Mesh(new T.RingGeometry(.059,.063,5),stitch)
-  p.add(rim);rim.position.z=.0002
- }
-
+ const orb=matchBall(),turn=turning(orb),shadow=flat(.74,.54,.019,dark)
+ scene.add(orb)
  const before=new Set(scene.children)
  const squad=buildTeam({make,scene,tex,flat,dark,people,roster})
  const players=new Set(scene.children.filter(o=>!before.has(o))),present=backdrop({scene,tex,hemi,sun})
@@ -89,9 +108,17 @@ export function view(root,people,roster){
  const bench=touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small,perform,writeBones})
  const gala=podium({scene,tex,small})
  const target=make(new T.RingGeometry(.76,.84,48),basic(0xffee94),0,.026,0);target.rotation.x=-PI/2
- let chase=null,netActive=false,near=0,setPiece=0,skipped=0
+ let pull=0,chase=null,netActive=false,near=0,setPiece=0,skipped=0
  let cache=null,cacheW=0,cacheH=0;let cx=0,cz=0,project=new T.Vector3(),oldDuel=null
+ const finish=cinema(ren,small)
+ let approach
  function render(b,active,dt,zoom,labels,m){
+ if(m.film?.street!==undefined){
+  approach??=parvis(ren,small)
+  approach.draw(m.film,cam.aspect,finish)
+  return [0,0]
+ }
+ if(approach){approach.dispose();approach=null}
  const pk=m.pk,weather=m.opts.weather||0,goal=m.restart?.type==='goal'
  let still=!m.throwIn&&weather!==2&&(m.wait||pk?.stage==='aim')
  if(!still&&!document.hidden&&dt>0&&dt<.1){
@@ -115,7 +142,7 @@ export function view(root,people,roster){
  v.setZ(i,side===Math.sign(b.x)&&pulse?side*wobble*Math.cos(Math.PI*u/7.32)*Math.cos(Math.PI*y/2.44)*1.25*Math.exp(-((u+b.z)**2)*.4):0)
  }v.needsUpdate=true}
  netActive=!!pulse
- const radius=(zoom===2||pk) ? .115 : .143
+ const radius=(zoom===2||zoom===.55||pk) ? .115 : .139
  orb.scale.setScalar(radius/.15)
  orb.position.set(b.x+(goal&&!m.closing?Math.sign(b.x)*1.73*contact:0),Math.max(radius,b.y-(m.throwIn?0:.205-radius)-(goal?pulse*pulse*4:0)),b.z)
  shadow.position.set(orb.position.x,.019,b.z);shadow.scale.setScalar(.71+Math.min(1,b.y)*.16)
@@ -168,18 +195,29 @@ export function view(root,people,roster){
  const open=lens.open(b,m.owner,active,dt,mix===1)
  ;[cx,cz]=lens.move(corner?[corner*(narrow?43:44),Math.sign(m.corner.p.z)*(m.corner.p.z>0?narrow?15:19:8)]:open,dt,mix===1)
  setPiece+=((corner?1:0)-setPiece)*mix
- if(zoom===2){
+ if(zoom===.55){
+  // Touchline tracking shot. Lead the carrier slightly, but widen on aerial
+  // balls, fast passes and dead balls to keep the receiver in the frame.
+  const fast=Math.hypot(b.vx||0,b.vz||0)
+  const room=corner||m.throwIn?1:clamp(Math.max((fast-9)/13,(b.y-.7)*.44),0,1)
+  pull+=(room-pull)*(mix===1?1:1-Math.exp(-dt*(room>pull?8:2.6)))
+  const back=(narrow?11:6.4)+pull*6.1
+  const x=clamp(cx,b.x-1.72,b.x+1.72),z=clamp(cz,b.z-1.15,b.z+1.15)
+  cam.fov=narrow?52:37+pull*4
+  cam.position.set(x-clamp(x*.078,-3.2,3.2),2.05+pull*3.6+(narrow?1.7:0),z+back)
+  cam.lookAt(x,.87+clamp((b.y-.4)*.53,0,4.4),z-.25)
+ }else if(zoom===2){
  cam.fov=narrow?64:48
  let dir=m.dir(active.side);cam.position.set(cx-dir*(narrow?10.5:6.6),cx*dir< -37?5:2.75,cz-dir*1.53)
  cam.lookAt(cx+dir*5,.94,cz+dir*.53)
  }else{
- cam.fov=narrow?50:27
+ cam.fov=narrow?50:26.4
  // Close enough to know the players. Move in further as play nears a goal.
  near+=(smooth((Math.abs(b.x)-26)/17)-near)*(mix===1?1:1-Math.exp(-1.6*dt))
  const k=q*((small?.7:.77)*(1-.14*near)+setPiece*(narrow?.2:.3))
  // Upright screens look down more, so the pitch fills them and not the stands.
  if(narrow){cam.position.set(cx*.8,28*k,cz*.9+34*k);cam.lookAt(cx,.8,cz+3.4)}
- else{cam.position.set(cx*.69+cx*.06*near,19.1*k,cz*.88+48*k);cam.lookAt(cx,.82,cz-.4)}}
+ else{cam.position.set(cx*.69+cx*.06*near,17.6*k,cz*.88+45.4*k);cam.lookAt(cx,.82,cz-.4)}}
  }
  const held=squad(people,pk,dt,b,m.owner,hero,elapsed,m.celebrations,time,group,cam.position,m.rival,goal?{side:m.attackingSide(b.x),scorer:scorer||m.last,ran:m.cheer?.ran,chase:!hero&&chase}:null,goal||m.shot?null:deadBall(m),style)
  // A blocked shot has already left the boot. Never drag the rebound
@@ -197,10 +235,17 @@ export function view(root,people,roster){
  const come=group&&style===BENCH&&elapsed>0?group.get(hero||scorer):null
  bench(people,m,b,dt,goal?since:-1,cam,come&&{x:come.x,z:come.z,t:come.party.t,caught:come.party.caught})
  referees(people,m,b,dt,goal?since:-1,cam)
- sun.target.position.set(cx,0,cz);sun.position.set(cx+39,57,cz+23)
+ // Use the same shadow texels on a smaller patch when the boots fill the shot.
+ const span=cam.position.y<4.8?16:40
+ if(sun.shadow.camera.right!==span){
+  Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.normalBias=span===16?.009:.022
+ }
+ sun.target.position.set(cx,0,cz);sun.position.set(cx+39,weather?47:57,cz+23)
  lighting(cam,weather,dt,zoom===2&&!pk,m.dir(active.side)<0,!!hero||!!m.shot||!!m.film,m,goal&&!m.closing,b,goal,pace.level<2)
  if(m.film?.set>=0)present(ren,cam,m.film.set,m.rival,players,dt)
- else ren.render(scene,cam)
+ else finish(scene,cam,weather,fixed?0:pace.level,undefined,cam.position.y<5)
  render.half=m.half;render.celebration=!!hero;render.chase=!!chase;render.replayed=!!m.shot||!!m.film;render.free=!!m.free;render.corner=!!m.corner
  project.set(active.x,2.13,active.z).project(cam);if(project.z>1)project.y=5
  return [(1+project.x)*innerWidth/2,(1-project.y)*innerHeight/2]

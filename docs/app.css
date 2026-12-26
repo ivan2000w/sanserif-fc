@@ -611,3 +611,13 @@ body.cheer #stick{opacity:0}
 .mood3 button{font-size:12px;padding:7px 9px}
 .mood3 span{margin-right:6px}
 @media(max-width:430px){.mood3 span{display:none}}
+/* Keep the ball and the carrier's feet clear in the low sideline shot. */
+@media (orientation:landscape) and (pointer:fine){
+ #hud #map.sideline{left:auto;right:3%;bottom:calc(4% + 100px);transform:none;width:clamp(148px,15vw,232px);opacity:.66}
+ #hud #map.sideline.big{width:clamp(195px,20vw,296px)}
+ #hud #map.sideline.thin{opacity:.17}
+}
+@media (orientation:landscape) and (pointer:coarse){
+ #hud #map.sideline{left:4%;top:calc(var(--t) + 70px);bottom:auto;transform:none;width:19vw}
+ #hud #map.sideline.big{width:24vw}
+}

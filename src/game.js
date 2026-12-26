@@ -210,7 +210,7 @@ function guide(){
  bind('lessons',()=>{opts.helpMode=2;select.value=2;save();coach.restart();$('lessons').textContent='Les conseils reviendront dans ton prochain match solo.';$('lessons').disabled=true})
 }
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
- for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['helpMode','Aide en match',helpModes],['radar','Mini-carte',{1:'Normale',2:'Grande',0:'Masquée'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['walk','Entrée des équipes',{1:'Activée',0:'Coupée'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
+ for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.55:'Bord de terrain · B',.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['helpMode','Aide en match',helpModes],['radar','Mini-carte',{1:'Normale',2:'Grande',0:'Masquée'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['walk','Entrée des équipes',{1:'Activée',0:'Coupée'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
  html+='<label class="line">'+name+'<select id="'+id+'">'+Object.entries(choices).map(([v,l])=>'<option value="'+v+'" '+(+v===opts[id]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'}
  modal(html+soundRow()+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div><small class="credit">Tête d’Ivan Weiss d’après un modèle créé avec Meshy, CC BY 4.0</small>','setup')
  bindSound()
@@ -643,7 +643,7 @@ function captions(){
  const skip='<em>'+(navigator.maxTouchPoints?'Touche l’écran':'Appuie sur une touche')+' pour passer</em>'
  const title=cupMatch?'Coupe &nbsp; / &nbsp; '+rounds[cup.round].name:leagueMatch?'Championnat &nbsp; / &nbsp; '+dayName(league.results.length):'Match amical &nbsp; / &nbsp; Saison 26–27'
  const [a,b]=match.stats
- el.innerHTML=(name==='stadium'?'<div class="title"><small>'+title+'</small><strong>Sanserif FC</strong><i>contre</i><strong>'+match.rival.name+'</strong></div>'
+ el.innerHTML=(name==='street'?'':name==='stadium'?'<div class="title"><small>'+title+'</small><strong>Sanserif FC</strong><i>contre</i><strong>'+match.rival.name+'</strong></div>'
   :name==='tunnel'?'<div class="title low"><small>'+title+'</small><strong>L’entrée des équipes</strong></div>'
   :lines[name]?lineCaption(name)
   :scenes[name]?galaCaption(name)
@@ -793,6 +793,11 @@ function hit(k){
  if(replay.playing){replay.stop();return}
  if(duo&&state==='game')return
  keys.add(k)
+ if(k==='KeyB'&&state==='game'&&!match.pk&&!match.cheer?.on){
+  opts.zoom=opts.zoom===.55?1:.55;ttl=1.3;goal=false
+  toast=opts.zoom===.55?'Bord de terrain · B pour revenir':'Caméra TV'
+  return
+ }
  if(k==='KeyF'&&state==='game'&&!match.pk){opts.zoom=opts.zoom===2?1:2;ttl=1.5;goal=false;toast=opts.zoom===2?'Caméra terrain · ↑ pour attaquer':match.dir(match.active.side)<0?'Caméra TV · ← pour attaquer':'Caméra TV · → pour attaquer';return}
  if(state==='game'&&match.cheer?.on){const style=cheerFor(k,pads()||cheerPage);if(style!==undefined)celebrateWith(style);return}
  if(state!=='game'||match.delay||match.interval||match.over)return
@@ -965,11 +970,11 @@ const plan=radar($('map'))
 let covers=null,looked=0,mapLayout='',fadeFor=0
 function mini(dt,to){
  const el=$('map'),upright=opts.zoom===2&&!duo
- el.classList.toggle('up',upright);el.classList.toggle('big',opts.radar===2);el.classList.toggle('none',!opts.radar)
+ el.classList.toggle('sideline',opts.zoom===.55);el.classList.toggle('up',upright);el.classList.toggle('big',opts.radar===2);el.classList.toggle('none',!opts.radar)
  if(!opts.radar)return
  plan.draw(match,{to,upright,dt})
  // Let a pass target or a defender show through the map as well.
- const layout=innerWidth+' '+innerHeight+' '+upright+' '+opts.radar
+ const layout=innerWidth+' '+innerHeight+' '+opts.zoom+' '+upright+' '+opts.radar
  if(!covers||layout!==mapLayout||(looked-=dt)<0){
   looked=.5;mapLayout=layout;covers=el.getBoundingClientRect()
  }

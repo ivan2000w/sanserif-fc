@@ -137,7 +137,7 @@ export function bowl({tex,dusk,crowd,maps}){
   }
   // Pitch side: boards, wall and rail.
   const around=span(.1,-half-1,half+1)
-  sweep(boards,.1,.02,.1,1.1,0xffffff,{tile:around/round(around/64)*1,glow:.86})
+  sweep(boards,.1,.02,.1,1.1,0xffffff,{tile:around/round(around/64)*1,glow:.86,late:2.2})
   sweep(body,.1,1.1,.3,1.1,STEEL);sweep(body,.3,1.1,.3,0,STEEL)
   sweep(body,1.5,0,1.5,2.05,NAVY);sweep(body,1.48,1.93,1.48,2.05,GOLD);sweep(body,1.5,2.05,tiers[0].d-.4,2.05,CONCRETE)
   // What stays of the near stand while the camera looks over it: boards and
@@ -145,7 +145,7 @@ export function bowl({tex,dusk,crowd,maps}){
   function rim(){
    const low=new T.Group(),wall=new Shell(place),front=new Shell(place)
    low.applyMatrix4(g.matrix)
-   sweep(front,.1,.02,.1,1.1,0xffffff,{tile:around/round(around/64)*1,glow:.86})
+   sweep(front,.1,.02,.1,1.1,0xffffff,{tile:around/round(around/64)*1,glow:.86,late:2.2})
    sweep(wall,.1,1.1,.3,1.1,STEEL);sweep(wall,.3,1.1,.3,0,STEEL)
    sweep(wall,1.5,0,1.5,1.55,NAVY);sweep(wall,1.5,1.55,1.8,1.55,GOLD);sweep(wall,1.8,1.55,1.8,1.4,NAVY)
    sweep(wall,1.8,1.4,40,1.4,DEEP)
@@ -187,6 +187,15 @@ export function bowl({tex,dusk,crowd,maps}){
      }
     }
    }
+   for(const u of aisles){
+    if(abs(u)>=half||!has(u))continue
+    for(let j=0;j+2<rows;j+=3){
+     const [x,Y,Z]=at(u,d+j*run,y+j*rise)
+     body.beam([x,Y+.29,Z],[x,Y+1.2,Z],.048,STEEL)
+     body.beam([x,Y+1.2,Z],[x,Y+1.2+rise*2,Z-run*2],.052,GOLD)
+     body.beam([x,Y+.29+rise*2,Z-run*2],[x,Y+1.2+rise*2,Z-run*2],.048,STEEL)
+    }
+   }
    people.finish()
   })
   for(const [u,D,Y,run,rise] of portals){
@@ -194,11 +203,13 @@ export function bowl({tex,dusk,crowd,maps}){
    body.box(u,Y+h/2-.3,-D-run*1.6,4.1,h,run*3.4,0xb7bcc0)
    body.quad([[u-1.5,Y-.2,-D+.11],[u+1.5,Y-.2,-D+.11],[u+1.5,Y+h-.75,-D+.11],[u-1.5,Y+h-.75,-D+.11]],0x0b1018,{glow:.6})
    body.box(u,Y+h-.22,-D+.12,4.1,.12,.06,GOLD)
+   body.box(u,Y+h-.66,-D+.16,.74,.24,.1,0x3af591,0,{glow:.5,late:2.1})
+   body.box(u,Y+h-.66,-D+.22,.3,.073,.05,0xffffff,0,{glow:.95,late:2.4})
   }
   // Boxes behind the lower tier, then the upper tier's front.
   sweep(body,16.3,9.4,16.3,10.3,NAVY);sweep(glass,16.3,10.3,16.3,12.7,0xffffff,{tile:17.6,glow:.55})
   sweep(body,14.7,12.7,16.4,12.7,0x747c86)
-  sweep(ribbon,14.62,12.75,14.62,14.25,0xffffff,{tile:48,glow:.86})
+  sweep(ribbon,14.62,12.75,14.62,14.25,0xffffff,{tile:48,glow:.86,late:2.2})
   sweep(body,14.6,12.62,14.6,12.76,GOLD);sweep(body,14.62,14.25,15.05,14.25,STEEL)
   for(const y of [14.7,15.1])sweep(body,14.75,y,14.75,y+.05,STEEL)
   // Wall and glazing behind the back row.
@@ -207,7 +218,7 @@ export function bowl({tex,dusk,crowd,maps}){
   // Roof: a translucent lip over the front rows, then metal decking.
   sweep(body,LIP,EAVE+.7,11,EAVE+1.35,0xd5e6f0,{glow:.5,late:-.1});sweep(body,11,EAVE+1.35,31,EAVE+3.2,ROOF,{glow:.12,late:0})
   sweep(body,LIP-.05,EAVE-.35,LIP-.05,EAVE+.95,NAVY,{glow:.12});sweep(body,LIP-.08,EAVE-.35,LIP-.08,EAVE-.18,GOLD,{glow:.2})
-  sweep(body,LIP+.3,EAVE-.3,LIP+1,EAVE-.3,0xfffbea,{glow:1})
+  sweep(body,LIP+.3,EAVE-.3,LIP+1,EAVE-.3,0xfffbea,{glow:1,late:6})
   for(const d of [7.5,11,15,19,23,27])sweep(body,d,EAVE+.35+(d-LIP)*.09,d,EAVE+.6+(d-LIP)*.09,PALE,{shade:.8})
   const ribs=stations.filter(u=>u>-half-.99)
   for(let k=1;k<aisles.length;k++)if(abs(aisles[k-1])<=half&&abs(aisles[k])<=half)ribs.push((aisles[k-1]+aisles[k])/2)
@@ -218,7 +229,13 @@ export function bowl({tex,dusk,crowd,maps}){
    body.beam(low(LIP),low(28.4),.22,PALE)
    for(let d=LIP,k=0;d<27;d+=3,k++)body.beam(k%2?high(d):low(d),k%2?low(d+3):high(d+3),.13,PALE)
    body.beam(at(u,28.6,0),at(u,28.6,27),.42,STEEL)
-   lamps.push(...at(u,LIP+.4,EAVE-.5))
+   const lamp=at(u,LIP+.4,EAVE-.5)
+   if(abs(u)<half){
+    body.box(u,EAVE-.52,lamp[2],2.8,.72,.25,STEEL)
+    for(let j=-3;j<=3;j++)for(const h of [-.14,.14])
+     body.box(u+j*.37,EAVE-.52+h,lamp[2]+.15,.312,.198,.07,0xe0efff,0,{glow:.65,late:9})
+   }
+   lamps.push(...lamp)
   }
   for(const [shell,m] of [[body,plain],[seats,materials.seats],[glass,materials.glass],[boards,materials.boards],[ribbon,materials.ribbon]])g.add(shell.mesh(m))
   return {group:g,at,half,body:()=>new Shell(place),plain,lamps,rim}

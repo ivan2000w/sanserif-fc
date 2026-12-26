@@ -24,6 +24,9 @@ function marching(p,i,side,t){
 const wide=cam=>cam<1
 // Each shot: seconds, where everyone is, and the camera: position, target, angle.
 const shots={
+ street:{time:5,place:marching,camera:(t,k,a)=>({
+  street:t,at:[mix(-1.95,.3,k),mix(.86,2.25,k),13-t*2.7],to:[0,mix(3.5,4.8,k),-20],fov:wide(a)?68:mix(53,47,k)
+ })},
  stadium:{time:3.2,
   place:(p,i,side)=>marching(p,i,side,-2),
   camera:(t,k,a)=>({at:[mix(-42,-24,k),mix(21,12,k),mix(33,31,k)],to:[mix(6,0,k),mix(5,2,k),mix(-16,-24,k)],fov:wide(a)?66:46})},
@@ -32,7 +35,7 @@ const shots={
  // Then the line-up, see lineup.js.
  ...lines
 }
-export const walkOut=(full=true)=>full?['stadium','tunnel',...Object.keys(lines)]:['stadium']
+export const walkOut=(full=true)=>full?['street','stadium','tunnel',...Object.keys(lines)]:['stadium']
 
 export class Film{
  constructor(){this.clear()}

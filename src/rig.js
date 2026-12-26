@@ -54,8 +54,9 @@ function skin({geometry,shade,surface}){
 export function createBody(rig,map,far){
  const {joints,spread}=rig,near=skin(rig),distant=far?skin(far):near
  const g=near.g
- g.setAttribute('cloth',clothOf(near.geometry,near.surface))
- const flesh={value:0},material=wearCloth(new T.MeshStandardMaterial({map,roughness:.83,vertexColors:true,side:T.DoubleSide}),flesh)
+ // The TV mesh needs the same fabric IDs as the close-up mesh.
+ for(const item of [near,distant])item.g.setAttribute('cloth',clothOf(item.geometry,item.surface))
+ const kit={value:new T.Vector2()},motion={value:new T.Vector4(0,0,0,0)},flesh={value:0},material=wearCloth(new T.MeshStandardMaterial({map:map||null,roughness:.83,vertexColors:true,side:T.DoubleSide}),flesh,motion,kit)
  const body=new T.SkinnedMesh(g,material),bones=[]
  body.customDepthMaterial=skinDepth
  for(const {parent,position} of joints){
@@ -76,6 +77,7 @@ export function createBody(rig,map,far){
  body.boundingSphere=new T.Sphere(new T.Vector3(0,0,0),1.65)
  // `clothe` can give a vertex another colour slot, for long sleeves and trousers.
  function paint(colors,neckShade=0,clothe=null){
+  kit.value.x=+(colors[9]===colors[1])
   const palette=colors.map(c=>new T.Color(c))
   for(const {color,geometry,shade,surface} of new Set([near,distant])){
    surface.forEach((slot,i)=>{
@@ -124,5 +126,5 @@ export function createBody(rig,map,far){
   }
   body.geometry=wide?distant.g:fist?hands[kind]:near.g
  }
- return {body,bones,paint,neck,detail,fine:on=>{flesh.value=+!!on}}
+ return {body,bones,paint,neck,detail,kit:kit.value,motion:motion.value,fine:on=>{flesh.value=+!!on}}
 }

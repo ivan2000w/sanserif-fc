@@ -30,7 +30,21 @@ export function printKit(ctx,shirt,person,no,crest,rival,tale){
  const c=ctx
  c.fillStyle='#'+shirt.toString(16).padStart(6,'0');c.fillRect(0,0,1024,512)
  const home=person&&shirt===homeShirt
- if(home)shards(c)
+ if(home){
+  shards(c)
+  // Woven shoulder panels with a fine gold edge, front and back.
+  for(const x of [256,768]){
+   for(const side of [-1,1]){
+    c.save();c.translate(x,0);c.scale(side,1)
+    c.beginPath();c.moveTo(55,0);c.lineTo(203,0);c.lineTo(238,86)
+    c.quadraticCurveTo(134,38,55,27);c.closePath()
+    c.fillStyle='#263554';c.fill()
+    c.strokeStyle='#c6a463';c.lineWidth=4;c.stroke()
+    c.setLineDash([2,3]);c.lineWidth=1.1;c.translate(0,5);c.stroke()
+    c.restore()
+   }
+  }
+ }
  else for(let x=0;x<1024;x+=16){
   c.fillStyle='#f4fdff1c';c.fillRect(x,0,1.8,512)
   c.fillStyle='#07141f40';c.fillRect(x+2,0,3,512)
@@ -43,6 +57,11 @@ export function printKit(ctx,shirt,person,no,crest,rival,tale){
   c.strokeStyle=c.fillStyle;c.lineWidth=1.6;c.beginPath();c.arc(166,107,12,0,7);c.stroke()
   text('N',166,113,16,40);star(c,198,107,16)
   badge(c,crest)
+  if(home){
+   c.save();c.strokeStyle='#edcd84';c.lineWidth=2.6;c.beginPath();c.arc(334,107,32,0,7);c.stroke()
+   c.fillStyle='#e2c382';text('B R U X E L L E S',256,255,15,160)
+   c.restore()
+  }
   const surname=(person.id>=1&&person.id<=10)||person.id===13
   const name=surname?person.full.split(' ').slice(1).join(' '):person.name
   text(name.toUpperCase(),768,108,36,232)

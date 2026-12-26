@@ -7,6 +7,7 @@ const groups=[
   ['Se déplacer et viser','Flèches · ZQSD / WASD','Stick gauche','Stick gauche'],
   ['Sprinter','Maj','R2','RT'],
   ['Changer de caméra','F','Create / Share','View'],
+  ['Bord de terrain / TV','B','Réglages · Caméra','Réglages · Caméra'],
   ['Pause','Échap','Options','Menu'],
   ['Couper ou remettre le son','M','Pause, puis □','Pause, puis X'],
   ['Régler le volume','Menu pause ou Réglages','Pause, puis ← →','Pause, puis ← →']]],
