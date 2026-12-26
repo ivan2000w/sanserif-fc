@@ -6,6 +6,9 @@ import {stick} from '../src/stick.js'
 import {glide,follower} from '../src/follow.js'
 import {pacer,levels,report} from '../src/pace.js'
 import {Match} from '../src/match.js'
+import {SharedMatch,packet,packPlayers} from '../src/multiplayer.js'
+import {GuestMotion} from '../src/guest.js'
+import {turnLimit} from '../src/feel.js'
 const {hypot,atan2,abs,PI,sin,cos}=Math,squad=JSON.parse(readFileSync(new URL('../src/roster.json',import.meta.url)))
 // Every direction of the stick arrives as it is, and speed starts from nothing
 for(let a=0;a<2*PI;a+=.01)for(const r of [.2,.5,.95]){const [x,z]=stick(r*cos(a),r*sin(a));assert(abs(sin(atan2(z,x)-a))<1e-9)}
@@ -33,4 +36,51 @@ for(const [name,from,to,run,limit] of [['start',[0,0],[1,0],false,.2],['turn at 
  let changes=0;for(let t=0;t<200;){const dt=gpu(p.scale);changes+=p.frame(dt);t+=dt}assert(changes<=3,'no back and forth '+changes)
  const slow=pacer();assert.equal(run(slow,s=>.05*s*s,40),levels.length-1)
  assert.match(report(p.seen),/^\d+ images par seconde/);assert.equal(report(pacer().seen),'')}
+// Replay a sprint, a full reversal and a stop against a local reference.
+// Host inputs are delayed and return frames vary in arrival time.
+for(const hz of [30,60,120])for(const coop of [true,false])for(const carrying of [false,true]){
+ const make=()=>new SharedMatch(squad,{seconds:180,skill:1},()=>{},[0,coop?0:1])
+ const host=make(),guest=make(),ref=make(),motion=new GuestMotion()
+ for(const m of [host,guest,ref]){
+  m.wait=false;m.elapsed=4;m.dead=null;m.owner=m.teams[0][3]
+  const h=m.humans[1];h.p=m.teams[h.side][8]
+  Object.assign(h.p,{x:0,z:0,ang:0,vx:0,vz:0})
+  if(carrying){m.claim(h.p);m.roll=null;m.follow()}
+ }
+ const directions=[[1,0],[0,1],[-1,0],[1,0],[0,-1],[0,0]]
+ const up=[],down=[],sub=Math.ceil(90/hz),dt=1/hz/sub
+ let seen=-1,error=0,heading=0
+ for(let i=0;i<hz*directions.length;i++){
+  const now=i*(1000/hz),move=directions[Math.floor(i/hz)]
+  if(i%Math.ceil(hz/20)===0||i%hz===0)
+   up.push({at:now+55,seq:motion.record(now,move,true,0),v:[...move,1,0,-1,.5]})
+  while(up[0]?.at<=now)host.remoteInput(1,up.shift(),now)
+  Object.assign(ref.humans[1],{move,run:true})
+  for(const m of [host,ref])for(let j=0;j<sub;j++){
+   m.humanStep(m.humans[1].p,m.humans[1],dt)
+   if(carrying)m.follow(dt)
+  }
+  if(i%Math.ceil(hz/30)===0){
+   const frame=packet(host),h=host.humans[1]
+   frame.ack=[null,h.seq?[h.seq,now-h.seen]:null]
+   if(!coop)frame.p=packPlayers(frame.p)
+   down.push({at:now+55+16*(1+sin(i*13)),frame,i})
+  }
+  const {x,z,ang}=guest.active
+  while(down[0]?.at<=now){
+   const item=down.shift()
+   if(item.i>seen){assert(motion.snapshot(guest,item.frame,1,now));seen=item.i}
+  }
+  motion.advance(guest,now,move,true,0)
+  if(i<hz)continue
+  const a=guest.active,r=ref.humans[1].p
+  assert(abs(atan2(sin(a.ang-ang),cos(a.ang-ang)))*hz<=turnLimit+1e-5,'rotation within a running turn')
+  assert(hypot(a.x-x,a.z-z)*hz<12,'no jump during correction')
+  if(carrying)assert(guest.owner===a&&hypot(guest.b.x-a.x,guest.b.z-a.z)<1.76)
+  error+=hypot(r.x-a.x,r.z-a.z)
+  heading+=abs(atan2(sin(a.ang-r.ang),cos(a.ang-r.ang)))
+ }
+ const count=hz*(directions.length-1)
+ assert(error/count<.05&&heading/count<.09,'guest follows local changes of direction')
+}
 console.log('smooth ok')

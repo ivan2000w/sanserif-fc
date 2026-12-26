@@ -46,13 +46,17 @@ export function facing(p,dx,dz,speed){
 // The body comes round like something with weight: it takes a moment to start
 // turning, and stops turning without a jerk.
 const sharp=30
+export const turnLimit=11
 // 2: only looking round at the play. 1: away from the ball. 0: at once.
 export const unrushed=(m,p,looks,vel)=>!p.slot||p===m.owner||m.steered(p)||m.travel?.target===p?0:looks?2:vel<6&&far(p,m.b)>6?1:0
 export function comeRound(p,to,dt,calm=0){
- const quick=calm>1?8:calm?14:sharp,fastest=calm>1?4:calm?6:11
+ const quick=calm>1?8:calm?14:sharp,fastest=calm>1?4:calm?6:turnLimit
  // Whoever was placed or turned by something else starts afresh.
  if(p.faced!==p.ang)p.veer=0
- const x=Math.atan2(Math.sin(p.ang-to),Math.cos(p.ang-to)),j=p.veer+x*quick,e=Math.exp(-quick*dt)
+ // Near a full reversal the rounded network angle can put two clients on
+ // opposite sides of pi. Break that tie consistently for the first step.
+ const delta=Math.atan2(Math.sin(p.ang-to),Math.cos(p.ang-to))
+ const x=Math.abs(delta)>Math.PI-.01?-Math.PI:delta,j=p.veer+x*quick,e=Math.exp(-quick*dt)
  const by=e*(x+j*dt)-x,most=fastest*dt
  p.veer=Math.abs(by)>most?Math.sign(by)*fastest:e*(p.veer-j*quick*dt)
  p.faced=p.ang+=clamp(by,-most,most)

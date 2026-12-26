@@ -1,4 +1,4 @@
-import {gait} from './feel.js'
+import {gait,turnLimit} from './feel.js'
 import {pace} from './character.js'
 import {receive} from './multiplayer.js'
 import {stepRate} from './motion.js'
@@ -17,7 +17,7 @@ function copyPose(out,p){
 // Replay only movement, on a detached player. Shots, contact, possession,
 // player assignment and the match clock always come from the host.
 function step(m,p,move,run,ms){
- const n=Math.ceil(ms/10),fast=pace(m,p)
+ const n=Math.ceil(ms/10),fast=pace(m,m.active)
  for(let i=0;i<n;i++)m.move(p,move[0],move[1],gait(move,run)*fast,ms/n/1000)
 }
 export class GuestMotion{
@@ -64,7 +64,7 @@ export class GuestMotion{
   if(index<0)return true
   // ACK age is measured by the host; all other times use the guest's clock.
   const from=Math.max(now-260,history[index].now+Math.max(0,ack[1]))
-  const prediction={...target,slide:0,block:0,kick:m.active.kick,dive:0}
+  const prediction={...target,wind:m.active.wind,slide:0,block:0,kick:m.active.kick,dive:0}
   for(let i=index;i<history.length;i++){
    const cmd=history[i]
    if(cmd.press===2||cmd.press&&m.owner?.side!==m.active.side)return true
@@ -96,7 +96,10 @@ export class GuestMotion{
    p.z=clamp(dz+(q.z+q.vz*t-dz)*k,-33.94,33.94)
    p.vx=q.vx;p.vz=q.vz
    if(p.skill)p.skill.t=Math.min(1,p.skill.t+drift/skills[p.skill.kind].time)
-   p.ang+=angle(p.ang,q.ang)*(local?1:blend)
+   // A new prediction can pick the opposite turn on a 180-degree cut.
+   // Correct along the short arc, within the host's turning speed.
+   const turn=angle(p.ang,q.ang)*(local?1:blend)
+   p.ang+=clamp(turn,-turnLimit*dt,turnLimit*dt)
    tick(p,drift)
    const rate=stepRate(p,Math.hypot(q.vx,q.vz),p===m.owner)
    p.phase+=rate*drift
