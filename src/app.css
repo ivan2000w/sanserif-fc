@@ -277,6 +277,16 @@ button.lessons{font-size:13px;padding:10px 14px;margin:4px 0 8px}
 @keyframes coach{from{opacity:0;transform:translate(-50%,-8px)}}
 @media(prefers-reduced-motion:reduce){#coach{animation:none}}
 @media(pointer:coarse){#coach{font-size:13px;padding:8px 11px;top:26%}#coach kbd{font-size:12px;padding:5px 8px}}
+/* Use the strip between the scoreboard and the pause controls in landscape.
+   On narrow phones the portrait map keeps its own message slot below it. */
+@media(min-width:720px) and (orientation:landscape){
+ #hud #coach{top:max(4%,calc(var(--t) + 4px));left:calc(50% + 55px);max-width:min(560px,calc(94vw - 470px - var(--l) - var(--r)));padding:6px 11px;gap:8px;font-size:14px}
+ #coach kbd{padding:5px 8px;font-size:13px}
+}
+@media(min-width:720px) and (max-width:959px) and (orientation:landscape){
+ #hud #coach{left:calc(50% + 44px);font-size:12px;line-height:1.24;padding:5px 7px;gap:5px;max-width:calc(94vw - 425px - var(--l) - var(--r))}
+ #coach kbd{flex:0 1 auto;font-size:11px;padding:4px 6px}
+}
 body.celebrate #coach,body.replay #coach,.pk #coach,body.celebrate #receiver,body.replay #receiver,.pk #receiver{display:none}
 body.celebrate #trick,body.replay #trick,.pk #trick{display:none}
 .guide h3{font:900 17px var(--face);color:#fff;margin:22px 0 6px;letter-spacing:-.4px}
@@ -442,7 +452,7 @@ div.proof{display:inline-block;background:#071228e0;border-left:4px solid #ff3b3
 #map{position:absolute;left:50%;bottom:2.8%;transform:translateX(-50%);width:clamp(236px,21vw,340px);border-radius:5px;box-shadow:0 0 0 1px #ffffff52,0 3px 14px #0719214d;transition:opacity .2s}
 #map.big{width:clamp(300px,29vw,470px)}
 #map.up{width:clamp(136px,12vw,196px)}#map.up.big{width:clamp(176px,16.5vw,270px)}
-#map.thin{opacity:.5}#map.none{display:none}
+#map.thin{opacity:.23;transition-duration:.09s}#map.none{display:none}
 @media(pointer:coarse) and (orientation:landscape){#map{width:min(26vw,300px);bottom:max(2.8%,var(--b));opacity:.88}#map.big{width:min(33vw,380px)}#map.up{width:min(15vw,190px)}#map.up.big{width:min(20vw,240px)}}
 /* Behind the player, the middle of the screen is theirs. */
 #map.up{left:auto;right:3%;bottom:calc(4% + 112px);transform:none}

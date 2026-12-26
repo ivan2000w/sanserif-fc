@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
 import {SharedMatch,sides} from '../src/multiplayer.js'
 import {station,gait,jog,sprint,meet,ease,shotPick,keeperSpot,blocked,tempo,stroll,pokeLoose,firstTouch,chaser,reaction,beaten} from '../src/feel.js'
-import {Coach,lessons,keyName} from '../src/coach.js'
+import {Coach,lessons,keyName,coversPlayer} from '../src/coach.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),dt=1/90
 const solo=(skill=1)=>new Match(squad,{seconds:900,skill,fouls:0},()=>{})
 // An empty half around our player at the centre spot.
@@ -87,6 +87,30 @@ for(const online of [false,true])for(const key of ['Space','KeyC','KeyV']){
  // On a touch screen the lesson names what the button says at that moment.
  assert.equal(keyName('touch',lessons.find(l=>l.id==='switch').key),'Changer')
  assert.equal(keyName('touch',lessons.find(l=>l.id==='tackle').key),'Tacle')
+}
+{
+ // A cross arrives during a running instruction. A stationary restart
+ // must take priority, and a fresh match cannot inherit an old tip.
+ const c=new Coach({read:()=>[],write(){}}),m=solo();stage(m)
+ const p=m.teams[0][10];m.claim(p)
+ const tick=()=>c.tick(m,dt,{move:[0,0],run:false,press:false})
+ for(let i=0;i<60;i++)tick()
+ assert.equal(tick().id,'move')
+ m.owner=null;m.b.y=2.7;m.travel={land:{x:p.x+3,z:p.z}}
+ assert.equal(tick().id,'header')
+ m.b.y=1.2;assert.equal(tick(),null)
+ m.b.y=3;m.travel.land.x=p.x+18;assert.equal(tick(),null)
+ m.travel.land.x=p.x+2;assert.equal(tick().id,'header')
+ m.wait=true;assert.equal(tick(),null)
+ m.wait=false;assert.equal(tick().id,'header')
+ m.throwIn={};assert.equal(tick(),null)
+ c.reset();assert.equal(c.current,null)
+ const box={left:450,top:122,right:834,bottom:170}
+ assert(coversPlayer(box,[605,175]))
+ assert(coversPlayer(box,[418,130]))
+ assert(!coversPlayer(box,[605,340]))
+ assert(!coversPlayer(box,[80,125]))
+ assert(!coversPlayer(box,null))
 }
 {
  // Some duels leave the ball loose, and it stays playable near the duel.

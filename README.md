@@ -12,6 +12,10 @@ Le jeu essaie une liaison directe par WebRTC via PeerJS. Si elle tarde, il essai
 
 Dans [l’Atelier 3D](https://ivan2000w.github.io/sanserif-fc/#atelier-5), sélectionne un joueur, puis **Comparer**. Fais glisser le modèle pour le tourner. Passe de **Concentration** à **Joie** pour vérifier les yeux et le sourire en mouvement. Modifie l’ouverture des yeux, la hauteur du regard et les coins de la bouche. Les changements restent sur ton appareil. **Exporter les réglages** permet de les reprendre dans un autre navigateur.
 
+## Aide en match
+
+Dans **Réglages** ou **Pause → Commandes**, choisis **Conseils et raccourcis**, **Raccourcis seuls** ou **Masquée**. Le choix reste sur ton appareil. Le score et la jauge de puissance restent visibles. En solo, le conseil pour une tête apparaît à l’approche d’un ballon aérien à portée. La mini-carte devient transparente si elle couvre ton joueur ou le destinataire indiqué.
+
 ## Jeu en une touche
 
 Pour doser une remise ou une reprise, maintiens la commande pendant le trajet du ballon et relâche avant la réception. Pour orienter la course du passeur, donne un coup de stick droit ou choisis une direction et appuie brièvement sur **E**. Sur une passe au sol, une impulsion sur **G**, **L2** ou **LT** permet au receveur de s’écarter pour laisser passer le ballon. Anticipe le geste, une passe trop proche peut toucher ton joueur.

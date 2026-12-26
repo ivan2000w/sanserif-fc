@@ -27,11 +27,18 @@ export const lessons=[
 ]
 const attack=new Set(['move','shot','pass','sprint','through','skill','keeper','call'])
 const reading=9,pause=1.6
+const header=lessons.find(l=>l.id==='header')
+// Positions are projected at head height. Include the label above and shirt below.
+export function coversPlayer(box,point){
+ if(!point)return false
+ const [x,y]=point
+ return x>=box.left-56&&x<=box.right+56&&y>=box.top-65&&y<=box.bottom+38
+}
 export class Coach{
  constructor(store){this.store=store;this.seen=new Set(store.read());this.reset()}
  reset(){
   this.state={ball:false,moved:0,sprinted:0,pressed:0,carried:0,outed:0,close:99,used:{},tried:{}}
-  this.current=null;this.shown=new Map();this.wait=.4;this.praise=0
+  this.current=null;this.shown=new Map();this.wait=.4;this.praise=0;this.away=0
  }
  get finished(){return lessons.every(l=>this.seen.has(l.id))}
  restart(){this.seen.clear();this.store.write([]);this.reset()}
@@ -43,7 +50,13 @@ export class Coach{
   const s=this.state
   s.pad=pad;s.touch=touch;s.m=m;s.hold=m.owner===m.active&&!m.active.slot;s.ball=m.owner===m.active&&m.active.slot>0
   s.close=m.owner?.side===1?Math.hypot(m.owner.x-m.active.x,m.owner.z-m.active.z):s.hold?3.5:5
-  const live=!m.delay&&!m.wait&&!m.throwIn&&!m.free&&!m.corner&&m.owner
+  const stopped=m.delay||m.wait||m.throwIn||m.free||m.corner
+  const live=!stopped&&m.owner
+  // Restart instructions and live tips should never occupy the same space.
+  if(stopped){
+   this.current=null;this.praise=0;this.wait=.4;this.away=0
+   return null
+  }
   if(live&&move.some(Boolean)){s.moved+=dt;if(run)s.sprinted+=dt}
   if(live&&press&&!s.ball)s.pressed+=dt
   if(live&&s.hold&&move.some(Boolean))s.carried+=dt
@@ -59,11 +72,21 @@ export class Coach{
    if(this.current?.id===l.id&&(this.shown.get(l.id)||0)>.5){this.praise=1.1;return {...this.current,done:true}}
   }
   if(this.current&&this.seen.has(this.current.id))this.current=null
+  // A reachable cross is only in the air for a second. Interrupt ordinary
+  // advice, and clear the heading cue immediately on landing or possession.
+  if(!this.seen.has(header.id)&&header.when(s)){
+   this.current=header
+   const time=(this.shown.get(header.id)||0)+dt
+   this.shown.set(header.id,time)
+   if(time>=reading)this.learn(header)
+   return this.current
+  }
+  if(this.current===header){this.current=null;this.wait=pause}
   if(!live){
    // A pass in the air is a short wait. Anything longer ends the lesson.
    this.away=(this.away||0)+dt
    if(this.away>.7&&!m.wait)this.current=null
-   return m.delay?null:this.current
+   return this.current
   }
   if(this.current){
    const l=lessons.find(q=>q.id===this.current.id),time=(this.shown.get(l.id)||0)+dt

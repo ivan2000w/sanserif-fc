@@ -29,7 +29,7 @@ import * as season from './league.js'
 import {balance,grade,learn,readLevel} from './level.js'
 import {clockText} from './clock.js'
 import {Replay} from './replay.js'
-import {Coach,keyName} from './coach.js'
+import {Coach,keyName,coversPlayer} from './coach.js'
 import {Film} from './film.js'
 import {captainOf,scenes} from './ceremony.js'
 import {lines,cards} from './lineup.js'
@@ -42,7 +42,7 @@ import {heading} from './feel.js'
 import {atmosphere} from './atmosphere.js'
 import {radar} from './radar.js'
 import {loudness,setLoudness,shown,slide,soundRow,speakerIcon,speakers} from './volume.js'
-const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:0,zoom:1,weather:0,sound:1,volume:100,voice:1,replay:1,shake:1,walk:1,radar:1}
+const $=s=>document.getElementById(s),keys=new Set(),def=ROSTERS,opts={seconds:90,skill:0,zoom:1,weather:0,sound:1,volume:100,voice:1,replay:1,shake:1,walk:1,radar:1,helpMode:2}
 let board=true;let roster=structuredClone(def),pics={},match,draw,state='home',before='home',last=0,joy=[0,0],sound,toast='',ttl=0,goal=false,sel=-1
 // Two sides can be set up: the club squad, and the fairy-tale eleven for
 // whoever captains it online.
@@ -200,12 +200,17 @@ function welcome(){
 }
 function home(){duo=null;document.body.classList.remove('duo');labels.forEach(el=>el.hidden=true);film.stop();captions();document.body.classList.remove('celebrate','cheer','replay');replay.clear();$("netRole").hidden=true;anthem.stop();stadium.leave();state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;welcome();summary()}
 function close(){if(before==='home')home();else pause()}
+const helpModes=['Masquée','Raccourcis seuls','Conseils et raccourcis']
 function guide(){
  modal(guideHTML,'guide');bind('back',close)
- bind('lessons',()=>{coach.restart();$('lessons').textContent='Les conseils reviendront dans ton prochain match solo.';$('lessons').disabled=true})
+ const select=$('matchHelp')
+ helpModes.forEach((name,i)=>select.add(new Option(name,i)))
+ select.value=opts.helpMode
+ select.onchange=()=>{opts.helpMode=+select.value;save();coach.reset()}
+ bind('lessons',()=>{opts.helpMode=2;select.value=2;save();coach.restart();$('lessons').textContent='Les conseils reviendront dans ton prochain match solo.';$('lessons').disabled=true})
 }
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
- for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['radar','Mini-carte',{1:'Normale',2:'Grande',0:'Masquée'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['walk','Entrée des équipes',{1:'Activée',0:'Coupée'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
+ for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['helpMode','Aide en match',helpModes],['radar','Mini-carte',{1:'Normale',2:'Grande',0:'Masquée'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['walk','Entrée des équipes',{1:'Activée',0:'Coupée'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
  html+='<label class="line">'+name+'<select id="'+id+'">'+Object.entries(choices).map(([v,l])=>'<option value="'+v+'" '+(+v===opts[id]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'}
  modal(html+soundRow()+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div><small class="credit">Tête d’Ivan Weiss d’après un modèle créé avec Meshy, CC BY 4.0</small>','setup')
  bindSound()
@@ -601,6 +606,7 @@ function duelLayout(){
  if(match.pk)$('netRole').hidden=true
 }
 function play(pk=false,teams=null,config=null,inCup=false,rivalTactic=null){
+ coach.reset();$('coach').hidden=true
  prep=null;cupMatch=inCup===true;leagueMatch=inCup==='league';replay.clear()
  try{sound??=new AudioContext();sound.resume().catch(()=>{})}catch{}
  const selection=config?config.ids.map(([id,no])=>({...def[id],no})):roster
@@ -847,7 +853,7 @@ $('cheer').addEventListener('pointerdown',e=>{
  if(b.dataset.style)celebrateWith(+b.dataset.style);else cheerPage=(cheerPage+1)%pages.length
 })
 function execute(k,q,mod=0,aim=[0,0]){
- coach.press(k,match.owner===match.active)
+ if(opts.helpMode===2&&!online.playing&&!match.pk)coach.press(k,match.owner===match.active)
  if(online.playing)online.send(k,move(),sprinting(),pressing(),q,mod,aim)
  else match.action(k,move(),q,mod,aim)
 }
@@ -956,15 +962,20 @@ function flatView(){
 }
 const labels=Array.from({length:11},()=>{let a=document.createElement('div');a.className='mate';$('hud').prepend(a);return a})
 const plan=radar($('map'))
-let covers=null,looked=0
-function mini(dt,to,x,y){
+let covers=null,looked=0,mapLayout='',fadeFor=0
+function mini(dt,to){
  const el=$('map'),upright=opts.zoom===2&&!duo
  el.classList.toggle('up',upright);el.classList.toggle('big',opts.radar===2);el.classList.toggle('none',!opts.radar)
  if(!opts.radar)return
  plan.draw(match,{to,upright,dt})
- // See through it while your own player runs behind it.
- if((looked-=dt)<0){looked=.5;covers=el.getBoundingClientRect()}
- el.classList.toggle('thin',!duo&&x>covers.left-20&&x<covers.right+20&&y>covers.top-(touching?25:50)&&y<covers.bottom)
+ // Let a pass target or a defender show through the map as well.
+ const layout=innerWidth+' '+innerHeight+' '+upright+' '+opts.radar
+ if(!covers||layout!==mapLayout||(looked-=dt)<0){
+  looked=.5;mapLayout=layout;covers=el.getBoundingClientRect()
+ }
+ if(!duo&&(coversPlayer(covers,activeMarker)||coversPlayer(covers,targetMarker)))fadeFor=.25
+ else fadeFor=Math.max(0,fadeFor-dt)
+ el.classList.toggle('thin',fadeFor>0)
 }
 function paintReplay(dt){
  document.body.classList.add('replay');document.body.classList.remove('cheer');$('cheer').hidden=true
@@ -992,9 +1003,11 @@ function nextUp(m,a){
  return m.receiver(a,key,heading(move()),chosen(key))||null
 }
 // Above the pitch: that mate, or which defender the Change button would pick.
+let targetMarker,activeMarker
 function mark(m,a,up){
  const el=$('receiver'),to=m.owner===a&&!m.throwIn?up:null,next=!to&&m.owner&&m.owner.side!==a.side&&!m.delay&&m.relief()
  const pos=(to||next)&&draw.project?.(to||next)
+ targetMarker=pos
  el.hidden=!pos
  if(!pos)return
  // Red while a pass to them would be offside, quiet until a button is held.
@@ -1003,14 +1016,29 @@ function mark(m,a,up){
  if(el.textContent!==name)el.textContent=name
  el.style.transform='translate('+pos[0]+'px,'+pos[1]+'px) translate(-50%,-135%)'
 }
+// Measure once per message or viewport change, never once per player per frame.
+let coachBounds,coachLayout,coachHold=0
 function teach(dt){
- const el=$('coach'),tip=online.playing||duo||match.pk?null:coach.tick(match,dt,{move:move(),run:sprinting(),press:pressing()&3,out:pressing()>3,pad:controller,touch:touching&&!controller})
- el.hidden=!tip||ttl>0&&goal
- if(!tip)return
+ const el=$('coach'),tip=opts.helpMode!==2||online.playing||duo||match.pk?null:coach.tick(match,dt,{move:move(),run:sprinting(),press:pressing()&3,out:pressing()>3,pad:controller,touch:touching&&!controller})
+ if(!tip||ttl>0||draw.celebration){
+  if(!el.hidden)el.hidden=true
+  coachBounds=null;coachHold=0
+  return
+ }
  const device=controller?playstation?'ps':'xbox':touching?'touch':'keys'
- el.className=tip.done?'done':''
+ el.classList.toggle('done',!!tip.done)
  const html='<kbd>'+(tip.done?'✓':keyName(device,tip.key))+'</kbd><span>'+(tip.done?'C’est ça !':tip.text)+'</span>'
- if(el.innerHTML!==html)el.innerHTML=html
+ const layout=innerWidth+' '+innerHeight+' '+mapLayout+' '+html
+ if(!coachBounds||layout!==coachLayout){
+  el.hidden=false
+  el.innerHTML=html
+  coachLayout=layout
+  coachBounds=el.getBoundingClientRect()
+ }
+ if(coversPlayer(coachBounds,activeMarker)||coversPlayer(coachBounds,targetMarker))coachHold=.24
+ else coachHold=Math.max(0,coachHold-dt)
+ const blocked=coachHold>0
+ if(el.hidden!==blocked)el.hidden=blocked
 }
 const touching=matchMedia('(pointer:coarse)').matches
 let memo={}
@@ -1021,7 +1049,8 @@ function paint(dt){
  let m=match,a=m.active
  document.body.classList.remove('replay')
  m.throwAim=m.throwIn&&m.owner===a?(m.throwIn.target||targetFor(m,duo?m.humans[m.view||0].move:move(),down('KeyX','KeyC','KeyV')||a.windup>.73)):null
- const [x,y]=draw(m.b,a,dt,duo&&opts.zoom===2?1:opts.zoom,labels,m)
+ activeMarker=draw(m.b,a,dt,duo&&opts.zoom===2?1:opts.zoom,labels,m)
+ const [x,y]=activeMarker
  document.body.classList.toggle('celebrate',!!draw.celebration)
  cheerCard(m)
  if(goal&&m.delay&&!m.cheer?.on)ttl=Math.min(ttl,m.delay)
@@ -1075,14 +1104,15 @@ function paint(dt){
  const longKey=controller?(playstation?'□':'X'):navigator.maxTouchPoints?'Longue':'V'
  const throwHelp='Vise · Maintiens puis relâche<br>'+passKey+' &nbsp; Courte &nbsp; · &nbsp; '+longKey+' &nbsp; Longue'
  const receiveTip=controller?'Stick droit · Orienter le passeur<br>'+(playstation?'L2':'LT')+' bref · Laisser filer':'Direction + E bref · Orienter le passeur<br>G bref · Laisser filer'
- put('tips',taking?throwHelp:receiving(m,a)?receiveTip:controller?off?playstation?'✕ Changer · ○ Tacle · □ Glissé<br>△ Presse · L2 Contenir · R2 Sprint<br>Stick droit &nbsp; Choisir le joueur · L1 maintenu &nbsp; Gardien':'A &nbsp; Changer &nbsp; · &nbsp; B &nbsp; Tacle &nbsp; · &nbsp; X &nbsp; Glissé<br>Y &nbsp; Presse &nbsp; · &nbsp; LT &nbsp; Contenir &nbsp; · &nbsp; RT &nbsp; Sprint<br>Stick droit &nbsp; Choisir le joueur · LB maintenu &nbsp; Gardien':a===m.owner&&a.grip?playstation?'Stick &nbsp; Marcher avec le ballon<br>✕ Relance courte · □ Dégagement<br>L2 &nbsp; Poser le ballon au pied':'Stick &nbsp; Marcher avec le ballon<br>A &nbsp; Relance courte &nbsp; · &nbsp; X &nbsp; Dégagement<br>LT &nbsp; Poser le ballon au pied':playstation?'✕ Passe · ○ Tir · L1 Lancer un appel<br>□ Lob · △ Profondeur · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe &nbsp; · &nbsp; B &nbsp; Tir &nbsp; · &nbsp; LB Lancer un appel<br>X &nbsp; Lob &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir &nbsp; · &nbsp; E maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?'Flèches &nbsp; Marcher avec le ballon<br>Espace &nbsp; Relance courte &nbsp; · &nbsp; V &nbsp; Dégagement<br>G &nbsp; Poser le ballon au pied':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur &nbsp; · &nbsp; E &nbsp; Appel<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
+ if($('tips').hidden!==(opts.helpMode===0))$('tips').hidden=opts.helpMode===0
+ if(opts.helpMode!==0)put('tips',taking?throwHelp:receiving(m,a)?receiveTip:controller?off?playstation?'✕ Changer · ○ Tacle · □ Glissé<br>△ Presse · L2 Contenir · R2 Sprint<br>Stick droit &nbsp; Choisir le joueur · L1 maintenu &nbsp; Gardien':'A &nbsp; Changer &nbsp; · &nbsp; B &nbsp; Tacle &nbsp; · &nbsp; X &nbsp; Glissé<br>Y &nbsp; Presse &nbsp; · &nbsp; LT &nbsp; Contenir &nbsp; · &nbsp; RT &nbsp; Sprint<br>Stick droit &nbsp; Choisir le joueur · LB maintenu &nbsp; Gardien':a===m.owner&&a.grip?playstation?'Stick &nbsp; Marcher avec le ballon<br>✕ Relance courte · □ Dégagement<br>L2 &nbsp; Poser le ballon au pied':'Stick &nbsp; Marcher avec le ballon<br>A &nbsp; Relance courte &nbsp; · &nbsp; X &nbsp; Dégagement<br>LT &nbsp; Poser le ballon au pied':playstation?'✕ Passe · ○ Tir · L1 Lancer un appel<br>□ Lob · △ Profondeur · R2 Sprint<br>R1 Enroulé, tendu · L1 Piqué, lobé · Stick droit Dribbles':'A &nbsp; Passe &nbsp; · &nbsp; B &nbsp; Tir &nbsp; · &nbsp; LB Lancer un appel<br>X &nbsp; Lob &nbsp; · &nbsp; Y &nbsp; Profondeur &nbsp; · &nbsp; RT &nbsp; Sprint<br>RB Enroulé, tendu · LB Piqué, lobé · Stick droit Dribbles':off?'Espace &nbsp; Changer &nbsp; · &nbsp; C &nbsp; Presser<br>V &nbsp; Glisser &nbsp; · &nbsp; X &nbsp; Tacler &nbsp; · &nbsp; Maj &nbsp; Sprint<br>G &nbsp; Contenir &nbsp; · &nbsp; E maintenu &nbsp; Faire sortir le gardien':a===m.owner&&a.grip?'Flèches &nbsp; Marcher avec le ballon<br>Espace &nbsp; Relance courte &nbsp; · &nbsp; V &nbsp; Dégagement<br>G &nbsp; Poser le ballon au pied':'Espace &nbsp; Passe &nbsp; · &nbsp; C &nbsp; Profondeur &nbsp; · &nbsp; E &nbsp; Appel<br>V &nbsp; Lob &nbsp; · &nbsp; X &nbsp; Tir &nbsp; · &nbsp; Maj &nbsp; Sprint<br>+ R &nbsp; Enroulé, tendu &nbsp; · &nbsp; + E &nbsp; Piqué, lobé<br>G &nbsp; Dribble &nbsp; · &nbsp; G + direction')
  let buttons=$('pad').children;(taking?['Longue','Sprint','Courte','Appel','Lob']:[off?'Tacle':'Tir',receiving(m,a)?'Filer':m.owner===a&&carrying()?a.grip?'Au pied':'Dribble':off?'Gardien':'Sprint',off?'Changer':'Passe',off?'Presse':'Appel',off?'Glissé':'Lob']).forEach((t,i)=>{if(buttons[i].textContent!==t)buttons[i].textContent=t})
  let txt=ttl>0?toast:m.wait?duo?duoPrompt(m):prompt(m,a):''
  if(m.throwIn){
   const side=m.owner.side?m.rival.name.slice(4):'Sanserif'
   txt=duo?'Touche · '+side+duoWho(m):taking?'Touche · Vise et relâche '+passKey+' ou '+longKey:'Touche · '+side+(a.side===m.owner.side?' · Démarque-toi':' · Marque un adversaire')
  }
- $('notice').className=goal&&ttl>0?'goal':'';put('notice',txt?'<span>'+txt+'</span>':'');mini(dt,up,x,y)
+ $('notice').className=goal&&ttl>0?'goal':'';put('notice',txt?'<span>'+txt+'</span>':'');mini(dt,up)
 }
 const online=lobby({modal,home,play:(teams,config,rivalTactic)=>play(false,teams,config,false,rivalTactic),
  tactic:side=>side?reds:tactic,

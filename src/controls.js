@@ -68,6 +68,7 @@ const tricks=`<p class="mini"><b>Quand dribbler</b> · Attends que le défenseur
  <p class="mini"><b>Quel tir choisir</b> · Enroulée : la plus précise pour viser un coin. Rasante : au ras du sol, dans la surface. Piquée : quand le gardien sort. De loin, une frappe chargée à fond part vite mais passe souvent à côté ou au-dessus.</p>`
 export const guideHTML=`
  <div class="bar"><div><small>Sanserif FC</small><h2>Commandes</h2></div><button id="back">Retour</button></div>
+ <label class="line">Aide en match<select id="matchHelp"></select></label>
  <button id="lessons" class="lessons">Revoir les conseils pendant le match</button>
  <div class="touchGuide"><p>Le triangle doré indique ton joueur. Les boutons changent selon que ton équipe attaque ou défend.</p>
  <h3>Les bases</h3>`+cards([
