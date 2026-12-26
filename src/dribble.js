@@ -7,6 +7,7 @@ const {hypot,atan2,sin,cos,PI,min,max,abs,sign,round,ceil,exp}=Math
 const wrap=a=>atan2(sin(a),cos(a))
 // The point of the stride where a foot is at the ball, and how near it is then.
 const contact=2.647,near=.55,reach=1.1,legs=17
+export const trapReach=.62
 const slows=v=>v>0?1.6*rolling(v):0
 
 // Takes over a ball that is still on its way, with the speed it has.
@@ -73,17 +74,36 @@ function touch(b,c,p,soft){
  c.t=0;c.T=T;c.coming=false;c.far=far;c.half=timed?half:undefined;c.foot=half
  // Every touch moves on, also a small one between two strides.
  p.tap={half:p.tap?.half===half?half+2:half,side:foot(half)}
- if(d<.07&&v<1){c.vx=c.vz=0;return}
+ if(d<1e-7||d<.07&&v<1){c.vx=c.vz=0;return}
  const s=(d+slows(d/T)*T*T/2)/T
  c.vx=x/d*s;c.vz=z/d*s
+}
+// The player has already moved for this step. Sweep the incoming ball
+// against the moving boot, so a driven pass cannot skip the trapping foot.
+function trap(b,c,p,dt){
+ const vx=c.vx-p.vx,vz=c.vz-p.vz
+ const x=b.x-p.x+p.vx*dt,z=b.z-p.z+p.vz*dt
+ const approach=x*vx+z*vz,sq=vx*vx+vz*vz,offset=x*x+z*z-trapReach**2
+ let time=0
+ if(offset>0&&approach<0&&c.t<=.3){
+  const disc=approach*approach-sq*offset
+  // A pass across the toes is controlled at its closest approach.
+  time=(-approach-Math.sqrt(max(0,disc)))/sq
+  if(time>dt)return dt
+ }
+ const left=dt-time
+ // Evaluate the touch relative to the receiver at the instant of contact.
+ b.x+=c.vx*time+p.vx*left;b.z+=c.vz*time+p.vz*left
+ touch(b,c,p,true)
+ b.x-=p.vx*left;b.z-=p.vz*left
+ return left
 }
 export function carry(b,c,p,dt){
  c.t+=dt;bend(c,p,dt)
  const x=b.x-p.x,z=b.z-p.z,gap=hypot(x,z)
+ let roll=dt
  if(c.coming){
-  // It has to get to the player first, or past the stretched leg.
-  const vx=c.vx-p.vx,vz=c.vz-p.vz
-  if(gap<.62||x*vx+z*vz>=0||c.t>.3)touch(b,c,p,true)
+  roll=trap(b,c,p,dt)
  }else if(gap>reach){
   // Out of reach: drawn gently to the place in front of the player.
   const to=spot(p,.3,wanted(p)+(c.turn||0)*.3,near,c.foot,c.turn),k=min(1,20*dt*min(1,(gap-reach)/.25))
@@ -101,9 +121,9 @@ export function carry(b,c,p,dt){
    touch(b,c,p);p.tap={...p.tap,now:side}
   }
  }
- const v=hypot(c.vx,c.vz),k=v?max(0,v-slows(v)*dt)/v:0
+ const v=hypot(c.vx,c.vz),k=v?max(0,v-slows(v)*roll)/v:0
  c.vx*=k;c.vz*=k
- b.x+=c.vx*dt;b.z+=c.vz*dt
+ b.x+=c.vx*roll;b.z+=c.vz*roll
  c.vy-=9.81*dt;b.y+=c.vy*dt
  if(b.y<low){b.y=low;c.vy=c.vy<-1.5&&c.coming?-.4*c.vy:0}
  // Not through the legs, and never out of the player's keeping.

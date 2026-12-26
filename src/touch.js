@@ -32,7 +32,7 @@ export function takeOn(m,p,[vx,vz],height){
  const hard=clamp((pace-11)/20,0,1)*(.45+.55*turn)+(height>.7?.3:0)
  const skill=clamp(1-trait(m,p).fool*2,.5,1),loose=hard*skill*(own&&!p.side?1-.3*ease(m):1)
  const a=way+(Math.random()-.5)*1.5*loose
- p.out={x:sin(a),z:cos(a),t:0,far:(want.long?.95:.5)*min(1,push)*(1+loose*.7*Math.random())}
+ p.out={x:sin(a),z:cos(a),t:0,far:(want.long?.95:.56)*min(1,push)*(1+loose*.7*Math.random())}
  p.heavy=(p.heavy||0)*.4
 }
 export function age(p,dt){if(p.out&&(p.out.t+=dt)>=lasting)delete p.out}

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Match} from '../src/match.js'
+import {SharedMatch} from '../src/multiplayer.js'
 import {fly,aim,push,spin,drop,later} from '../src/flight.js'
 const {hypot,abs,round,max}=Math,dt=1/90
 const ball=o=>({x:0,y:.205,z:0,vx:0,vy:0,vz:0,sx:0,sy:0,sz:0,...o})
@@ -53,5 +54,31 @@ for(const run of [false,true])for(const w of [.8,1.2,2,3]){
  }
  const share=hot.filter(Boolean).length/hot.length
  assert(share<.2,`the first touch is soft (${(share*100).toFixed(0)}% too hard)`)
+}
+// A sprinting receiver turns across a driven pass. Vary the arrival within
+// the step, including a trap in the same step as the change of possession.
+for(const Type of [Match,SharedMatch])for(const half of [1,2])for(const hz of [30,60,90,120,180])for(const speed of [31,36])for(const offset of [0,.092,.184,.322]){
+ const m=new Type(squad,{seconds:90,skill:1,fouls:0,offside:0},()=>{},[0,1])
+ m.half=half;m.wait=false;m.dead=null;m.elapsed=5
+ const d=m.dir(0),p=m.teams[0][9]
+ for(const q of m.p)Object.assign(q,{x:-30*d,z:24,vx:0,vz:0})
+ Object.assign(p,{x:0,z:0,ang:-d*Math.PI/2,vx:-d*6.6,vz:0})
+ m.active=p;m.owner=null;m.last=m.teams[0][6]
+ if(m.humans)Object.assign(m.humans[0],{p,move:[0,1],run:true})
+ Object.assign(m.b,{x:d*(-3-offset),z:0,y:.205,vx:d*speed,vy:0,vz:0})
+ m.travel={kind:'pass',p:m.last,age:.5,target:p}
+ let controlled=false
+ for(let j=0;j<hz*.35;j++){
+  if(m.humans)m.onlineUpdate(1/hz)
+  else m.update(1/hz,[0,1],true,false)
+  if(m.owner!==p)continue
+  const gap=hypot(m.b.x-p.x,m.b.z-p.z)
+  assert(gap>=.2999&&gap<1.76,'ball at feet '+gap)
+  if(!controlled&&!m.roll?.coming){
+   controlled=true
+   assert((m.b.x-p.x)*d<0,'trap on the arriving side')
+  }
+ }
+ assert(controlled&&m.owner===p,'controlled and retained')
 }
 console.log('roll ok')

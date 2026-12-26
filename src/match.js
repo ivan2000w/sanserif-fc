@@ -21,7 +21,7 @@ import {setCorner,holdCorner,cornerTarget} from './corner.js'
 import {rebound,parry,tip,firstTime,finish} from './rebound.js'
 import {takeOn,age,sharp} from './touch.js'
 import {fly,aim,push as roll,spin,drop,still} from './flight.js'
-import {take,carry} from './dribble.js'
+import {take,carry,trapReach} from './dribble.js'
 import {shoulders,letGo} from './shoulder.js'
 import {breathe,spent,rest} from './wind.js'
 import {hands,atFeet,shoots,letDown,steerKeeper,buildUp,kickOff,takeKickOff,spent as barred} from './roam.js'
@@ -614,7 +614,14 @@ export class Match{
  if(parry(this,best))return
  best.dive=0;this.fx('save','Arrêt du gardien')}
  const pace=length(b.vx,b.vz),came=[b.vx,b.vz];firstTouch(this,best,pace,height)
- this.claim(best);this.follow();finish(this,best,height);playQueued(this,best);takeOn(this,best,came,height);return}
+ this.claim(best);this.follow();finish(this,best,height);playQueued(this,best);takeOn(this,best,came,height)
+ // A driven ground pass can reach the boot in the very step that assigns
+ // possession. Replay that segment with the same trap used on later steps.
+ if(this.owner===best&&this.roll?.coming&&t.kind==='pass'&&t.target===best&&d<trapReach&&height<.4&&y0<.4){
+  Object.assign(b,{x:x0,y:y0,z:z0})
+  this.follow(dt)
+ }
+ return}
  }}
  }
  outOfPlay(x0,z0,y0){
