@@ -212,3 +212,32 @@ for(const Type of [Match,SharedMatch]){
  assert.equal(m.restart.x,-51.85)
 }
 console.log('Body impacts, glancing blocks, clearance, post and bar, one-touch power and changes of mind, deflection cancellation, guest snapshots and wet grass passed.')
+
+// The height at the instant the whole ball crosses decides the call.
+// Ending the same step above or below the bar cannot reverse it.
+for(const Type of [Match,SharedMatch])for(const half of [1,2])for(const side of [0,1]){
+ for(const steps of [1,2,5,10])for(const [y,vy,call] of [[2.19,6,'goal'],[2.75,-8,'clear'],[2.44,0,'bar']]){
+  const m=pitch(Type)
+  m.half=half
+  const dir=m.dir(side)
+  m.last=m.travel.p=m.teams[side][9]
+  Object.assign(m.b,{x:dir*52.4,y,z:0,vx:dir*30,vy,vz:0})
+  for(let j=0;j<steps&&!m.delay;j++)m.ball(.05/steps)
+  assert.equal(m.restart?.type||m.travel?.frame,call)
+  assert.equal(m.stats[side].goals,Number(call==='goal'))
+  if(m.restart)assert.equal(m.restart.side,1-side)
+ }
+ // Keeper had committed to a catch. Ball crosses the line first.
+ const m=pitch(Type)
+ m.half=half;m.opts.loose=0
+ const k=m.teams[1-side][0],d=m.dir(side)
+ m.last=m.teams[side][9]
+ m.travel={kind:'pass',p:m.last,age:.8,hands:{p:k,fists:false}}
+ Object.assign(k,{x:d*52.34,z:0})
+ Object.assign(m.b,{x:d*52.5,y:1.55,z:0,vx:d*18,vy:-1,vz:0})
+ m.ball(.01)
+ assert.equal(m.restart?.type,'goal')
+ assert.equal(m.stats[side].goals,1)
+ assert(!m.owner)
+}
+console.log('Crossing height, posts and late catches checked at both ends and four step sizes.')

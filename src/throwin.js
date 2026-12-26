@@ -10,14 +10,14 @@ const ease=t=>t*t*(3-2*t)
 export const ballRadius=.11
 
 // Swept crossing, including a diagonal ball crossing two lines in one tick.
-export function crossing(x,z,b){
+export function crossing(x,z,b,y=b.y){
  const end=52.5+ballRadius,touch=34+ballRadius
  const fraction=(a,v,limit)=>Math.abs(v)<=limit?Infinity:
   Math.abs(a)>=limit?0:clamp((Math.sign(v)*limit-a)/(v-a),0,1)
  const tx=fraction(x,b.x,end),tz=fraction(z,b.z,touch)
  if(tx===Infinity&&tz===Infinity)return null
- if(tz<tx)return {touch:true,x:clamp(x+(b.x-x)*tz,-52.5,52.5),z:Math.sign(b.z)*34}
- return {touch:false,x:Math.sign(b.x)*52.5,z:z+(b.z-z)*tx}
+ if(tz<tx)return {touch:true,f:tz,x:clamp(x+(b.x-x)*tz,-52.5,52.5),z:Math.sign(b.z)*34}
+ return {touch:false,f:tx,x:Math.sign(b.x)*52.5,z:z+(b.z-z)*tx,y:y===undefined?undefined:y+(b.y-y)*tx}
 }
 
 // Shared by the ball and the arm solver. Phase 0 is the ready position,

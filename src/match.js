@@ -7,7 +7,7 @@ import {comeOut,reacts,stretch,smother,between} from './keeper.js'
 import {decide} from './decide.js'
 import {deflect,astray} from './deflect.js'
 import {exemptRestart,judgePass,touched,flag,hold,beyond,spotted} from './offside.js'
-import {ballRadius,crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
+import {crossing,setThrow,beginThrow,updateThrow,recoverThrow} from './throwin.js'
 import {pointed,sendRun} from './orders.js'
 import {clearCalls,organiseSupport,supportRun} from './support.js'
 import {trackingRunner,resetPress,helped,mild,organise,defend,challenge} from './defence.js'
@@ -527,16 +527,17 @@ export class Match{
   const hit=sweep(this,x0,y0,z0,dt)
   if(hit){
    const p=hit.p
-   if(this.beforeContact(hit,x0,z0))return
+   const exit=crossing(x0,z0,b,y0)
+   if(exit&&exit.f<hit.f)return this.awardExit(exit)
    b.vx=range((b.x-x0)/dt,-17,17);b.vz=range((b.z-z0)/dt,-17,17)
    if(length(b.vx-p.vx,b.vz-p.vz)>8.8||p.side===o.side||p.block>0){
-    reflect(this,hit,dt);this.outOfPlay(hit.x,hit.z);return
+    reflect(this,hit,dt);this.outOfPlay(hit.x,hit.z,hit.y);return
    }
    Object.assign(b,{x:hit.x,y:hit.y,z:hit.z})
    this.claim(p);this.follow();return
   }
  }
- if(this.outOfPlay(x0,z0))return
+ if(this.outOfPlay(x0,z0,y0))return
  if(this.guard<=0&&atFeet(this,o)){
  let close=this.teams[1-o.side].find(p=>p.block<=0&&challenge(this,p))
  if(close){if(!pokeLoose(this,close,o)){this.claim(close);this.follow()}return}
@@ -549,9 +550,16 @@ export class Match{
  // for a nearby receiver. A shot can clear an entire leg in one tick.
  const fast=length(b.vx,b.vz,b.vy)>8
  const hit=this.opts.loose!==0&&(fast||b.y>1||t.kind==='shot')&&!(t.kind==='throw'&&!t.entered)?sweep(this,x0,y0,z0,dt):null
- if(rebound(this,x0,z0,y0,dt,hit?.f)){this.outOfPlay(x0,z0);return}
- if(hit){
-  if(this.beforeContact(hit,x0,z0))return
+ if(t.kind==='throw'&&!t.entered){
+  if(Math.abs(b.z)>34&&t.age<.3)return
+  t.entered=true
+ }
+ // Resolve the earliest event on the segment. Once the whole ball leaves
+ // play, a later header, keeper catch or impact cannot bring it back.
+ const exit=crossing(x0,z0,b,y0)
+ const frame=rebound(this,x0,z0,y0,dt,Math.min(hit?.f??1,exit?.f??1))
+ if(frame){this.outOfPlay(frame.x,frame.z,frame.y);return}
+ if(hit&&hit.f<=(exit?.f??1)){
   const {p,part}=hit,glove=hands(this,p,hit)
   const control=part==='boot'||part==='shin'||part==='thigh'
   const deliberate=t.kind!=='shot'&&(!t.leave&&p===t.target||p.volley?.until>this.elapsed||doing(p,HEADER))
@@ -565,16 +573,17 @@ export class Match{
    p.dive=0;this.claim(p);this.follow();this.fx('save','Arrêt du gardien');return
   }
   if(!deliberate&&(t.leave&&p===t.target||!control||t.kind==='shot'||p.block>0||hard>13)){
-   reflect(this,hit,dt);this.outOfPlay(hit.x,hit.z);return
+   reflect(this,hit,dt);this.outOfPlay(hit.x,hit.z,hit.y);return
   }
  }
+ if(exit)return this.awardExit(exit)
  astray(this)
- if(tip(this)){this.outOfPlay(x0,z0);return}
+ if(tip(this))return
  const high=duel(this)
  if(high===true)return
  if(high?.slot===0){this.mark(high,'saves');this.claim(high);this.follow();this.fx('save','Le gardien sort et capte !');return}
  // On the line it is still in play, and still there for the taking.
- if(high!=='wait'&&Math.abs(b.x)<=52.5+ballRadius&&Math.abs(b.z)<=34+ballRadius){
+ if(high!=='wait'){
  let best,d=1e8,wide=1
  for(let p of this.p){
  if(p.off||p===t.p&&(t.kind==='throw'||t.fresh||t.age<.45)||p.block>0||p===t.skip&&t.age<.14)continue
@@ -598,7 +607,7 @@ export class Match{
  if(t.kind==='pass'&&p.side!==t.p.side)radius*=trait(this,t.p).thread
  if(D(p,b)<radius&&D(p,b)<d&&b.y<(feet?(p.volley?.until>this.elapsed?2.25:trait(this,p).leap):1+1.08*Math.min(1,stretch(t)))){best=p;d=D(p,b);wide=radius}
  }
- if(best&&deflect(this,best,wide)){this.outOfPlay(x0,z0);return}
+ if(best&&deflect(this,best,wide))return
  if(best){const height=b.y
  if(t.kind==='shot'&&hands(this,best,b)){
  this.mark(best,'saves');missed(t.p)
@@ -607,26 +616,18 @@ export class Match{
  const pace=length(b.vx,b.vz),came=[b.vx,b.vz];firstTouch(this,best,pace,height)
  this.claim(best);this.follow();finish(this,best,height);playQueued(this,best);takeOn(this,best,came,height);return}
  }}
- if(t.kind==='throw'&&!t.entered){
-  if(Math.abs(b.z)>34&&t.age<.3)return
-  t.entered=true
  }
- this.outOfPlay(x0,z0)
+ outOfPlay(x0,z0,y0){
+ const exit=crossing(x0,z0,this.b,y0)
+ return exit?this.awardExit(exit):false
  }
- beforeContact(hit,x0,z0){
- if(Math.abs(hit.x)<=52.5+ballRadius&&Math.abs(hit.z)<=34+ballRadius)return false
- Object.assign(this.b,{x:hit.x,y:hit.y,z:hit.z})
- return this.outOfPlay(x0,z0)
- }
- outOfPlay(x0,z0){
- const b=this.b,exit=crossing(x0,z0,b)
- if(!exit)return false
+ awardExit(exit){
  if(exit.touch){
   this.stop('Touche',1-this.last.side,exit.x,exit.z,'throw')
   return true
  }
  const side=this.attackingSide(exit.x)
- if(Math.abs(exit.z)<3.66&&b.y<2.44&&this.travel?.kind!=='throw'){
+ if(Math.abs(exit.z)<3.66&&exit.y<2.44&&this.travel?.kind!=='throw'){
  const own=this.last.side!==side,who=own?'C.S.C.':this.last.name
  const helper=!own&&this.setup?.to===this.last?this.setup.from:null
  if(!own)this.mark(this.last,'goals')
@@ -634,7 +635,7 @@ export class Match{
  this.stats[side].goals++;this.log.push([side,this.minute(),who,helper?.name]);this.stop((side?'But des '+this.rival.name.slice(4)+(own?'':' · '+who):'BUT !  '+who),1-side,0,0,'goal')
  }else{
  const wide=this.travel?.kind==='shot'&&this.travel.p.side===side&&this.travel.p
- if(this.last.side===side)this.stop('Six mètres',1-side,Math.sign(b.x)*47,0,'clear')
+ if(this.last.side===side)this.stop('Six mètres',1-side,Math.sign(exit.x)*47,0,'clear')
  else this.stop('Corner',side,Math.sign(exit.x)*51.85,(Math.sign(exit.z)||Math.sign(this.travel?.p.z)||1)*33.65)
  if(wide){missed(wide);this.delay=missDelay}
  }

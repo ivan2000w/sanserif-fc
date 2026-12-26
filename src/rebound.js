@@ -35,20 +35,21 @@ function woodwork(b,x0,y0,z0,dt,until=1){
  const impulse=1.74*(b.vx*nx+b.vy*ny+b.vz*nz)
  b.vx-=impulse*nx;b.vy-=impulse*ny;b.vz-=impulse*nz
  const remaining=dt*(1-t)
- b.x=x0+dx*t+b.vx*remaining+.002*nx
- b.y=max(.205,y0+dy*t+b.vy*remaining+.002*ny)
- b.z=z0+dz*t+b.vz*remaining+.002*nz
- return bar?'bar':'post'
+ const at={x:x0+dx*t,y:y0+dy*t,z:z0+dz*t,part:bar?'bar':'post'}
+ b.x=at.x+b.vx*remaining+.002*nx
+ b.y=max(.205,at.y+b.vy*remaining+.002*ny)
+ b.z=at.z+b.vz*remaining+.002*nz
+ return at
 }
 
 export function rebound(m,x0,z0,y0=m.b.y,dt=0,until=1){
  if(m.travel?.kind==='throw')return false
- const frame=woodwork(m.b,x0,y0,z0,dt,until)
- if(!frame)return false
+ const at=woodwork(m.b,x0,y0,z0,dt,until)
+ if(!at)return false
  loose(m,'rebound',m.last)
- m.travel.frame=frame
- m.fx('post',frame==='post'?'Sur le poteau !':'Sur la barre !')
- return true
+ m.travel.frame=at.part
+ m.fx('post',at.part==='post'?'Sur le poteau !':'Sur la barre !')
+ return at
 }
 // Gloves absorb pace and take spin off the shot. Scale a direction vector,
 // never divide the speed by a distance to the post or bar.
