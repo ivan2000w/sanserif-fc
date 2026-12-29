@@ -270,7 +270,7 @@ function showAtelier(id){
 function showStudio(id){
  const player=roster.find(q=>q.id===id)
  modal('<div class="bar"><div><small>Sanserif FC &nbsp; / &nbsp; N° '+num(player)+' · '+player.role+'</small><h2>'+player.full+'</h2></div><button id="editFace">Atelier 3D</button><button id="back">Retour</button></div>'+
- '<div class="preview"><div id="model"></div><div class="dragNote">↔ &nbsp; Fais glisser pour tourner</div></div>'+
+ '<div class="preview"><div id="model"></div><img class="sourcePhoto" alt="Portrait officiel du club" src="'+GSphotos[id]+'"><div class="dragNote">↔ &nbsp; Fais glisser pour tourner</div></div>'+
  '<div class="poseControls"><button id="prev" aria-label="Joueur précédent">←</button><button data-pose="0" aria-pressed="true">Visage</button><button data-pose="1" aria-pressed="false">Maillot</button><button data-pose="4" aria-pressed="false">Corps</button><button data-pose="2" aria-pressed="false">Course</button><button id="next" aria-label="Joueur suivant">→</button></div>'+
  '<div class="choiceBar"><label for="celebration">Célébration</label><select id="celebration">'+[...styles].map(([k,name])=>'<option value="'+k+'" '+(choices[id]===k?'selected':'')+'>'+name+'</option>').join('')+'</select><button data-pose="3" aria-pressed="false">Aperçu</button></div><div id="saved" role="status">Le choix de l’hôte s’applique en ligne.</div>','studio')
  $('celebration').onchange=()=>{
