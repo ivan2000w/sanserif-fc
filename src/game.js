@@ -16,7 +16,7 @@ import {SharedMatch,neutral} from './multiplayer.js'
 import {lobby} from './lobby.js'
 import {controller as readPad,guideHTML} from './controls.js'
 import ROSTERS from './roster.json'
-const GSphotos=ROSTERS.map(p=>'portraits/'+p.id+'.webp')
+const headshots=ROSTERS.map(p=>'portraits/'+p.id+'.webp')
 import {setupPK,pick,advancePK} from './penalties.js'
 import{Match}from'./match.js'
 import {formations,standard,spotsOf,refit,readTactic,drawEleven} from './formations.js'
@@ -87,7 +87,7 @@ try{
 }catch{}
 function save(){try{localStorage.setItem(storageId,JSON.stringify({opts,pics,numbers:roster.map(({id,no})=>({id,no})),formation:tactic.formation,reds}))}catch{}summary()}
 const talePhoto=t=>'portraits/'+t.key+'.webp'
-function portrait(p){return pics[p.id]||GSphotos[p.id]}
+function portrait(p){return pics[p.id]||headshots[p.id]}
 // Warm the portrait cache before kick-off so a player switch doesn't show an empty badge.
 const portraits=[...def.map(portrait),...tales.map(talePhoto)].map(src=>{
  const img=new Image()
@@ -95,13 +95,6 @@ const portraits=[...def.map(portrait),...tales.map(talePhoto)].map(src=>{
  return img
 })
 let lastPlayer=-1,lastNo,lastPos,fromCard='home',filter='',orderMode='goals',tabScroll=0,scrollTop=0
-// Centre X, eye line and visible width in the 384px portraits.
-const badgeCrops={1:[228,99,213],2:[185,109,206],3:[177,129,203],4:[206,103,177],
- 5:[127,150,176],6:[171,145,222],7:[174,91,218],8:[155,115,181],9:[137,119,173],
- 10:[215,85,180],13:[220,110,184]}
-function badgePhoto(p,[x,y,width]){
- return '<img class="headshot" alt="" src="'+GSphotos[p.id]+'" style="--left:'+(50+(192-x)*100/width)+'%;--width:'+38400/width+'%;--up:'+(48-y*100/width)+'%">'
-}
 const taleFace=t=>'<img class="headshot" src="'+talePhoto(t)+'" alt="" style="--left:50%;--width:100%;--up:0%">'
 function updatePanel(a){
  if(a.tale){
@@ -109,11 +102,8 @@ function updatePanel(a){
   return
  }
  const p=def[a.id],weiss=p.id===13
- // Crop the portrait around the face, including off-centre profiles.
- const crop=badgeCrops[p.id]
- const icon=crop&&!pics[p.id]?badgePhoto(p,crop):face(p)
- $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+a.post.pos+' · '+(wild(match)?strong(p.id,match.gifts):label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD')+'</div></div>'}
-function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" style="--left:'+(p.id===26?'54':'50')+'%;--width:'+(p.id===26?210:p.id===30?132:142)+'%;--up:'+(p.id===30?-14:p.id===6?-7:p.id===19?-12:p.id===14?-6:p.id===11?-8:-2)+'%">'}
+ $('control').innerHTML='<div class="badge">'+face(p)+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+a.post.pos+' · '+(wild(match)?strong(p.id,match.gifts):label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD')+'</div></div>'}
+function face(p){return '<img class="headshot" src="'+portrait(p)+'" alt="" style="--left:50%;--width:'+(pics[p.id]?'142%;--up:-2':'124%;--up:0')+'%">'}
 
 // 0 follows the player, see level.js.
 const levels={0:'Automatique',.7:'Découverte',.88:'Détente',1:'Standard',1.2:'Intense'}
@@ -265,7 +255,7 @@ function profile(id){
 function showAtelier(id){
  modal('','atelierMode')
  state='studio'
- atelier($('modal'),def,id,i=>GSphotos[i],showStudio)
+ atelier($('modal'),def,id,i=>headshots[i],showStudio)
 }
 function showStudio(id){
  const player=roster.find(q=>q.id===id)
