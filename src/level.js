@@ -12,7 +12,7 @@ export function readLevel(text){
  return freshLevel()
 }
 // From 1 to 10, for the player.
-export const grade=l=>Math.round(1+9*(l.at-LOW)/(HIGH-LOW))
+export const grade=l=>clamp(Math.round(1+9*(l.at-LOW)/(HIGH-LOW)),1,10)
 
 // How far the match leans to Sanserif: goals first, then chances.
 const lean=m=>{const [a,b]=m.stats;return clamp(a.goals-b.goals+clamp((a.shots-b.shots)*.08,-.8,.8),-4,4)}
@@ -20,7 +20,7 @@ const lean=m=>{const [a,b]=m.stats;return clamp(a.goals-b.goals+clamp((a.shots-b
 // Call every step. A one-goal match is left alone.
 export function balance(m,dt){
  const base=m.level??=m.opts.skill,gap=m.stats[0].goals-m.stats[1].goals
- const want=clamp(base+Math.sign(gap)*Math.min(3,Math.max(0,Math.abs(gap)-1))*.06,LOW-.04,HIGH+.04)
+ const want=clamp(base+Math.sign(gap)*Math.min(3,Math.max(0,Math.abs(gap)-1))*.06*(m.opts.lean??1),LOW-.04,HIGH+.04)
  m.opts.skill+=clamp(want-m.opts.skill,-.02*dt,.02*dt)
 }
 
