@@ -4,7 +4,8 @@ import {Match} from '../src/match.js'
 import {SharedMatch,packet,receive,sides} from '../src/multiplayer.js'
 import {setupPK,pick,advancePK} from '../src/penalties.js'
 import {rebound,parry} from '../src/rebound.js'
-import {rounds,rivals,readCup,cupSettings,finalScore,won,advance,otherResults} from '../src/cup.js'
+import {grade} from '../src/level.js'
+import {rounds,rivals,levelIn,readCup,cupSettings,finalScore,won,advance,otherResults} from '../src/cup.js'
 import {isStar} from '../src/character.js'
 import {Replay} from '../src/replay.js'
 import {best} from '../src/report.js'
@@ -137,6 +138,13 @@ seeded(()=>{
   assert.equal(otherResults(readCup(null)).length,0);assert.equal(otherResults(r).length,3)
  }
  assert.deepEqual(rounds.map((_,round)=>cupSettings({round},{skill:1}).skill),[.9,1,1.1])
+ // Harder from round to round at every difficulty, most clearly on the easy
+ // ones, and shown as such.
+ for(let skill=.66;skill<=1.26;skill+=.02){
+  const at=rounds.map((_,round)=>levelIn(round,skill)),shown=at.map(at=>grade({at}))
+  assert(at[1]-at[0]>.05&&at[2]-at[1]>.05,skill+': '+at);assert(shown[0]<shown[1]&&shown[1]<=shown[2],skill+': '+shown)
+  assert(at[2]<=1.3&&(skill>.95||at[2]-at[0]>=.2),skill+': '+at)
+ }
  assert.equal(advance({...cup,round:1,results:[{goals:[1,0],pens:null}]},{goals:[0,1],pens:null}).cup.round,0)
  for(const [i,score] of [{goals:[2,1],pens:null},{goals:[1,1],pens:[5,4]},{goals:[3,0],pens:null}].entries()){
   const next=advance(cup,score);cup=readCup(JSON.stringify(next.cup))

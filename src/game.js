@@ -21,7 +21,7 @@ import {setupPK,pick,advancePK} from './penalties.js'
 import{Match}from'./match.js'
 import {formations,standard,spotsOf,refit,readTactic,drawEleven} from './formations.js'
 import{view}from'./scene.js'
-import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,won,advance,matchFacts,topScorers,otherResults} from './cup.js'
+import {rounds,rivals,levelIn,readCup,cupSettings,finalScore,scoreText,won,advance,matchFacts,topScorers,otherResults} from './cup.js'
 import {Duo,devices,connected,halves} from './duo.js'
 import {Reel,format,keep,possible} from './reel.js'
 import {beyond,verdictText} from './offside.js'
@@ -232,7 +232,8 @@ const avatar=p=>'<div class="avatar">'+face(p)+'</div>'
 const strong=(id,list=gifts)=>list[id].map(k=>strengths[k].name).join(' · ')
 const statsLabel=p=>p.goals+' B · '+p.assists+' PD'
 const restore=()=>{sel=-1;match?.lineup();save();close()}
-const label=(q,sg,pl)=>q+' '+(+q>1?pl:sg)
+// Hoisted: the start screen needs it before this line has run.
+function label(q,sg,pl){return q+' '+(+q>1?pl:sg)}
 bind('profiles',()=>{before='home';fromCard='home';filter='';orderMode='goals';profile(10)})
 function backFromCard(){if(fromCard==='roster')showRoster();else close()}
 function profile(id){
@@ -565,6 +566,8 @@ function showLeague(){
  bind('back',home)
  bind('cont',()=>{if(done){league=season.nextSeason(league);saveLeague();showLeague()}else beforeMatch('league')})
 }
+// How strong an opponent is, from 1 to 10.
+const force=n=>'<span class="force" title="Niveau '+n+' sur 10"><span>'+Array.from({length:10},(_,i)=>'<i'+(i<n?' class="on"':'')+'></i>').join('')+'</span>Niveau '+n+'/10</span>'
 function showCup(){
  before='home';if(match)home()
  prep=null
@@ -572,12 +575,12 @@ function showCup(){
   const done=cup.results[i],now=i===cup.round,rival=rivals[r.rival],star=tales.find(t=>t.key===rival.star)
   const about=now?'<div class="scout"><p>'+rival.formation+' · '+rival.style+'</p><div><div class="avatar">'+taleFace(star)+'</div><p><small>La star</small><strong>'+star.name+'</strong>'+rival.starNote+'</p></div></div>':''
   const others=otherResults(cup).filter(o=>o.round===i).map(o=>o.text).join(' &nbsp; · &nbsp; ')
-  return '<div class="round '+(now?'now':done?'done':'')+'"><i style="background:#'+rivals[r.rival].shirt.toString(16).padStart(6,'0')+'"></i><div><small>'+r.name+'</small><strong>'+rivals[r.rival].name+'</strong></div><b>'+(done?scoreText(done):now?'À jouer':'—')+'</b>'+about+(others?'<p class="others">'+others+'</p>':'')+'</div>'
+  return '<div class="round '+(now?'now':done?'done':'')+'"><i style="background:#'+rivals[r.rival].shirt.toString(16).padStart(6,'0')+'"></i><div><small>'+r.name+'</small><strong>'+rivals[r.rival].name+'</strong>'+(done?'':force(grade({at:levelIn(i,opts.skill||level.at)})))+'</div><b>'+(done?scoreText(done):now?'À jouer':'—')+'</b>'+about+(others?'<p class="others">'+others+'</p>':'')+'</div>'
  }
  modal('<div class="bar"><div><small>Trois tours &nbsp; / &nbsp; Match nul : tirs au but</small><h2>Coupe</h2></div><button id="back">Retour</button></div>'+rounds.map(row).join('')+
   (topScorers(cup).length?'<p class="mini">Buteurs de Sanserif : '+scorerLine(cup.scorers)+'</p>':'')+
   (cup.bans.length?'<p class="mini">Suspendu pour ce match : '+cup.bans.map(id=>def[id].name).join(', ')+'</p>':'')+
-  '<p class="mini">La difficulté monte à chaque tour, à partir de celle de tes réglages. Une défaite et la coupe recommence.'+(cup.titles?' &nbsp; ★ '+label(cup.titles,'coupe gagnée','coupes gagnées'):'')+'</p>'+
+  '<p class="mini">L’adversaire est plus fort à chaque tour, à partir de la difficulté de tes réglages ('+levels[opts.skill].toLowerCase()+'). Une défaite et la coupe recommence.'+(cup.titles?' &nbsp; ★ '+label(cup.titles,'coupe gagnée','coupes gagnées'):'')+'</p>'+
   '<div class="actions"><button id="cont" class="go">Jouer : '+rounds[cup.round].name.toLowerCase()+' <i>→</i></button></div>','cup')
  bind('back',home);bind('cont',()=>beforeMatch(true))
 }

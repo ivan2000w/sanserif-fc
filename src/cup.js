@@ -12,11 +12,18 @@ export const rivals={
   formation:'4-3-3',cast:[0,9,3,4,2,5,6,8,1,7,10],weather:1,star:'cat',boost:{pace:1.12,dribble:1,through:.7,range:21},
   style:'Deux ailiers lancés à toute vitesse. Ferme les couloirs.',starNote:'Il dribble à chaque ballon, puis centre ou frappe.'}
 }
+// `step` is how far a round lies from the difficulty in the settings, `climb`
+// how much more that is on the easier ones, where a step is felt less.
 export const rounds=[
- {name:'Quart de finale',rival:'blancs',step:-.1},
- {name:'Demi-finale',rival:'oranges',step:0},
- {name:'Finale',rival:'rouges',step:.1}
+ {name:'Quart de finale',rival:'blancs',step:-.1,climb:.2},
+ {name:'Demi-finale',rival:'oranges',step:0,climb:.25},
+ {name:'Finale',rival:'rouges',step:.1,climb:.4}
 ]
+// The level of the opponent in a round, from the difficulty chosen or earned.
+export const levelIn=(round,skill)=>{
+ const {step,climb}=rounds[round]
+ return Math.round(1000*Math.min(1.3,Math.max(.64+.06*round,skill+step+climb*(1-skill))))/1000
+}
 // The other ties. Their winner is always the next rival, only scores vary.
 const ties=[
  [['Les Orange','Les Verts'],['Les Rouges','Les Jaunes'],['Les Violets','Les Noirs']],
@@ -51,10 +58,11 @@ export const topScorers=cup=>Object.entries(cup.scorers).map(([id,goals])=>({id:
 export function matchFacts(m){
  return {scorers:[...m.marks].filter(([id,r])=>id<32&&r.goals).map(([id,r])=>[id,r.goals]),bans:m.sentOff||[]}
 }
-// Harder each round, around the difficulty chosen in the settings.
+// Harder each round. The match itself leans only half as much towards an even
+// score as elsewhere, so that a final stays a final.
 export function cupSettings(cup,opts){
- const {step,rival:key}=rounds[cup.round],rival=rivals[key]
- return {...opts,skill:opts.skill+step,rival,weather:rival.weather,tactics:[opts.tactics?.[0],{formation:rival.formation,cast:rival.cast}]}
+ const rival=rivals[rounds[cup.round].rival]
+ return {...opts,skill:levelIn(cup.round,opts.skill),lean:.5,rival,weather:rival.weather,tactics:[opts.tactics?.[0],{formation:rival.formation,cast:rival.cast}]}
 }
 // Goals in play, then the shoot-out separately when there was one.
 export function finalScore(m){
