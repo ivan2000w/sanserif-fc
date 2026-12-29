@@ -158,34 +158,22 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 
-Player bodies and crowd (src/body.sfc, src/body-far.sfc, crowd.webp)
-Made from the MakeHuman base mesh, CC0 1.0 Universal
-https://static.makehumancommunity.org/
-
-
-Ivan Weiss head (tetes/13.bin)
-Sculpted after pictures of a model made with Meshy (https://www.meshy.ai), CC BY 4.0
-https://creativecommons.org/licenses/by/4.0/
-Changes: redrawn from scratch, without the hand and clothes.
-
-
-Grass, jersey cloth, skies and skin (decor/)
-Made from ambientCG materials and skies by Lennart Demes, CC0 1.0 Universal
-https://ambientcg.com/ : Grass005, Fabric070, DaySkyHDRI037B, EveningSkyHDRI022B, EveningSkyHDRI028B
-Skin made from Human Skin 003 and 005 by ShareTextures, CC0 1.0 Universal
-https://www.sharetextures.com/
-
-Heads of all players (tetes/0-31.bin, src/distance.sfc)
-Shaped with GNM Head, Copyright 2026 Google LLC, Apache License 2.0
+Third-party material in this game, changed for it:
+GNM, Copyright 2026 Google LLC, Apache License 2.0
 https://github.com/google/GNM , https://www.apache.org/licenses/LICENSE-2.0
-The mesh was fitted, reshaped, cut and given painted skin and hair.
+A model made with Meshy (https://www.meshy.ai), CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
 
 
-Player movements (src/moves.sfc, src/steps.sfc)
-Partly made from motion capture. The data used in this project was obtained
-from mocap.cs.cmu.edu. The database was created with funding from NSF
-EIA-0196217.
+Motion data
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
 http://mocap.cs.cmu.edu/
+
+
+Grass and skies (decor/)
+Made from ambientCG materials and skies by Lennart Demes, CC0 1.0 Universal
+https://ambientcg.com/
 
 
 Sound

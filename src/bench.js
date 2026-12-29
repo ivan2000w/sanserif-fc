@@ -82,7 +82,7 @@ const arms={
  open:b=>both(b,s=>[s*.34,.06,.42],s=>[s,-.5,-.15],true),
  hold:b=>both(b,s=>s<0?[-.07,-.24,.44]:[.05,.1,.47],s=>[s,-.35,-.05],true),
  press:(b,t)=>{const k=.5+.5*sin(t*6);both(b,s=>[s*.2,.12+.06*k,.3+.19*k],s=>[s,-.7,-.1],true)},
- // The roar of the club portrait: elbows out, fists by the waist.
+ // The roar: elbows out, fists by the waist.
  roar:(b,t)=>{const k=.02*sin(t*24);both(b,s=>[s*.27,-.1+k,.25],s=>[s,-.1,-.55],true)},
  raised:(b,t)=>both(b,s=>[s*(.31+.05*sin(t*8+s)),.66,.05],s=>[s,.1,.2],true),
  head:b=>both(b,s=>[s*.1,.47,.04],s=>[s,.25,.35],true),

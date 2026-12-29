@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {outside} from './bowl.js'
 
-// Supporters modelled and posed in 3D (tools/crowd), drawn as sprites: 24
+// Supporters modelled and posed in 3D, drawn as sprites: 24
 // people with six poses each. The vertex shader picks the pose, so thousands
 // of fans can sit, clap and jump without any work per frame here.
 const COLUMNS=18,ROWS=8,TALL=2.123,WIDE=1.2

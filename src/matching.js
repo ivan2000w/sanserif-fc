@@ -1,5 +1,5 @@
 // Picks the next steps of a player out of recorded runs. The recordings hold
-// starts, stops, cuts, circles, side and back steps (tools/motion/steps.py).
+// starts, stops, cuts, circles, side and back steps.
 // Ten times a second the legs as they are now and the way ahead are compared
 // with every moment of the recordings, and the closest one goes on from there.
 // Even running stays with the loops in acting.js, which take part as one more

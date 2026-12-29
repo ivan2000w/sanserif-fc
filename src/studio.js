@@ -5,8 +5,8 @@ import {buildTeam,newHead} from './eleven.js'
 import {cadence} from './motion.js'
 import {looks} from './looks.js'
 
-// Each player opens on the angle of the club portrait.
-export const portraitAngles=[-.77,.85,.08,-.41,.43,-.85,-.43,-.78,-.62,-.85,.31,-.23,-.18,.59,.46,-.03,
+// The angle each player opens on.
+export const openAngles=[-.77,.85,.08,-.41,.43,-.85,-.43,-.78,-.62,-.85,.31,-.23,-.18,.59,.46,-.03,
  -.38,.4,.57,-.85,-.48,.47,-.01,-.81,.24,.08,-.62,.21,.06,.17,.35,.49]
 let studio
 function makeStudio(roster){
@@ -38,8 +38,8 @@ export function showPlayer(el,player,roster,control){
  el.append(canvas)
  const ht=looks[player.id].height
  Object.assign(p,{id:player.id,no:player.no,slot:player.role==='GB'?0:1,phase:0})
- const portraitAngle=portraitAngles[player.id]
- let angle=portraitAngle,previous,last=0,action=0,elapsed=0
+ const openAngle=openAngles[player.id]
+ let angle=openAngle,previous,last=0,action=0,elapsed=0
  function turn(d){angle+=d}
  if(!control){
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);previous=e.clientX}
@@ -47,7 +47,7 @@ export function showPlayer(el,player,roster,control){
  el.closest('.studio').querySelectorAll('[data-pose]').forEach(btn=>btn.onclick=()=>{
   action=+btn.dataset.pose;elapsed=0
   el.closest('.studio').querySelectorAll('[data-pose]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))
-  angle=action===1?Math.PI:action===2?1.02:action===0?portraitAngle:.08
+  angle=action===1?Math.PI:action===2?1.02:action===0?openAngle:.08
  })
  }
  function frame(t){

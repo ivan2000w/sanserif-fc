@@ -105,7 +105,7 @@ float lip=(1.-smoothstep(.52,1.28,length(lipUV)))*mask;
 vec2 flow=vRest.xy+vec2(vRest.z*.42,-vRest.z*.31);
 float mottling=texture2D(pores,flow*4.6).g-.5;
 float detail=texture2D(pores,flow*22.7).r-.5;
-// Use each sculpt's measurements for the tear trough, brow ridge and lips.
+// Use each face's measurements for the tear trough, brow ridge and lips.
 // Fade fine markings before they turn into a single dark pixel.
 float pixels=length(fwidth(skinP));
 float nearFace=1.-smoothstep(1.7,6.8,pixels);

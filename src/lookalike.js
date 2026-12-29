@@ -2,9 +2,9 @@ import {portrait} from './portrait.js'
 import * as T from 'three'
 
 // Close-up head of a player, built from one file in tetes/. The file holds the
-// sculpted face, painted skin with its own relief, the centre lines of the
-// locks of hair, the roots of every short hair, and any headwear. No photo is
-// used. Pitch views keep the light mesh of distance.sfc.
+// face, skin with its own relief, the centre lines of the
+// locks of hair, the roots of every short hair, and any headwear.
+// Pitch views keep the light mesh of distance.sfc.
 const FACE=11813,EYES=[[11987,12770],[12944,13727]]
 const {sin,cos,abs,PI}=Math
 const max0=x=>Math.max(0,x)
@@ -223,7 +223,7 @@ export function lookalike({faces,irises},pack){
  const flesh=new T.MeshStandardMaterial({color:0xffffff,roughness:.56,bumpScale:1.4,side:T.DoubleSide})
  head.userData.painted=Promise.all([paint(flesh,'map',pack.block('skin')),paint(flesh,'bumpMap',pack.block('relief'))])
  add(face,flesh,true)
- // The sculpted eyeballs face inwards.
+ // The eyeballs face inwards.
  if(!glasses[pack.eye]){
   glasses[pack.eye]=new T.MeshStandardMaterial({roughness:.16,side:T.BackSide})
   paint(glasses[pack.eye],'map',irises[pack.eye])
