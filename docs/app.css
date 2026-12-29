@@ -1,4 +1,8 @@
 #field canvas{display:block}
+/* The team photo is upright. On a wide screen it stands on the right, where its
+   dark left edge runs into the page; on an upright phone it fills the screen. */
+#home{background:linear-gradient(180deg,#05080fd0,#05080f00 21%),linear-gradient(0deg,#05080fe6,#05080f00 38%),linear-gradient(90deg,#05080f 27%,#05080fb8 42%,#05080f38 62%,#05080f00 78%),url(equipe.jpg) 100% 24%/max(75%,80vh) auto no-repeat #05080f}
+@media(max-aspect-ratio:1/1){#home{background:linear-gradient(180deg,#05080fc4,#05080f00 20%),linear-gradient(0deg,#05080ff2 30%,#05080f8c 62%,#05080f00 88%),url(equipe.jpg) 58% 30%/cover no-repeat #05080f}}
 #home .hero{right:5%;top:50%}
 .hero .actions.modes{margin-top:26px;gap:8px}
 #home .modes button{padding:16px 21px;font-size:16px;letter-spacing:-.3px}

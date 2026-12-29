@@ -203,3 +203,8 @@ Details: https://github.com/ivan2000w/sanserif-fc/tree/main/tools/commentary
 
 Goalkeeper behaviour (src/keeper.js)
 Idea from Gameplay Football by Bastiaan Konings Schuiling, public domain. No code was copied.
+
+
+Shirt lettering (src/kit.js)
+Outlines from TeX Gyre Heros Bold, GUST Font License
+https://www.gust.org.pl/projects/e-foundry/licenses

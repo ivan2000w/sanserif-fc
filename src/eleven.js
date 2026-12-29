@@ -25,7 +25,7 @@ import {runUp} from './deadball.js'
 import {COACH} from './bench.js'
 import {striker} from './boot.js'
 import {perform,rejoices,setRest,readBones,writeBones,palms,emptyPose} from './acting.js'
-import {printKit,homeShirt} from './kit.js'
+import {printKit,homeShirt,keeperShirt,lime,homeSocks,keeperTrim,PLAIN,RIVAL,HOME,KEEPER} from './kit.js'
 import {rivals} from './cup.js'
 import {taleHead} from './taleHeads.js'
 import * as T from 'three'
@@ -115,7 +115,7 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
   const {ang,x,z,side,id:k,no,tale}=player
   v.shown=ang;v.atX=x;v.atZ=z
   const look=tale||looks[k],{skin,height:ht,width}=look
-  const shirt=!p.slot?(side?colours.keeper:0x037e76):side?colours.shirt:homeShirt
+  const shirt=!p.slot?(side?colours.keeper:keeperShirt):side?colours.shirt:homeShirt
   // Whoever shows their own shirt wears a white one underneath.
   const flag=track?.party||(age>=0&&p.preview?{style,t:age,role:0}:null),holds=flag&&!flag.role&&(flag.style===SHIRT||flag.style===FRIEND)&&(!track||track.party.on),vest=holds&&flag.style===SHIRT
   const identity=[k,tale?.key,no,shirt,!!crest?.naturalWidth,vest].join('-')
@@ -140,9 +140,10 @@ export function buildTeam({scene,tex,flat,dark,people,roster}){
    const throat=neckline(k,tale)
    v.size=[build,ht,.986+.61*(width-1)]
    body.scale.set(...v.size)
-   const trim=side?0xfff3d6:0xf2f4f8
+   const own=!side&&!vest,trim=side?0xfff3d6:own&&!p.slot?lime:0xf2f4f8
+   v.kit.y=side?RIVAL:vest?PLAIN:p.slot?HOME:KEEPER
    v.paint([0xffffff,skin,vest?0xe8ebef:shirt,p.slot&&side?colours.shorts:shirt,p.slot&&side?colours.socks:shirt,
-    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],throat.shade)
+    trim,boots[k%6],0x171b25,0xdebd75,p.slot?skin:trim,k%6===1?0x263545:trim],throat.shade,own?p.slot?homeSocks:keeperTrim:null)
    v.neck(throat.girth);v.fine(look.fine)
    if(vest)printVest(v.map.image.getContext('2d'))
    else printKit(v.map.image.getContext('2d'),shirt,!tale&&roster[k],no,crest,colours,tale)

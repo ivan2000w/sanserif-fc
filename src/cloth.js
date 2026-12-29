@@ -78,17 +78,26 @@ export function wearCloth(material,flesh,motion,kit){
     // The leg number reuses the shirt print, so substitutions and edited
     // squad numbers agree with the back of the jersey.
     vec2 mark=vec2((vRest.x+.105)/.10,(at+.24)/.106);
-    if(kit.y>.5&&vRest.z>.05&&max(abs(mark.x),abs(mark.y))<.5){
+    if(abs(kit.y-1.)<.1&&vRest.z>.05&&max(abs(mark.x),abs(mark.y))<.5){
      vec3 ink=texture2D(map,vec2(.75,.525)+mark*vec2(.245,.462)).rgb;
      diffuseColor.rgb=mix(diffuseColor.rgb,ink,smoothstep(.14,.52,ink.g));
     }
+    // Sanserif has the badge on the left leg instead, low and to the side.
+    vec2 spot=(vRest.xy-vec2(.128,-.268))/vec2(-.058,.058);
+    if(abs(kit.y-2.)<.1&&vRest.z>.0&&length(spot)<.5)
+     diffuseColor.rgb=texture2D(map,vec2(.5,1.-478./512.)+vec2(-spot.x,spot.y)*vec2(58./1024.,58./512.)).rgb;
    }else if(abs(vPanel-4.)<.1){
     float band=abs(abs(at+.57)-.009);
     seam=1.-smoothstep(.002,.005,band);
     float rib=sin(atan(vRest.z,side-.104)*41.);
     diffuseColor.rgb*=1.+.065*rib*(1.-smoothstep(.001,.005,fwidth(vRest.y)));
    }
-   diffuseColor.rgb=mix(diffuseColor.rgb,gold,.81*seam*step(.5,kit.y));
+   diffuseColor.rgb=mix(diffuseColor.rgb,gold,.81*seam*step(abs(kit.y-1.),.1));
+   // Lime shoulders on the goalkeeper of Sanserif, down to the elbow.
+   if(kit.y>2.5&&abs(vPanel-2.)<.1){
+    float stripe=(1.-smoothstep(.019,.0205,abs(vRest.z-.004)))*step(.0,vRestNormal.y)*step(.355,at)*step(.2,side);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.456,.855,.168),stripe);
+   }
    if(vPanel<.5){
     float neck=length(vec2(vRest.x,vRest.y-.555));
     float underarm=length(vec2(abs(vRest.x)-.164,vRest.y-.356));
@@ -104,12 +113,13 @@ export function wearCloth(material,flesh,motion,kit){
    vec2 q=onCloth(vRest,rn)*KNIT,qx=onCloth(vRest+dx,rn)*KNIT,qy=onCloth(vRest+dy,rn)*KNIT;
    vec2 gx=dFdx(q),gy=dFdy(q);
    float k0=textureGrad(knit,q,gx,gy).r;
-   slope+=.0011*vec2(textureGrad(knit,qx,gx,gy).r-k0,textureGrad(knit,qy,gx,gy).r-k0);
+   float fine=kit.y>1.5?.4:1.;
+   slope+=.0011*fine*vec2(textureGrad(knit,qx,gx,gy).r-k0,textureGrad(knit,qy,gx,gy).r-k0);
    slope*=vCloth*faceDirection;
    vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);
    float det=dot(px,r1);
    normal=normalize(abs(det)*normal-sign(det)*(slope.x*r1+slope.y*r2));
-   diffuseColor.rgb*=1.+vCloth*(.5*(k0-.5));
+   diffuseColor.rgb*=1.+vCloth*(.5*fine*(k0-.5));
   }else if(vSkin>.5&&motion.y>=0.){
    porous(normal,diffuseColor.rgb,1.05,24.,vec2(.35,.65));
    // Warmer hands, elbows and knees; uneven tone along the arm and leg.

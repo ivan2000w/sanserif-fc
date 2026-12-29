@@ -5,7 +5,7 @@
 import * as T from 'three'
 import {createBody} from './rig.js'
 import {looks} from './looks.js'
-import {printKit,homeShirt,badge} from './kit.js'
+import {printKit,homeShirt,keeperShirt,lime,homeSocks,keeperTrim,HOME,KEEPER,badge} from './kit.js'
 import {pose,animate,cadence} from './motion.js'
 import {smooth} from './group.js'
 import {hugged,embrace,flight,letGo,COACH} from './parties.js'
@@ -161,7 +161,7 @@ function withIndex(geometry,index){
 export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,neckline,boots,small,perform,writeBones}){
  const crest=document.querySelector('img.crest')
  const map=()=>tex(small?512:1024,small?256:512,()=>{})
- const kits={player:{map:map(),shirt:homeShirt},keeper:{map:map(),shirt:0x037e76},coach:{map:map(),shirt:0x16171a},
+ const kits={player:{map:map(),shirt:homeShirt},keeper:{map:map(),shirt:keeperShirt},coach:{map:map(),shirt:0x16171a},
   rival:{map:map()},witch:{map:map(),shirt:0x2a1c3a}}
  let printed='',rival=null
  // One print for the bench: names and numbers face the seat backs.
@@ -197,7 +197,7 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
   const kit=coach?guest?kits.witch:kits.coach:guest?kits.rival:roster[id].role==='GB'?kits.keeper:kits.player
   if(coach)suit??=[trousers(rig),trousers(farRig)]
   const model=coach?createBody(suit[0],kit.map,suit[1]):createBody(rig,kit.map,farRig),{body,bones}=model
-  const build=.96+(look.width-1)*.8,trim=0xf2f4f8,skin=look.skin
+  const build=.96+(look.width-1)*.8,own=!guest&&!coach,goalie=kit===kits.keeper,trim=goalie?lime:0xf2f4f8,skin=look.skin
   body.scale.set(build,look.height,.986+.61*(look.width-1))
   body.castShadow=coach
   if(coach){
@@ -214,7 +214,8 @@ export function touchline({scene,tex,flat,dark,roster,rig,farRig,newHead,necklin
    })
   }else{
    const throat=neckline(id,guest&&look)
-   model.tint=()=>model.paint([0xffffff,skin,kit.shirt,guest?rival.shorts:kit.shirt,guest?rival.socks:kit.shirt,trim,boots[id%6],0x171b25,0xdebd75,kit===kits.keeper?trim:skin,id%6===1?0x263545:trim],throat.shade)
+   model.tint=()=>model.paint([0xffffff,skin,kit.shirt,guest?rival.shorts:kit.shirt,guest?rival.socks:kit.shirt,trim,boots[id%6],0x171b25,0xdebd75,goalie?trim:skin,id%6===1?0x263545:trim],throat.shade,own?goalie?keeperTrim:homeSocks:null)
+   if(own)model.kit.y=goalie?KEEPER:HOME
    model.tint()
    model.neck(throat.girth);model.fine(look.fine)
   }
