@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {formations,standard,refit,readTactic,spotsOf} from '../src/formations.js'
+import {formations,standard,refit,readTactic,spotsOf,drawEleven} from '../src/formations.js'
 import {Match} from '../src/match.js'
 import {SharedMatch,sides} from '../src/multiplayer.js'
 const squad=JSON.parse(readFileSync('./src/roster.json')),keys=Object.keys(formations)
@@ -68,3 +68,23 @@ for(const side of [0,1])for(const end of [-33.65,33.65]){
  assert(taken.taken&&near<16,'corner not delivered '+[side,end,taken.taken,near])
 }
 console.log('Six formations, kick-offs, corners, line-up changes and full matches passed.')
+
+// The drawn eleven: eleven different players, nobody who is out, a goalkeeper
+// in goal, and everyone in or next to their usual place.
+{
+ const seen=new Set(),firsts=new Set()
+ for(const key of keys)for(let n=0;n<300;n++){
+  const team=drawEleven(key,squad,[21,2]),ids=team.map(p=>p.id)
+  assert.equal(new Set(ids).size,11);assert(!ids.includes(21)&&!ids.includes(2))
+  assert(team.every((p,i)=>(p.role==='GB')===!i),'goalkeeper in goal only')
+  spotsOf(key).forEach(({pos,line},i)=>{
+   if(pos==='BU')assert.equal(team[i].role,'BU')
+   if(pos==='DC')assert(['DC','DD'].includes(team[i].role))
+   if(line===1)assert(team[i].role[0]==='D',key+' '+pos+' '+team[i].role)
+  })
+  ids.forEach(id=>seen.add(id));firsts.add(ids.join())
+ }
+ assert.equal(seen.size,30,'everybody gets a turn');assert(firsts.size>1700)
+ // With both goalkeepers and most of the squad out it still finds eleven.
+ assert.equal(new Set(drawEleven('5-3-2',squad,[0,16,...Array(18).keys()]).filter(Boolean)).size,11)
+}

@@ -65,3 +65,24 @@ export function refit(from,to){
  for(let mask=full-1,n=10;n;n--){const j=pick[mask];order[n]=j+1;mask^=1<<j}
  return order
 }
+// Who may be drawn for a place: usual position first, then the nearest ones.
+const suited={GB:['GB'],DG:['DG','DD'],DC:['DC','DD'],DD:['DD','DG'],MDC:['MDC MC','MOC'],MC:['MC MDC','MOC'],MOC:['MOC','MC'],
+ AG:['AG','AD'],AD:['AD','AG'],MG:['AG DG','MC'],MD:['AD DD','MC'],PG:['DG AG','DD'],PD:['DD AD','DG'],BU:['BU','AD AG']}
+// A random eleven in which everybody plays where they are at home. `out` are
+// the ids nobody may pick. Entry i is the player for slot i.
+export function drawEleven(key,squad,out=[],random=Math.random){
+ const spots=spotsOf(key),free=squad.filter(p=>!out.includes(p.id)),team=Array(11)
+ const take=(slot,fits)=>{
+  const list=free.filter(fits)
+  if(!list.length)return
+  team[slot]=list[Math.floor(random()*list.length)];free.splice(free.indexOf(team[slot]),1)
+ }
+ // Usual positions are filled everywhere before anyone moves over.
+ for(let tier=0;tier<2;tier++)spots.forEach(({pos},i)=>{
+  const roles=suited[pos][tier]?.split(' ')
+  if(!team[i]&&roles)take(i,p=>roles.includes(p.role))
+ })
+ for(let i=0;i<11;i++)if(!team[i])take(i,p=>!i===(p.role==='GB'))
+ for(let i=0;i<11;i++)if(!team[i])take(i,()=>true)
+ return team
+}
