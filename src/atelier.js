@@ -23,7 +23,7 @@ export function atelier(root,roster,first,photo,close){
  <section class="stage3">
  <div class="title3"><div><small data-role></small><h2></h2></div><div><button data-prev aria-label="Précédent">←</button> <button data-next aria-label="Suivant">→</button></div></div>
  <select class="pick3" aria-label="Effectif">${opts}</select>
- <div class="gl3"><div class="viewport3"></div><div class="loading3">Chargement du modèle…</div></div>
+ <div class="gl3"><div class="ref3"><img draggable="false" alt="Photo du club"><span>PHOTO DU CLUB</span></div><div class="viewport3"></div><div class="loading3">Chargement du modèle…</div></div>
  <div class="mood3"><span>Expression</span><button data-mood="auto" aria-pressed="true">Auto</button><button data-mood="focus">Concentration</button><button data-mood="happy">Joie</button></div>
  <div class="cam3"><div><button data-angle="open">Portrait</button><button data-angle="face">Face</button><button data-angle="profil">Profil</button><button data-angle="corps">Corps</button><button data-angle="course">Course</button></div>
  <div><button data-out aria-label="Dézoomer">−</button><button data-reset title="Recentrer">100 %</button><button data-in aria-label="Zoomer">+</button></div></div>
@@ -77,6 +77,7 @@ export function atelier(root,roster,first,photo,close){
   player=byId(id);history=[];initial=false;select.value=id
   find('h2').textContent=player.full
   find('[data-role]').textContent='N° '+player.no+'   /   '+player.role
+  find('.ref3 img').src=photo(id)
   let chosen
   for(const b of nav.children){const active=Number(b.dataset.id)===id;b.setAttribute('aria-current',active);if(active)chosen=b}
   if(chosen)nav.scrollTop=chosen.offsetTop-(nav.clientHeight-chosen.offsetHeight)/2
