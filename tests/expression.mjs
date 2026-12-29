@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import {Group,Mesh,MeshStandardMaterial,ShaderLib} from 'three'
 import {faceState,expression,bindFace,animateMaterial,fitExpression} from '../src/expression.js'
 import {faceSkin} from '../src/flesh.js'
-import {clubViews,postLink} from '../src/clubAngles.js'
 import {landmarks} from '../src/landmarks.js'
 assert.equal(landmarks.length,32)
 for(const [id,row] of landmarks.entries()){
@@ -56,7 +55,4 @@ assert(shader.fragmentShader.includes('float mottling'))
 assert(shader.vertexShader.includes('transformed=articulate(position)'))
 a.children[0].onBeforeRender();assert.equal(shader.uniforms.uMood.value.y,.9)
 b.children[0].onBeforeRender();assert.equal(shader.uniforms.uMood.value.y,0)
-assert(Object.keys(clubViews).length>=19)
-assert(postLink(26).endsWith('C_7-BZkNxOQ/?img_index=6'))
-assert(postLink(28).endsWith('DCPgiAnNLuY/?img_index=6'))
-console.log('32 players · independent expressions, eye movement, goal response, recovery and references verified')
+console.log('32 players · independent expressions, eye movement, goal response, and recovery verified')

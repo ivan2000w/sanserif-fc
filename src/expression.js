@@ -37,7 +37,7 @@ export function expression(state,t,dt,p,ball,owner,goalTime,celebrating,preview)
 }
 
 // Local displacements in mm. Eyelids travel over the cornea. The lips
-// relax from each player's sculpted smile independently of the teeth.
+// relax from each player's own smile independently of the teeth.
 const uniforms='uniform vec4 uMood,uGaze,uMouth,uRim,uTune;uniform vec3 uLid;'
 const muscles=uniforms+`
 vec3 articulate(vec3 rest){

@@ -9,8 +9,7 @@ export const geometryFeatures=[
 export const features=[...geometryFeatures,
  ['lids','Ouverture des yeux'],['pupil','Hauteur du regard'],['corners','Coins de la bouche']
 ]
-// First pass by eye from the club portraits. Columns follow features above.
-// Small adjustments only, particularly for features obscured by caps and beards.
+// Default settings. Columns follow features above.
 const profiles=[
  [-22,-30,12,0,-7,10,-6,16], // Christopher
  [-14,-21,23,7,-11,25,-10,26], // Ahmed
@@ -45,7 +44,7 @@ const profiles=[
  [9,-18,-5,7,9,0,25,10], // Amidou
  [6,-12,2,3,4,9,19,13] // Luca
 ]
-// Local refinements from second angles. Offsets in mm, independent of the
+// Finer defaults of some players. Offsets in mm, independent of the
 // geometry sliders. Same field on skin, lashes, beard, teeth and accessories.
 const details={
  2:{nape:13,back:6},
@@ -70,6 +69,7 @@ const details={
  30:{width:2,chin:2,beard:3,lip:2,cheek:1.5},
  31:{width:2.5,beard:2,smile:1.5,cheek:3,forehead:-2}
 }
+export const refined=id=>id in details
 export const preset=id=>Object.fromEntries(features.map(([k],i)=>[k,profiles[id]?.[i]??0]))
 const originals=new WeakMap(),settings=new Map(),applied=new WeakMap()
 const clean=values=>Object.fromEntries(features.map(([k])=>[k,Number.isFinite(values?.[k])?Math.min(100,Math.max(-100,Math.round(values[k]))):0]))

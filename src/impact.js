@@ -7,7 +7,7 @@ import {begin,STUMBLE,HEADER} from './acts.js'
 import {clearCalls} from './support.js'
 import {ballRadius} from './throwin.js'
 
-// Rest positions in the same order and units as the 17 Blender rig joints.
+// Rest positions in the same order and units as the 17 rig joints.
 // Only players near the swept segment need a pose. Reuse a single skeleton.
 export const joints=[
  [0,0,0,-1],[0,.13,0,0],[0,.315,0,1],[0,.538,0,2],[0,.624,.012,3],

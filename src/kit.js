@@ -2,7 +2,7 @@ export const homeShirt=0x171c2a
 export const keeperShirt=0x17505c,lime=0xb4ee72
 // What the body shader adds to a kit, see cloth.js.
 export const PLAIN=0,RIVAL=1,HOME=2,KEEPER=3
-// The home shirt, measured on the club portraits: near-black, with fine upright
+// The home shirt: near-black, with fine upright
 // stripes that swell where slanting dark bands cut them. Sleeves are plain.
 const pitch=7,every=168,dark=52,slant=1.8,swell=52
 function stripes(c,middle){

@@ -95,7 +95,7 @@ const portraits=[...def.map(portrait),...tales.map(talePhoto)].map(src=>{
  return img
 })
 let lastPlayer=-1,lastNo,lastPos,fromCard='home',filter='',orderMode='goals',tabScroll=0,scrollTop=0
-// Centre X, eye line and visible width in the original 384px portraits.
+// Centre X, eye line and visible width in the 384px portraits.
 const badgeCrops={1:[228,99,213],2:[185,109,206],3:[177,129,203],4:[206,103,177],
  5:[127,150,176],6:[171,145,222],7:[174,91,218],8:[155,115,181],9:[137,119,173],
  10:[215,85,180],13:[220,110,184]}
@@ -109,7 +109,7 @@ function updatePanel(a){
   return
  }
  const p=def[a.id],weiss=p.id===13
- // Crop the original club portrait around the face, including off-centre profiles.
+ // Crop the portrait around the face, including off-centre profiles.
  const crop=badgeCrops[p.id]
  const icon=crop&&!pics[p.id]?badgePhoto(p,crop):face(p)
  $('control').innerHTML='<div class="badge">'+icon+'</div><div><strong><b>'+a.no+'</b>'+(weiss?'Weiss':p.name)+'</strong><div class="under">'+a.post.pos+' · '+(wild(match)?strong(p.id,match.gifts):label(p.goals,'BUT','BUTS')+' · '+p.assists+' PD')+'</div></div>'}
@@ -212,7 +212,7 @@ function guide(){
 function setup(){let html='<small>Avant le match</small><h2>Réglages</h2>'
  for(let [id,name,choices] of [['seconds','Durée d’une mi-temps',{45:'45 secondes',90:'90 secondes',180:'3 minutes',300:'5 minutes'}],['skill','Difficulté',levels],['zoom','Caméra',{.55:'Bord de terrain · B',.8:'Proche',1:'Télévision',1.3:'Tactique',2:'Au ras du terrain'}],['weather','Ambiance',{0:'Après-midi',1:'Soirée',2:'Nuit sous la pluie'}],['helpMode','Aide en match',helpModes],['radar','Mini-carte',{1:'Normale',2:'Grande',0:'Masquée'}],['replay','Ralenti des buts',{1:'Activé',0:'Désactivé'}],['walk','Entrée des équipes',{1:'Activée',0:'Coupée'}],['voice','Commentaires',{1:'Activés',0:'Coupés'}],['shake','Vibrations',{1:'Activées',0:'Coupées'}]]){
  html+='<label class="line">'+name+'<select id="'+id+'">'+Object.entries(choices).map(([v,l])=>'<option value="'+v+'" '+(+v===opts[id]?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'}
- modal(html+soundRow()+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div><small class="credit">Tête d’Ivan Weiss d’après un modèle créé avec Meshy, CC BY 4.0</small>','setup')
+ modal(html+soundRow()+songControls+'<div class="actions"><button id="keep" class="go">Enregistrer</button></div>','setup')
  bindSound()
  bind('chooseSong',()=>$('songFile').click())
  const commitMusic=anthem.configure($('modal'),()=>{unlock();return sound})
@@ -269,7 +269,7 @@ function showAtelier(id){
 function showStudio(id){
  const player=roster.find(q=>q.id===id)
  modal('<div class="bar"><div><small>Sanserif FC &nbsp; / &nbsp; N° '+num(player)+' · '+player.role+'</small><h2>'+player.full+'</h2></div><button id="editFace">Atelier 3D</button><button id="back">Retour</button></div>'+
- '<div class="preview"><div id="model"></div><img class="sourcePhoto" alt="Portrait du club" src="'+GSphotos[id]+'"><div class="dragNote">↔ &nbsp; Fais glisser pour tourner</div></div>'+
+ '<div class="preview"><div id="model"></div><div class="dragNote">↔ &nbsp; Fais glisser pour tourner</div></div>'+
  '<div class="poseControls"><button id="prev" aria-label="Joueur précédent">←</button><button data-pose="0" aria-pressed="true">Visage</button><button data-pose="1" aria-pressed="false">Maillot</button><button data-pose="4" aria-pressed="false">Corps</button><button data-pose="2" aria-pressed="false">Course</button><button id="next" aria-label="Joueur suivant">→</button></div>'+
  '<div class="choiceBar"><label for="celebration">Célébration</label><select id="celebration">'+[...styles].map(([k,name])=>'<option value="'+k+'" '+(choices[id]===k?'selected':'')+'>'+name+'</option>').join('')+'</select><button data-pose="3" aria-pressed="false">Aperçu</button></div><div id="saved" role="status">Le choix de l’hôte s’applique en ligne.</div>','studio')
  $('celebration').onchange=()=>{

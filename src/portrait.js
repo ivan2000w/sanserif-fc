@@ -1,8 +1,7 @@
 import {animateMaterial} from './expression.js'
 import {plaits} from './plaits.js'
 // Close-up head of a player marked fine. Its file holds a face of its own,
-// shaped after the real player, with painted skin, the middle lines of all
-// curls and the root of every short hair. No photo is used.
+// skin, the middle lines of all curls and the root of every short hair.
 import {faceSkin,fill,hairLight} from './flesh.js'
 import {growHair,linear,paint,worn} from './lookalike.js'
 import * as T from 'three'

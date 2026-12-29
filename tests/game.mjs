@@ -345,7 +345,7 @@ assert(outside(0,0)<0&&outside(FRONT[0]+20,0)>0)
  for(const [a,b] of [[1,-1],[-1,1],[-1,-1]])assert(Math.abs(seats.filter(p=>p.x*a>0&&p.z*b>0).length-quarter)<250)
  console.log('Verified a closed stadium with '+seats.length+' seats.')
 }
-console.log('Verified Blender rig, rest pose, joint blends and limb deformation.')
+console.log('Verified rig, rest pose, joint blends and limb deformation.')
 
 assert.equal(goalCue({pk:{turn:0}}),1.7)
 assert.equal(goalCue({pk:{turn:1}}),0)
