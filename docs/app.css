@@ -166,6 +166,8 @@ body.celebrate #map,body.celebrate #tips,body.celebrate #control,body.celebrate 
 @media(prefers-reduced-motion:reduce){.trophy i{display:none}.trophy svg{animation:none}}
 .round i{width:26px;height:26px;border-radius:50%;border:2px solid #ffffffb0;flex:none}
 .round strong{display:block;font-size:17px;margin-top:4px}
+.force{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:#b9c8df}.force>span{display:flex;gap:2px}
+.round .force i{width:9px;height:6px;border:0;border-radius:2px;background:#ffffff26}.round .force i.on{background:var(--g)}
 .round>b{margin-left:auto;color:var(--g);text-align:right}
 .final{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;margin:6px 0 10px}
 .final span{flex:1}.final span:last-child{text-align:right}
