@@ -19,7 +19,7 @@ import ROSTERS from './roster.json'
 const GSphotos=ROSTERS.map(p=>'portraits/'+p.id+'.webp')
 import {setupPK,pick,advancePK} from './penalties.js'
 import{Match}from'./match.js'
-import {formations,standard,spotsOf,refit,readTactic} from './formations.js'
+import {formations,standard,spotsOf,refit,readTactic,drawEleven} from './formations.js'
 import{view}from'./scene.js'
 import {rounds,rivals,readCup,cupSettings,finalScore,scoreText,won,advance,matchFacts,topScorers,otherResults} from './cup.js'
 import {Duo,devices,connected,halves} from './duo.js'
@@ -193,10 +193,10 @@ function prompt(m,a){
 }
 // Someone who has never played sees the solo match first, with friends after.
 function welcome(){
- const first=!coach.seen.size,lead=$(first?'play':'online'),other=$(first?'online':'play')
- lead.innerHTML=(first?'Premier match':'Entre amis')+' <i>→</i>';other.textContent=first?'Entre amis':'Match solo'
- lead.classList.add('go');other.classList.remove('go')
- if(lead.nextElementSibling!==other)lead.parentElement.prepend(lead,other)
+ // The cup leads the start screen and says where the player stands in it.
+ const {name,rival}=rounds[cup.round]
+ $('cupNext').textContent=name+' contre '+rivals[rival].name+(cup.titles?'  ·  ★ '+label(cup.titles,'coupe gagnée','coupes gagnées'):'')
+ $('play').textContent=coach.seen.size?'Match solo':'Premier match'
 }
 function home(){duo=null;document.body.classList.remove('duo');labels.forEach(el=>el.hidden=true);film.stop();captions();document.body.classList.remove('celebrate','cheer','replay');replay.clear();$("netRole").hidden=true;anthem.stop();stadium.leave();state='home';$('hud').hidden=true;$('home').hidden=false;$('cover').hidden=true;match=null;welcome();summary()}
 function close(){if(before==='home')home();else pause()}
@@ -330,8 +330,16 @@ function swap(i){
  }
 }
 function prepare(next){prep=next;enforceBans();sel=-1;base=null;board=true;filter='';showRoster()}
-// Before a solo or cup match. The last choice is kept, so one press starts.
+// A new eleven for every match, in the formation chosen last. Suspended players
+// stay out, and the coach stays on the touchline unless somebody picks him.
+function drawTeam(bans=[]){
+ const team=drawEleven(tactic.formation,roster,[COACH,...bans])
+ roster.splice(0,roster.length,...team,...roster.filter(p=>!team.includes(p)));sel=-1;base=null
+ lineupChanged()
+}
+// Before a solo or cup match: the eleven is drawn, so one press starts.
 function beforeMatch(inCup=false){
+ drawTeam(inCup==='league'?league.bans:inCup?cup.bans:[])
  if(inCup==='league'){
   prepare({side:0,bans:league.bans,title:'Championnat &nbsp; / &nbsp; '+dayName(league.results.length)+' contre '+season.field[season.opponent(league)].name,cta:'Coup d’envoi',
    go:()=>play(false,null,null,'league'),back:showLeague})
@@ -355,8 +363,8 @@ function showRoster(){
  let field='<div class="formation"><svg viewBox="0 0 400 440" preserveAspectRatio="none"><g fill="none" stroke="white" opacity=".5" stroke-width="1.4"><path d="M1 1H399V439H1ZM1 220H399M95 1V72H305V1M95 439V368H305V439M152 1V27H248V1M152 439V413H248V439"/><circle cx="200" cy="220" r="48"/></g></svg>'+people.map((p,i)=>'<button class="guy '+(sel===i?'on':'')+'" aria-pressed="'+(sel===i)+'" aria-label="'+p.full+', '+spots[i].pos+'" style="left:'+spots[i].board[0]+'%;top:'+spots[i].board[1]+'%" data-s="'+i+'">'+p.face+'<em>'+spots[i].pos+'</em><span>'+p.name+'</span></button>').join('')+'</div>'
  const curr=sel<0?null:ours?roster[sel]:tales[reds.cast[sel]]
  const prompt=prep?.banNote&&!curr?prep.banNote:curr?(curr.full||curr.name)+' · '+(ours?'Touche le joueur à échanger, sur le terrain ou en réserve.':'Touche le joueur à échanger.'):
-  ours?'Touche deux joueurs pour les échanger, titulaires ou en réserve.':'Touche deux personnages pour échanger leurs places.'
- const chips='<div class="shapes" role="group" aria-label="Formation">'+Object.keys(formations).map(k=>'<button data-shape="'+k+'" aria-pressed="'+(k===key)+'">'+dots(k)+k+'</button>').join('')+'</div><div class="shapeNote"><p>'+formations[key].note+'</p>'+(prep?'<button id="reset">Compo initiale</button>':'')+'</div>'
+  ours?(prep&&!prep.changed?'Onze tiré au sort. ':'')+'Touche deux joueurs pour les échanger, titulaires ou en réserve.':'Touche deux personnages pour échanger leurs places.'
+ const chips='<div class="shapes" role="group" aria-label="Formation">'+Object.keys(formations).map(k=>'<button data-shape="'+k+'" aria-pressed="'+(k===key)+'">'+dots(k)+k+'</button>').join('')+'</div><div class="shapeNote"><p>'+formations[key].note+'</p>'+(prep?(ours?'<button id="shuffle">Autre tirage</button>':'')+'<button id="reset">Compo initiale</button>':'')+'</div>'
  const tools=ours&&!prep?'<div class="toolbar"><button id="toggle">'+(board?'Numéros et photos':'Voir le terrain')+'</button><button id="openCard">Fiche '+(curr?'· '+curr.name:'de saison')+'</button><button id="reset">Compo initiale</button></div>':''
  const rows=ours?roster.map(row):[]
  const pool=ours?'<div><small>Réserve &nbsp; / &nbsp; 21 joueurs</small><div class="pool" id="reserve">'+rows.slice(11).join('')+'</div></div>':''
@@ -375,6 +383,7 @@ function showRoster(){
  if(prep){bind('cont',prep.go);bind('contTop',prep.go)}
  if($('toggle'))bind('toggle',()=>{board=!board;showRoster()})
  if($('openCard'))bind('openCard',()=>open(sel>=0?sel:10))
+ if($('shuffle'))bind('shuffle',()=>{drawTeam(prep.bans);showRoster()})
  bind('reset',()=>{
   if(ours){roster.splice(0,roster.length,...structuredClone(def));tactic.formation=standard}else reds=readTactic()
   sel=-1;base=null;lineupChanged();showRoster()
@@ -431,7 +440,7 @@ function seat(){
  halves($('halves'),duo,()=>state==='game'&&!film.playing&&!replay.playing?match:null)
 }
 function duoTeams(teams){
- pair=teams
+ pair=teams;drawTeam()
  const versus=teams[1]===1,go=()=>play(false,teams,null,'duo',{formation:reds.formation,cast:[...reds.cast]})
  const second=()=>prepare({side:1,title:'J2 &nbsp; / &nbsp; Les Rouges',cta:'Coup d’envoi',go,back:first})
  const first=()=>prepare({side:0,bans:[],title:(versus?'J1':'À deux')+' &nbsp; / &nbsp; Sanserif FC',cta:versus?'Au tour de J2':'Coup d’envoi',go:versus?second:go,back:showDuo})
@@ -734,7 +743,7 @@ let axes=[0,0],was=[],flicked=false,controller=false,playstation=false
  if(on(i)&&!was[i]){
  if(key==='Escape'){if(state==='netpause'&&online.host)online.continueGame();else if(state==='game')pause();else if(state==='pause'&&!match.over&&!match.interval)resume()}
  else if(state==='game'){if(!skipFilm())hit(key)}
- else if(i===0&&state==='home')$('play').click()
+ else if(i===0&&state==='home')$('cup').click()
  else if(i===0&&state==='netpause'&&online.host)online.continueGame()
  else if(i===0&&state==='online'&&$('startNet')&&!$('startNet').disabled)$('startNet').click()
  else if(i===0&&(state==='pause'||state==='cup'||state==='roster'&&prep))$('cont').click()
@@ -939,7 +948,7 @@ if(document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches){
  $('full').hidden=false
  $('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'});p?.catch?.(()=>{})}
 }
-bind('two',showDuo);bind('play',()=>{before='home';beforeMatch()});bind('cup',showCup);bind('league',showLeague);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop();skipFilm()});bind('penalty',()=>play(true));bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';prep=null;base=null;sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
+bind('two',showDuo);bind('play',()=>{before='home';beforeMatch()});bind('cup',showCup);bind('league',showLeague);$('field').addEventListener('pointerdown',()=>{if(replay.playing)replay.stop();skipFilm()});bind('penalty',()=>{drawTeam();play(true)});bind('options',()=>{before='home';setup()});bind('roster',()=>{before='home';prep=null;base=null;sel=-1;showRoster()});bind('guide',()=>{before='home';guide()});bind('pause',pause)
 $('sound').innerHTML=speakerIcon;bind('sound',()=>{unlock();toggleSound();$('sound').blur()});applySound()
 function flatView(){
  let cv=document.createElement('canvas'),c=cv.getContext('2d');$('field').replaceChildren(cv)

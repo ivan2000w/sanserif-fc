@@ -61,7 +61,7 @@ Chaque mi-temps a une à quatre minutes de temps additionnel, selon les buts et 
 
 ## Formation et composition
 
-Avant chaque match solo ou de coupe, l’écran **Compo** propose six formations : 4-2-3-1, 4-3-3, 4-4-2, 3-5-2, 3-4-3 et 5-3-2. Touche deux joueurs pour les échanger, sur le terrain ou avec la réserve. Les 32 joueurs peuvent jouer à tous les postes. Le choix reste enregistré, donc **Coup d’envoi** suffit pour rejouer. Pendant un match solo, **Pause → Effectif** permet aussi de changer de formation et de joueurs.
+Avant chaque match, un onze est tiré au sort dans l’effectif, chacun à son poste ou tout près. **Autre tirage** en propose un nouveau. En ligne, l’hôte garde son dernier onze. L’écran **Compo** propose aussi six formations : 4-2-3-1, 4-3-3, 4-4-2, 3-5-2, 3-4-3 et 5-3-2. Touche deux joueurs pour les échanger, sur le terrain ou avec la réserve. Les 32 joueurs peuvent jouer à tous les postes. La formation reste enregistrée, le onze change au match suivant. Pendant un match solo, **Pause → Effectif** permet aussi de changer de formation et de joueurs.
 
 En ligne, l’hôte compose Sanserif et le premier joueur rouge compose le onze des contes, dans le salon ou avant la revanche.
 
